@@ -20,7 +20,9 @@ const ICE := Color("29eaff")
 const NAMES := [&"Overclock", &"Prism", &"Magnet", &"Ceramic", &"Scope", &"Fusion", &"Jets", &"Recovery",
 	&"Shatter",&"CopperWing",&"Aftershock",&"Overpressure",
 	&"Token",&"Abacus",&"Gourd",&"Parasol",&"IceLion",&"Heart",&"Skates",&"Tripod",&"Swallow",
-	&"Quiver",&"Die",&"Drum",&"Spyglass",&"Sickle",&"Thread",&"Drill",&"Firework",&"Pendulum"]
+	&"Quiver",&"Die",&"Drum",&"Spyglass",&"Sickle",&"Thread",&"Drill",&"Firework",&"Pendulum",
+	&"Salvo",&"Compass",&"Fan",&"Knives",&"Mirror",&"Transformer",&"Coals",&"Wasp",&"Ice",
+	&"Salamander",&"Seed",&"Pump",&"Eclipse",&"Buckler",&"Crane",&"Keep",&"Needle",&"Coolant"]
 
 
 func _init(kind := 0) -> void:
@@ -39,7 +41,11 @@ func _init(kind := 0) -> void:
 		9: _wing(body)
 		10: _reignite(body)
 		11: _pressure(body)
-		_: preload("charms.gd").new().make(self,kind,body)
+		_:
+			if kind<preload("res://battle/upgrades.gd").Id.SPLIT:
+				preload("charms.gd").new().make(self,kind,body)
+			else:
+				preload("attachments.gd").new().make(self,kind,body)
 	if not finish:
 		finish = ShaderMaterial.new()
 		finish.shader = preload("tool_steel.gdshader")

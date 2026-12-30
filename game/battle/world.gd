@@ -55,6 +55,11 @@ class Enemy:
 	var scald := 0.0
 	var recorded := 0.0
 	var last_gun := -1
+	var blade_until := 0.0
+	var conduct_until := 0.0
+	var voltage := 0.0
+	var conductor := -1
+	var carrier := false
 	var lift := 0.0
 	var lift_v := 0.0
 	func center() -> Vector3:
@@ -313,7 +318,7 @@ func _hit(e: Enemy, raw: float, dir: Vector3, force: float, weapon: int, seconda
 		return
 	var crit := not secondary and boosts.roll(rng.randf()<chance(),gear.modules[Chip.DIE]>0)
 	var d2 := player.distance_squared_to(e.p)
-	var power := raw * gear.impact_bonus(e.frozen>0,d2)
+	var power := raw if secondary else raw * gear.impact_bonus(e.frozen>0,d2)
 	if not secondary:
 		power = boosts.amplify(self,e,power,d2,weapon)
 	if e.etched>0 and weapon!=Build.Gun.DEW:
@@ -343,6 +348,8 @@ func _hit(e: Enemy, raw: float, dir: Vector3, force: float, weapon: int, seconda
 			if e.kind == Encounter.FINAL:
 				final_clock = 0
 		boosts.finish(self,e,crit,weapon,secondary)
+	if not secondary and final_clock<0:
+		arsenal.links.hit(self,e,weapon,raw,amount)
 
 func _reward(e: Enemy) -> void:
 	# Tokens refill with the wave clock. Banked rewards catch up on later kills.
@@ -450,6 +457,8 @@ func collect_cell(index: int) -> void:
 	var income := gear.coins
 	var health := gear.hp
 	gear.collect(c.amount)
+	if gear.modules[Chip.COOLANT]:
+		arsenal.links.pickup(self)
 	if gear.modules[Chip.SWALLOW]:
 		boosts.gust = 1.0
 	if gear.hp>health:

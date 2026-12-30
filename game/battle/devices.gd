@@ -27,6 +27,7 @@ class Order:
 	var count := 0
 	var side := 1
 	var reserve := 0.0
+	var arrived := false
 
 	func _init(g: Build.Mount,e,p: Vector3,v: Vector3,damage: float) -> void:
 		gun = g
@@ -189,6 +190,8 @@ static func _flight(w,o: Order) -> void:
 static func _sentry(w,o: Order,dt: float) -> void:
 	var ratio := clampf(o.age/0.227,0,1)
 	o.pos = o.start.lerp(o.end,ratio)+Vector3.UP*sin(ratio*PI)*1.29
+	if ratio>=1.0:
+		w.arsenal.links.landing(w,o)
 	if o.count>=4: return
 	if o.age<o.timer:
 		if o.target and o.target.hp>0:
@@ -220,6 +223,7 @@ func _trap(w,o: Order) -> void:
 	var ratio := minf(1,o.age/o.timer)
 	o.pos = o.start.lerp(o.end,ratio)+Vector3.UP*(1.395*sin(ratio*PI)+0.141)
 	if o.age<o.timer: return
+	w.arsenal.links.landing(w,o)
 	var trigger := 1.6+0.2*o.gun.rank
 	if o.age<o.life:
 		var fired := false

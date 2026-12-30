@@ -227,7 +227,7 @@ func _health(at: Vector2) -> void:
 		_enamel(bar,ICE,JADE.darkened(0.31),3)
 	_text("Lv.%d" % b.level,at+Vector2(381,73),20,ICE,true,false,4)
 
-func _slots(at: Vector2, in_shop: bool, span := 102.0, cooldown := false) -> void:
+func _slots(at: Vector2, in_shop: bool, span := 102.0, cooldown := false, link := -1) -> void:
 	var b := w.gear
 	if cooldown:
 		_glow(at,Vector2(span*9,209),Color("030919ab"))
@@ -238,9 +238,14 @@ func _slots(at: Vector2, in_shop: bool, span := 102.0, cooldown := false) -> voi
 		var on := in_shop and full and (_zone(r,"slot",i) or selected == i)
 		var match_gun := full and in_shop and b.pair(i)>=0
 		var preview := in_shop and i==preview_slot
-		var trim := JADE if on or preview or match_gun else (SILK if full else Color("73838eaa"))
+		var paired := link>=0 and full and Build.fits(link,b.guns[i].kind,b.guns[i].rank)
+		var trim := JADE if on or preview or match_gun or paired else (SILK if full else Color("73838eaa"))
+		if paired:
+			_glow(p,Vector2(span*1.49,span*1.28),Color(JADE,0.52))
 		_cut(r,Color("0f474e") if on or preview else (Color("081120df") if full or not cooldown else Color("08112087")),10)
-		_border(r,trim,10,2.6 if on else 1.5)
+		_border(r,trim,10,2.6 if on or paired else 1.5)
+		if paired:
+			_text("联动",r.end-Vector2(26,14),16,JADE,false,false,4)
 		if on:
 			_clover(Vector2(p.x,r.end.y),JADE,0.84)
 		if full:
@@ -481,6 +486,7 @@ func _upgrade() -> void:
 	_panel(Rect2(856,143,208,48),Color("084038"),GOLD)
 	_text("LV. %02d  >  %02d" % [b.level,b.level+1],Vector2(960,167),24,ICE,true)
 	var suggested := Advice.suggested(w) if guidance else -1
+	var link := suggested
 	for i in b.choices.size():
 		var id := b.choices[i]
 		var info: Array = Build.MODS[id]
@@ -488,6 +494,8 @@ func _upgrade() -> void:
 		var entrance := reveal(i)
 		var lit := _zone(r.grow_individual(0,30,0,36+entrance),"choice",i)
 		var focus := id==suggested
+		if lit:
+			link = id
 		var hue: Color = HUES[id]
 		var rim := JADE if lit else (GOLD if focus else Color("b59154"))
 		r.position.y += entrance - (12*focus_time if lit and room_motion else 0.0)
@@ -510,7 +518,10 @@ func _upgrade() -> void:
 		_text(info[0],p+Vector2(0,49),41,LIGHT,false,false,6)
 		draw_line(p+Vector2(-166,90),p+Vector2(166,90),Color(rim,0.62),2)
 		_text(info[1],p+Vector2(0,123),23,LIGHT)
-		_text(Advice.label(b,id),p+Vector2(0,164),20,DIM)
+		var label := Advice.label(b,id)
+		if Build.PARTNERS.has(id) and not focus:
+			label += "   ·   "+Advice.reason(w,id)
+		_text(label,p+Vector2(0,164),20,DIM)
 		for k in 2:
 			var pos := p+Vector2(-97+194*k,208)
 			_panel(Rect2(pos-Vector2(75,21),Vector2(150,43)),Color("104541") if k else DARK,EDGE if k else Color("475864"),2)
@@ -524,7 +535,7 @@ func _upgrade() -> void:
 	_border(Rect2(292,881,1336,145),Color("ab905d"),18)
 	_health(Vector2(325,895))
 	_text("已装备",Vector2(888,951),26,LIGHT)
-	_slots(Vector2(1286,952),false,98)
+	_slots(Vector2(1286,952),false,98,false,link)
 
 func _goods(i: int, r: Rect2) -> void:
 	var b := w.gear
@@ -643,7 +654,7 @@ func _shop() -> void:
 	_edging(Rect2(111,763,1698,242),SILK)
 	_text("已装备    %d / 6" % b.guns.size(),Vector2(156,815),29,LIGHT,false,true)
 	_button(Rect2(559,789,269,50),"撤回交易   Ctrl+Z","undo",0,false,not b.undo_state.is_empty(),21)
-	_slots(Vector2(493,916),true,112)
+	_slots(Vector2(493,916),true,112,false,pointed-GUN_COUNT)
 	if selected>=0 and selected < b.guns.size():
 		var g := b.guns[selected]
 		var pair := b.pair(selected)
@@ -656,6 +667,17 @@ func _shop() -> void:
 		_text(detail,Vector2(1141,866),22,JADE)
 		_button(Rect2(916,908,213,60),"合成升阶" if pair>=0 else ("已满阶" if g.rank==2 else "缺同阶武器"),"merge",selected,false,pair>=0,23)
 		_button(Rect2(1153,908,213,60),"出售  +%d"%b.refund(selected) if b.guns.size()>1 else "保留最后一把","sell",selected,false,b.guns.size()>1,23)
+	elif pointed>=GUN_COUNT and Build.PARTNERS.has(pointed-GUN_COUNT):
+		var mod := pointed-GUN_COUNT
+		var gun := b.partner(mod)
+		if gun>=0:
+			_weapon(Vector2(989,883),gun,144)
+		else:
+			_icon(PARTS[mod],Vector2(989,883),116)
+		var why := Advice.reason(w,mod)
+		_text(why if not why.is_empty() else "联动暂未激活",Vector2(1220,849),26,GOLD)
+		var label := Advice.label(b,mod)+"  "+Advice.stat(b,mod,true) if not why.is_empty() else "找到适配武器后可购买"
+		_text(label,Vector2(1220,913),21,JADE)
 	elif preview_slot>=0:
 		var replace := preview_slot if b.guns.size()==Build.CAPACITY else -1
 		var change := "升至 %s 阶" % Build.STARS[b.guns[replace].rank+1] if replace>=0 else "装入新枪"
@@ -705,6 +727,9 @@ func _shop() -> void:
 		hint = "两把同阶武器合为一把    ·    腾出 1 个枪位    ·    不消耗电池"
 	elif mouse_key.begins_with("sell") and selected>=0 and selected<b.guns.size():
 		hint = "出售后共有 %d 枚电池    ·    可按 Ctrl+Z 撤回" % (b.coins+b.refund(selected))
+		var lost := b.severed_by_sale(selected)
+		if not lost.is_empty():
+			hint = lost+" 将暂停联动    ·    "+hint
 	elif mouse_key=="undo0":
 		hint = "还原最近一笔交易，其他商品的锁定状态保持不变"
 	elif mouse_key=="next0":
@@ -728,7 +753,6 @@ func _pause() -> void:
 	_health(Vector2(265,250))
 	_text(w.wave_name()+"   /   第 %d 波" % (w.wave+1),Vector2(932,276),24,GOLD)
 	_text("击破  %d" % b.kills,Vector2(932,327),32,LIGHT)
-	_slots(Vector2(675,461),false,134)
 	_text("已装强化",Vector2(270,583),28,LIGHT,false,true)
 	_text("移速 %.2f   ·   暴击 %d%%   ·   拾取 %.2f m"%[w.speed(),roundi(w.chance()*100),b.pickup_radius()],Vector2(871,583),22,JADE)
 	var slot := 0
@@ -746,6 +770,7 @@ func _pause() -> void:
 		if hovered or review < 0:
 			review = id
 		slot += 1
+	_slots(Vector2(675,461),false,134,false,review)
 	# Resolve hover and keyboard focus before drawing any fallback selection.
 	slot = 0
 	for id in installed:

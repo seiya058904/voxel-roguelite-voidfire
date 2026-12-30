@@ -111,6 +111,10 @@ func _run() -> void:
 	var b := w.gear
 	w.phase = World.Phase.CHOICE
 	b.choices.assign([6,1,4])
+	if "--links" in args:
+		b.guns.append(World.Build.Mount.new(World.Build.Gun.RAIL))
+		b.guns.append(World.Build.Mount.new(World.Build.Gun.FAN))
+		b.choices.assign([World.Chip.SPLIT,World.Chip.REVERSE,World.Chip.FAN])
 	check_text()
 	if "--mix" in args:
 		b.choices.assign([World.Chip.SKATES,World.Chip.GOURD,World.Chip.LION])
@@ -124,9 +128,16 @@ func _run() -> void:
 	if "--mix" in args:
 		b.offers.assign([28,0,29,World.Build.WEAPONS.size()+World.Chip.TOKEN])
 		b.choices.clear()
+	if "--links" in args:
+		b.offers.assign([23,0,31,World.Build.WEAPONS.size()+World.Chip.REVERSE])
+		b.choices.clear()
 	u.changed()
-	u.keyboard = "buy0"
+	u.keyboard = "buy3" if "--links" in args else "buy0"
 	await shot("shop",36)
+	if "--links" in args:
+		check(u.pointed==World.Build.WEAPONS.size()+World.Chip.REVERSE,"shop keyboard highlights matching build")
+		await click("buy",3)
+		check(b.modules[World.Chip.REVERSE]==1,"linked shop purchase")
 	await click("lock",2)
 	await click("buy",1)
 	await click("slot",1)
@@ -141,6 +152,12 @@ func _run() -> void:
 		await click("review",World.Chip.HEART)
 		check(u.part_detail==World.Chip.HEART,"review installed module")
 		if "--mix" in args: await shot("page_two",16)
+		if "--links" in args:
+			await click("details",1)
+			check(u.detail_page==2,"pause third page")
+			await click("review",World.Chip.FAN)
+			check(u.part_detail==World.Chip.FAN,"review linked module")
+			await shot("page_three",16)
 	app.act("pause")
 	for id in World.Build.WEAPONS:
 		b.record_damage(id,3000.0/(id+1))
@@ -181,5 +198,11 @@ func check_text() -> void:
 		var px := 18 if detail.length()>19 else 20
 		check(u.font.get_string_size(detail,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x<=340,"offer stat "+detail)
 		check(u.font.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x<=725,"library note "+note)
+		var partners := catalog.partner_names(id)
+		check(u.font.get_string_size(partners,HORIZONTAL_ALIGNMENT_LEFT,-1,20 if partners.length()<30 else 18).x<=711,"partners "+partners)
+		if catalog.PARTNERS.has(id):
+			for kind in catalog.PARTNERS[id]:
+				var paired: String = label+"   ·   联动 · "+catalog.WEAPONS[kind][0]
+				check(u.font.get_string_size(paired,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x<=443,"coupled stat "+paired)
 		check(u.font.get_string_size(catalog.MODS[id][1],HORIZONTAL_ALIGNMENT_LEFT,-1,23).x<=443,"choice "+str(id))
 	print("Maximum shelf copy ",width)

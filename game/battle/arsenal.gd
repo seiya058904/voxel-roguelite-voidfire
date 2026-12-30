@@ -10,6 +10,8 @@ const Elements := preload("elements.gd")
 var elements := Elements.new()
 const Devices := preload("devices.gd")
 var devices := Devices.new()
+const Couplings := preload("couplings.gd")
+var links := Couplings.new()
 
 class Pulse:
 	var kind: int
@@ -41,6 +43,7 @@ func reset() -> void:
 	kinetics.reset()
 	elements.reset()
 	devices.reset()
+	links.reset()
 	discs.clear()
 	sights.resize(Build.CAPACITY)
 	sights.fill(null)
@@ -50,6 +53,7 @@ func reset() -> void:
 func step(w, dt: float) -> void:
 	if sights.is_empty():
 		reset()
+	links.step(w,dt)
 	_fields(w,dt)
 	_discs(w,dt)
 	_missiles(w,dt)
@@ -161,6 +165,7 @@ func _shoot(w, gear: Build, g: Build.Mount, e) -> void:
 	g.charge = 0
 	var power := gear.damage(g)
 	var ray := Vector3(g.pos.x,0,g.pos.z)
+	links.before(w,g,e)
 	match g.kind:
 		Gun.WHEEL:
 			w.fx.emit("round",tip,e.center(),g.rank)
@@ -228,6 +233,7 @@ func _shoot(w, gear: Build, g: Build.Mount, e) -> void:
 				elements.shoot(w,g,e,tip,force,power)
 			else:
 				kinetics.shoot(w,g,e,tip,force,power)
+	links.fired(w,g,e,tip,force,power)
 	firing_rank = 0
 
 func _chain(w, a: Vector3, enemy, power: float, rank: int, jumps: int) -> void:
@@ -269,10 +275,14 @@ func _schedule(kind: int, p: Vector3, damage: float, radius: float, delay: float
 
 func _explode(w, kind: int, p: Vector3, damage: float, radius: float, echo := false) -> void:
 	var at := Vector3(p.x,0,p.z)
+	var hits := 0
 	for e in w.enemies:
-		if e.p.distance_to(at) < radius + w.RADIUS[e.kind]:
+		if e.hp>0 and e.p.distance_to(at) < radius + w.RADIUS[e.kind]:
+			hits += 1
 			w._hit(e,damage,at.direction_to(e.p),4.5,kind)
 	w.fx.emit("burst",p,Vector3.UP,radius)
+	if not echo:
+		links.blast(w,kind,at,damage,radius,hits)
 	if not echo and w.gear.modules[10]:
 		_schedule(kind,p,damage*0.4,radius,0.45,1,true)
 

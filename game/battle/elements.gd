@@ -109,7 +109,9 @@ func step(w,dt: float) -> void:
 		var shield := shields[i]
 		shield.age += dt
 		shield.center = w.player
-		if shield.age>=shield.life: shields.remove_at(i)
+		if shield.age>=shield.life:
+			w.arsenal.links.expire(w,shield)
+			shields.remove_at(i)
 	for i in range(active.size()-1,-1,-1):
 		var f := active[i]
 		var g := f.gun

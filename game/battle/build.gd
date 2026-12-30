@@ -64,6 +64,25 @@ const Upgrades := preload("upgrades.gd")
 const Chip := Upgrades.Id
 const MODS := Upgrades.MODS
 const LIMITS := Upgrades.LIMITS
+const PARTNERS := {
+	Chip.SPLIT: [Gun.WHEEL, Gun.TWIN],
+	Chip.REVERSE: [Gun.RAIL, Gun.BOW],
+	Chip.FAN: [Gun.FAN, Gun.RAM, Gun.GONG],
+	Chip.DUET: [Gun.BLADE, Gun.SHEAR, Gun.HOOK],
+	Chip.MIRROR: [Gun.LASER, Gun.PRISM],
+	Chip.CAPACITOR: [Gun.ARC, Gun.BANK, Gun.THUNDER],
+	Chip.COALS: EXPLOSIVES,
+	Chip.WASP: EXPLOSIVES,
+	Chip.SNOW: [Gun.FROST, Gun.SPIRE],
+	Chip.NEWT: [Gun.DRAGON, Gun.SOLAR],
+	Chip.SPROUT: [Gun.DEW],
+	Chip.TURBINE: [Gun.GRAVITY, Gun.GATE],
+	Chip.ECLIPSE: [Gun.CLOCK, Gun.DAWN],
+	Chip.QUIET: [Gun.AEGIS],
+	Chip.CRANE: [Gun.KITE, Gun.LAMP],
+	Chip.KEEP: [Gun.FORT, Gun.MINE],
+	Chip.NEEDLE: [Gun.LOOM, Gun.HOOK, Gun.SHEAR],
+}
 const MOD_INCREMENT := 6
 const BASE_SPEED := 7.125
 const CLOSE_RANGE := 4.5
@@ -256,6 +275,8 @@ func roll_choices() -> void:
 			var weight := 1.0
 			if id in [Chip.COIL,Chip.PRISM,Chip.SCOPE,Chip.FUSION,Chip.SHATTER,Chip.WING,Chip.REIGNITE]:
 				weight = 1.85
+			if PARTNERS.has(id):
+				weight = 2.15
 			if id in previous_choices:
 				weight *= 0.27
 			if id==Chip.ARMOR and choices.has(Chip.GOURD):
@@ -289,19 +310,54 @@ func has_weapon(kind: int, min_rank := 0) -> bool:
 			return true
 	return false
 
+static func fits(mod: int,kind: int,rank: int) -> bool:
+	if mod==Chip.SNOW and kind==Gun.HOOK and rank==MAX_RANK:
+		return true
+	return PARTNERS.has(mod) and kind in PARTNERS[mod]
+
+static func partner_names(mod: int) -> String:
+	if not PARTNERS.has(mod):
+		return ""
+	var list := PackedStringArray()
+	for kind in PARTNERS[mod]:
+		list.append(WEAPONS[kind][0])
+	if mod==Chip.SNOW:
+		list.append("三阶回潮锚")
+		list.append("霜狮面")
+	return "适配  "+" · ".join(list)
+
+func partner(mod: int,except_slot := -1) -> int:
+	if PARTNERS.has(mod):
+		for i in guns.size():
+			var g := guns[i]
+			if i!=except_slot and fits(mod,g.kind,g.rank):
+				return g.kind
+	return -1
+
+func severed_by_sale(slot: int) -> String:
+	var lost := PackedStringArray()
+	for id in PARTNERS:
+		if not modules[id] or (id==Chip.SNOW and modules[Chip.LION]): continue
+		if partner(id)>=0 and partner(id,slot)<0:
+			lost.append(MODS[id][0])
+	return "、".join(lost)
+
 func allowed(mod: int) -> bool:
 	return requirement(mod).is_empty()
 
 func requirement(mod: int) -> String:
 	if mod < 0 or mod >= MODS.size() or (LIMITS[mod] > 0 and modules[mod] >= LIMITS[mod]):
 		return "已达上限"
+	if PARTNERS.has(mod) and partner(mod)<0:
+		if mod==Chip.SNOW and modules[Chip.LION]: return ""
+		return "需装备适配武器"
 	if mod in [Chip.TOKEN,Chip.ABACUS] and final_wave:
 		return "终战后不再进店"
 	if mod==Chip.THREAD and not guns.any(func(g): return g.kind!=guns[0].kind):
 		return "需装备两种不同武器"
 	if (mod == 5 or mod == 10) and not EXPLOSIVES.any(has_weapon):
 		return "需装备爆破武器"
-	if mod == 8 and not (has_weapon(Gun.FROST) or has_weapon(Gun.SPIRE) or has_weapon(Gun.HOOK,2)):
+	if mod == 8 and not (has_weapon(Gun.FROST) or has_weapon(Gun.SPIRE) or has_weapon(Gun.HOOK,2) or modules[Chip.LION]):
 		return "需装备冰冻武器"
 	if mod == 9 and not (has_weapon(Gun.ARC) or has_weapon(Gun.THUNDER)):
 		return "需装备雷电武器"

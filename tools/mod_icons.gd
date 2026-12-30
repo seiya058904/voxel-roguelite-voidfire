@@ -13,6 +13,10 @@ const VIEWS := [
 	Vector3(0,-15,5), Vector3(0,-18,7), Vector3(0,-22,0), Vector3(0,-18,-13), Vector3(0,-16,-15),
 	Vector3(-3,-34,-8), Vector3(16,-22,10), Vector3(-18,-55,3), Vector3(0,-22,0), Vector3(16,-21,23),
 	Vector3(23,-40,0), Vector3(0,-9,0), Vector3(0,-19,0),
+	Vector3(0,-18,-3),Vector3(0,-18,7),Vector3(0,-12,3),Vector3(0,-16,1),Vector3(-4,-12,-14),
+	Vector3(0,-22,5),Vector3(10,-21,-6),Vector3(0,-42,9),Vector3(-6,-16,6),Vector3(-7,-14,0),
+	Vector3(-4,-18,8),Vector3(0,-38,-5),Vector3(0,-26,8),Vector3(0,-19,1),Vector3(16,26,3),
+	Vector3(0,-29,3),Vector3(0,-12,-24),Vector3(-4,-21,-7),
 ]
 
 

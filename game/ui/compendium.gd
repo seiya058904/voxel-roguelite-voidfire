@@ -367,6 +367,9 @@ func _library() -> void:
 		var limit: int = Build.LIMITS[subject]
 		stats = [["叠加上限",str(limit) if limit else "不限"],["基础售价",str(info[2])],["后续涨价","+%d"%Build.MOD_INCREMENT]]
 		notes = Build.Upgrades.NOTES.get(subject,basis_gear.requirement(subject))
+		if Build.PARTNERS.has(subject):
+			var links := Build.partner_names(subject)
+			_text(links,Vector2(1461,620),20 if links.length()<30 else 18,JADE,false,false,4)
 		if notes.is_empty():
 			notes = "升级时可选，也可在商店购买"
 	else:

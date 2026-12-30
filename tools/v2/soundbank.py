@@ -143,6 +143,27 @@ def blessings():
                   [(0, 1016, 4153, .227, .45)])
 
 
+def attachments():
+    # Short joints, a silk bend and a double reed. Give frequent links quieter
+    # transients than the primary weapons; the mixer gates independent repeats.
+    yield compose("thread", .21, [(0, 366, .16, .76, -.14), (.004, 734, .199, .46, -.127),
+                  (.029, 1110, .143, .22, .031)], [(0, 1933, 5901, .041, .24)])
+    yield compose("bastion", .334, [(0, 112, .256, .85, 1.79), (.016, 228, .243, .43, .566),
+                  (.058, 133, .215, .56, 1.57)], [(0, 276, 2266, .139, .47), (.06, 993, 3777, .13, .53)])
+    yield compose("eclipse", .391, [(0, 98, .38, .85, 1.57), (.011, 394, .261, .68, .65),
+                  (.042, 587, .322, .31, .11)], [(0, 1373, 5399, .193, .57)])
+    yield compose("deflect", .265, [(0, 1132, .139, .44, .125), (.028, 856, .2, .47, .076)],
+                  [(0, 2037, 7891, .153, .66), (.044, 1236, 3446, .176, .33)])
+    yield compose("duet", .306, [(0, 371, .114, .7, .573), (.053, 745, .223, .61, .16),
+                  (.067, 1120, .207, .23, .119)], [(0, 663, 4401, .147, .39), (.051, 2811, 7110, .109, .41)])
+    yield compose("chill", .261, [(0, 783, .161, .58, .076), (.054, 1174, .176, .46, .01)],
+                  [(.017, 1124, 5444, .147, .38)])
+    yield compose("feather", .224, [(0, 396, .137, .42, -.513), (.025, 587, .168, .51, -.378)],
+                  [(0, 932, 3771, .129, .56), (.046, 1557, 5890, .134, .42)])
+    yield compose("seedfire", .241, [(0, 174, .219, .94, 1.41), (.026, 353, .196, .57, .711)],
+                  [(0, 812, 4467, .115, .77), (.073, 2737, 8044, .128, .39)])
+
+
 def render(bank, verify: bool) -> None:
     seen = set()
     for cue, expected in bank:
@@ -173,3 +194,4 @@ if __name__ == '__main__':
     render(elements(), args.verify)
     render(devices(), args.verify)
     render(blessings(), args.verify)
+    render(attachments(), args.verify)

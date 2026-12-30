@@ -2,7 +2,9 @@ extends RefCounted
 ## Stable inventory order. Names, rules and colours are shared by gameplay, cards and the collection.
 enum Id { COIL, PRISM, MAGNET, ARMOR, SCOPE, FUSION, JETS, RECOVERY, SHATTER, WING, REIGNITE, PRESSURE,
 	TOKEN, ABACUS, GOURD, PARASOL, LION, HEART, SKATES, TRIPOD, SWALLOW,
-	QUIVER, DIE, DRUM, SPYGLASS, SICKLE, THREAD, DRILL, FESTIVAL, PENDULUM }
+	QUIVER, DIE, DRUM, SPYGLASS, SICKLE, THREAD, DRILL, FESTIVAL, PENDULUM,
+	SPLIT,REVERSE,FAN,DUET,MIRROR,CAPACITOR,COALS,WASP,SNOW,
+	NEWT,SPROUT,TURBINE,ECLIPSE,QUIET,CRANE,KEEP,NEEDLE,COOLANT }
 
 const MODS := [
 	["超频线圈", "全武器射速 +15%", 22],
@@ -35,9 +37,29 @@ const MODS := [
 	["破阵钻", "击穿小怪护盾，对精英和首领增伤 18%", 23],
 	["花火灯", "暴击击破敌人时，炸伤周围 2 米的敌人", 23],
 	["缓时摆", "4 米内的敌方飞弹减速 35%", 21],
+	["分弹簧","连射每三发，分弹追击两名近敌",22],
+	["回锋罗盘","贯穿射击同时向后方补一箭",22],
+	["却风扇","重击时扫掉身边至多 2 枚敌弹",22],
+	["并蒂刃","刃击连中两次，追加一道十字斩",22],
+	["返照镜","光束在首个目标处折向近敌",23],
+	["伏雷匣","弹跳或电击蓄电，下次命中放电",24],
+	["余烬炉","爆破留下火场，持续灼烧 3 次",26],
+	["寻火蜂","爆破命中不足两人，飞蜂追击",20],
+	["飞雪结","击破冰冻敌人，冻住周围小怪",20],
+	["衔日蜥","烈焰或双星附着火种，延时爆开",24],
+	["凝露苗","击破腐蚀敌人，向两名近敌传染",20],
+	["涡流泵","引力井和星门吸回附近电池",18],
+	["日影坠","时间印与卫星落点追加延时打击",25],
+	["藏锋盾","护盾结束时，剩余次数化为飞羽",22],
+	["驭鹤笛","放飞机燕或流萤时，纸鹤追击远敌",24],
+	["落地炮楼","哨塔或地雷落地时向四方开炮",25],
+	["牵丝针","缠住两名敌人，互相传递伤害",26],
+	["冰汽瓶","战斗中每捡 3 组电池，催发一把枪",21],
 ]
 const LIMITS := [
 	5,5,2,0,5,2,2,1,1,1,1,1,
+	1,1,1,1,1,1,1,1,1,
+	1,1,1,1,1,1,1,1,1,
 	1,1,1,1,1,1,1,1,1,
 	1,1,1,1,1,1,1,1,1,
 ]
@@ -48,11 +70,22 @@ const HUES := [
 	Color("ffce43"),Color("77ef9e"),Color("ff6862"),Color("ff8382"),Color("52aaff"),Color("40ffd2"),
 	Color("ffb436"),Color("83daff"),Color("98e955"),Color("ff6655"),Color("dba0ff"),Color("ffa63e"),
 	Color("76cfff"),Color("5fffbf"),Color("ff73b2"),Color("ffbd38"),Color("ff722d"),Color("43efdb"),
+	Color("ff7b32"),Color("53ffbe"),Color("77caff"),Color("6bffae"),Color("df91ff"),Color("8cbaff"),
+	Color("ff8841"),Color("ffe253"),Color("73e6ff"),Color("ff7249"),Color("c4ff42"),Color("ff72b5"),
+	Color("ffd355"),Color("ff84a7"),Color("7affe3"),Color("ff7843"),Color("ff80d7"),Color("6ccfff"),
 ]
 const STATS := [
 	"理论频率","各枪首击之和","拾取半径","生命","暴击率","爆炸半径","移速","每 12 组回复","冻结增伤","每跳保留","余震威力","近身增伤",
 	"每店首次刷新","每 6 组额外收入","每波急救","每波免伤","受击冰冻","每 110 米回复","蓄力后暴击率","站定射速加成","拾取后移速",
 	"每箭伤害","保底暴击","连胜射速加成","远程首击","收割阈值","交替增伤","精英增伤","花火伤害","近处敌弹速度",
+	"分弹威力","反向射程","扫弹半径","斩击威力","折射威力","放电威力",
+	"每跳威力","追击威力","扩散半径","火种威力","传染时间","吸附半径",
+	"光柱威力","每羽威力","追击威力","横扫距离","传递比例","缩短冷却",
+]
+const LINK_VALUES := [
+	"65%","9 米","4.5 米","80%","60%","55%",
+	"18%","52%","2.4 米","68%","1 秒","6 米",
+	"56%","50%","68%","5 米","30%","0.45 秒",
 ]
 const NOTES := {
 	Id.TOKEN:"每次进店的首次刷新免费，后续刷新依次涨价",
@@ -73,6 +106,24 @@ const NOTES := {
 	Id.DRILL:"破盾仅对小怪生效，首领换阶段时仍会防御",
 	Id.FESTIVAL:"伤害随等级提升，炸开的花火不会再次引爆",
 	Id.PENDULUM:"只影响飞弹，地面的攻击预警不会推迟",
+	Id.SPLIT:"机炮、双响铳的发数合计，分弹寻找 5 米内的其他目标",
+	Id.REVERSE:"反向贯穿，造成基础伤害的 62%",
+	Id.FAN:"只拦截飞弹，仍需躲避地面攻击",
+	Id.DUET:"1.2 秒内命中同一目标两次可触发",
+	Id.MIRROR:"可向 5 米内的另一名敌人折射",
+	Id.CAPACITOR:"印记持续 1.2 秒，下一击在目标身上释放余电",
+	Id.COALS:"每 0.3 秒灼烧一次，余震不会再次留下火场",
+	Id.WASP:"寻找爆心 7 米内的存活目标，余震不触发",
+	Id.SNOW:"冻结 0.46 秒，不会打断已锁定的攻击",
+	Id.NEWT:"火种跟随目标，0.42 秒后炸开。同一目标最多一颗",
+	Id.SPROUT:"腐蚀增伤延长到 1 秒，优先感染未被腐蚀的目标",
+	Id.TURBINE:"开火时拉回落点周围的电池，联动拾取效果",
+	Id.ECLIPSE:"0.62 秒后打击原始落点，半径 2.15 米",
+	Id.QUIET:"每次未用的拦截化为一枚飞羽，自动寻敌",
+	Id.CRANE:"纸鹤优先追踪最远处的目标，0.34 秒后抵达",
+	Id.KEEP:"十字炮轨各长 5 米，每名敌人最多受到一次 64% 伤害",
+	Id.NEEDLE:"连线保持 1 秒，传递部分实际伤害，同一击只传一次",
+	Id.COOLANT:"缩短剩余等待最久的武器冷却，不会跳过瞄准",
 }
 static func arrow(level: int) -> float:
 	return 9.0+1.6*level

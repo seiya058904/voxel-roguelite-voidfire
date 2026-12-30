@@ -31,6 +31,8 @@ static func stat(b: Build, id: int, after: bool) -> String:
 		11: return "+%d%%" % (40*(b.modules[11]+step))
 	# Choice previews use the new level. During a purchase the level is unchanged.
 	var enabled := b.modules[id]>0 or after
+	if id>=Chip.SPLIT:
+		return Build.Upgrades.LINK_VALUES[id-Chip.SPLIT] if enabled else "无"
 	var level := b.level+int(b.choices.has(id) and after)
 	match id:
 		Chip.TOKEN: return "免费" if enabled else "3 枚"
@@ -93,6 +95,10 @@ static func reason(w: World, id: int) -> String:
 			if b.modules[Chip.SCOPE] or b.modules[Chip.DIE]: return "暴击清场"
 		Chip.PENDULUM:
 			if w.orbs.size()>3: return "减速躲避飞弹"
+	if Build.PARTNERS.has(id):
+		var gun := b.partner(id)
+		if gun>=0: return "联动 · "+Build.WEAPONS[gun][0]
+		if id==Chip.SNOW and b.modules[Chip.LION]: return "联动 · 霜狮面"
 	if id in [5,10] and b.allowed(id):
 		return "扩大爆破范围" if id==5 else "爆破追加余震"
 	if id == 8 and b.allowed(id):

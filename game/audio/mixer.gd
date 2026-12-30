@@ -17,6 +17,8 @@ const CUES := {
 	"lantern":[-18,124], "loom":[-16,234], "pluck":[-17,172],
 	"parasol":[-10,244],"mend":[-13,267],"lionfrost":[-13,190],"beat":[-15,270],
 	"petal":[-21,147],"tailshot":[-19,122],"skate":[-20,249],
+	"thread":[-23,218],"bastion":[-17,268],"eclipse":[-16,314],"deflect":[-16,129],
+	"duet":[-18,125],"chill":[-20,244],"feather":[-21,171],"seedfire":[-19,177],
 	"arrival":[-6,750], "phase":[-7,640], "edict":[-10,190], "call":[-14,460],
 	"lion":[-4,500], "pickup":[-13,85], "click":[-5,40], "choice":[-5,230], "clear":[-5,400]
 }
