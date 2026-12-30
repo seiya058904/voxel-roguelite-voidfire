@@ -118,7 +118,7 @@ func attach(sim: World, showroom := false) -> void:
 # The solar bird projects radial casts. Bank the wings toward the target
 # without turning them edge-on and hiding the detached pieces of its halo.
 func _yaw(e: World.Enemy) -> float:
-	return e.dir.x*0.61 if e.kind == World.Encounter.FINAL else atan2(e.dir.x,e.dir.z)
+	return e.dir.x*0.61 if World.Encounter.is_boss(e.kind) else atan2(e.dir.x,e.dir.z)
 
 func _take(kind: int) -> Foe:
 	var model: Foe
@@ -142,7 +142,7 @@ func _return_model(model: Foe, kind: int) -> void:
 func _enemies(dt: float) -> void:
 	for e in units.keys():
 		if e.hp <= 0 or w.ending or w.final_clock>=0:
-			if e.kind == World.Encounter.FINAL and w.final_clock>=0:
+			if World.Encounter.is_boss(e.kind) and w.final_clock>=0:
 				fall = units[e]
 				fall_center = e.p
 			else:
@@ -169,17 +169,29 @@ func _enemies(dt: float) -> void:
 		var rise := smoothstep(0.00,0.28,e.age)
 		var body_scale := 1.0 if World.Encounter.is_elite(e.kind) else 0.91
 		model.scale = Vector3.ONE * maxf(0.015,body_scale*rise)
-		if e.kind==World.Encounter.FINAL:
+		if World.Encounter.is_boss(e.kind):
 			rise = smoothstep(0.0,0.63,e.age)
 			model.scale = Vector3.ONE*maxf(0.015,rise)
 			model.rotation.z = -e.dir.x*0.092*sin(e.age*2.4)
-			model.position.y += 4.5*(1.0-rise) + 0.16*sin(e.age*3.3)*rise
-		if e.kind in [World.Encounter.FINAL,World.Encounter.Kind.MASK]:
+			match e.kind:
+				World.Encounter.Kind.FOUNDRY:
+					# The forging wheel sinks into the floor at touchdown.
+					model.position.y = 2.356*(1.0-rise)
+					model.rotation.z = 0.0
+					model.scale.y *= 1.0-0.156*sin(PI*smoothstep(0.513,0.872,e.age))
+				World.Encounter.Kind.PEACOCK:
+					model.position.y = 0.183+0.126*sin(e.age*2.868)+0.718*(1.0-rise)
+				_:
+					model.position.y += 4.5*(1.0-rise)+0.16*sin(e.age*3.3)*rise
+		if World.Encounter.is_boss(e.kind) or e.kind==World.Encounter.Kind.MASK:
 			model.protect_player(w.player,EYE)
 		var change := 0.0
 		if e.kind==World.Encounter.Kind.FERRET: change = e.momentum
 		elif e.state==World.Act.DASH: change = 1.0
-		model.pose(e.age,e.wind,e.flash,e.slam,e.tier,e.guard,e.frozen,change)
+		var gesture := 0
+		if e.attack>=World.Encounter.Art.TONGS:
+			gesture = 1+(e.attack-World.Encounter.Art.TONGS)%4
+		model.pose(e.age,e.wind,e.flash,e.slam,e.tier,e.guard,e.frozen,change,gesture)
 		Warning.sync(self,markers,e,plane,warning_bank)
 
 func _guns() -> void:
@@ -210,7 +222,7 @@ func accent(key: String, a: Vector3, b: Vector3, power: float, rank: int) -> voi
 			afterglow.strike(a,b,power)
 		"break":
 			if World.Encounter.is_elite(int(power)):
-				afterglow.rupture(a,0.0,true,int(power)==World.Encounter.FINAL)
+				afterglow.rupture(a,0.0,true,World.Encounter.is_boss(int(power)))
 			elif effects.streak>=6 and effects.streak%6==0:
 				afterglow.rupture(a,1.95,false,false)
 		"burst":
@@ -231,7 +243,7 @@ func accent(key: String, a: Vector3, b: Vector3, power: float, rank: int) -> voi
 
 func _camera(dt: float) -> void:
 	var desired := view
-	if w.boss and w.boss.kind == World.Encounter.FINAL and view<FAR_VIEW-0.05:
+	if w.boss and World.Encounter.is_boss(w.boss.kind) and view<FAR_VIEW-0.05:
 		var glide := 1.0-smoothstep(0.84,1.35,w.boss.age)
 		var span := w.boss.p - w.player
 		# Keep both bodies in frame during entry, especially at close zoom.
@@ -246,7 +258,7 @@ func _camera(dt: float) -> void:
 	var z_span := maxf(0.5,World.ARENA.y*0.5+5.7-camera.size*EYE.length()/40.0)
 	var pull := Vector3.ZERO
 	if w.boss:
-		pull = (w.boss.p-w.player).limit_length(15.0)*(0.45 if w.boss.kind==World.Encounter.FINAL else 0.16)
+		pull = (w.boss.p-w.player).limit_length(15.0)*(0.45 if World.Encounter.is_boss(w.boss.kind) else 0.16)
 	elif w.final_clock>=0:
 		pull = (fall_center-w.player)*0.45
 	lead = lead.lerp(w.velocity*0.175,1.0-exp(-dt*12.0))
@@ -280,7 +292,7 @@ func update(dt: float) -> void:
 	last_final = w.final_clock
 	if w.final_clock>=0.0:
 		market.sunset(3,w.final_clock)
-	elif w.boss and w.boss.kind==World.Encounter.FINAL:
+	elif w.boss and World.Encounter.is_boss(w.boss.kind):
 		market.sunset(w.boss.tier,dt)
 	var run := clampf(w.velocity.length()/w.speed(),0,1)
 	run_time += dt * lerpf(0.63,1.67*w.speed()/7.125,run)

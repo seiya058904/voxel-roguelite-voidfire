@@ -1,23 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-// Local seconds, anticipation, hit brightness, seconds since the strike.
-instance uniform vec4 motion = vec4(0.0, 0.0, 0.0, 1.0);
-instance uniform bool slam = false;
-// Phase, shield, frost and the shedding of the solar wings.
-instance uniform vec4 status = vec4(0.0);
-instance uniform float fold = 0.0;
-instance uniform float drive = 0.0;
-varying float charge_light;
-varying float occlusion;
-varying float flash;
-
-mat2 turn(float angle) {
-	float c = cos(angle);
-	float s = sin(angle);
-	return mat2(vec2(c,s), vec2(-s,c));
-}
-
+#include "foe_joints.gdshaderinc"
 #include "district_motion.gdshaderinc"
 #include "coast_motion.gdshaderinc"
 #include "warden_motion.gdshaderinc"
@@ -360,16 +344,4 @@ void vertex() {
 	charge_light = glow*(1.0 + 1.24 * prep + 0.84 * kick + 0.18 * status.x);
 }
 
-void fragment() {
-	vec3 enamel = pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4));
-	float brass = step(0.47, enamel.g) * step(enamel.b, 0.18) * step(0.81, enamel.r);
-	ALBEDO = mix(enamel * occlusion, vec3(1.0,0.62,0.34), 0.19 * flash);
-	METALLIC = 0.12 + brass * 0.32;
-	ROUGHNESS = 0.34 - brass * 0.12;
-	float rim = pow(1.0 - max(0.0, dot(NORMAL, VIEW)), 3.0);
-	ALBEDO = mix(ALBEDO,vec3(0.32,0.69,0.98),status.z*0.62);
-	EMISSION = enamel * UV.y * charge_light + flash *
-		(enamel * 0.81 + vec3(1.0,0.73,0.48) * (0.18 + rim));
-	vec3 guard = UV.x>=130.0 && UV.x<200.0 ? vec3(1.0,0.41,0.084) : vec3(0.94,0.26,0.91);
-	EMISSION += (0.10+rim)*status.y*guard + rim*status.z*vec3(0.16,0.66,1.0);
-}
+#include "foe_enamel.gdshaderinc"

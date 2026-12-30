@@ -8,6 +8,7 @@ const Device := preload("device_fx.gd")
 const Boost := preload("boost_fx.gd")
 const Link := preload("coupling_fx.gd")
 const FoeFx := preload("foe_fx.gd")
+const Regents := preload("regent_fx.gd")
 const Wardens := preload("warden_fx.gd")
 const Coast := preload("coast_fx.gd")
 const Kit := preload("res://art/kit.gd")
@@ -31,7 +32,8 @@ const JADE_BLADE := Color(0.03,0.89,0.52,0.51)
 const BRASS := Color(0.97,0.45,0.043,0.19)
 const INK := Color(0.004,0.018,0.038,0.0)
 const GROUND := Basis(Vector3.RIGHT,Vector3.FORWARD,Vector3.UP)
-enum Profile { HALO, FLASH, RAIL, LIGHT_POOL, BLAST, WHIRL, MUZZLE, CAPACITOR, CRYSTAL, CRESCENT, SLUG, PRESS, EDGE, FIRE, WAVE, LOTUS, SHIELD, SUN, GATE, DIAL, MINE, RETICLE, SILK, ASH, SUNDIAL, STITCH, TOLL, TICKET, WEB, LUNAR, AURORA, CROSSING, LACQUER }
+enum Profile { HALO, FLASH, RAIL, LIGHT_POOL, BLAST, WHIRL, MUZZLE, CAPACITOR, CRYSTAL, CRESCENT, SLUG, PRESS, EDGE, FIRE, WAVE, LOTUS, SHIELD, SUN, GATE, DIAL, MINE, RETICLE, SILK, ASH, SUNDIAL, STITCH, TOLL, TICKET, WEB, LUNAR, AURORA, CROSSING, LACQUER,
+	GONG, PETAL, SLUICE, FORGE }
 const TONE := {"laser":LASER, "frost":FROST, "arc":VIOLET, "chain":VIOLET,
 	"gravity":VIOLET, "scatter":HONEY, "blade":LIME, "mortar":FLAME}
 const DURATION := {"laser":0.118, "frost":0.43, "arc":0.18, "chain":0.164,
@@ -40,7 +42,8 @@ const FRAGMENTS := [PURPLE,Color(0.95,0.51,0.35,0),Color(0.48,0.19,0.71,0),RED,
 	WHITE,FLAME,FROST,VIOLET,HONEY,LIME,FLAME,WHITE,HONEY,HONEY,
 	RED,WHITE,FoeFx.SUGAR,FoeFx.SUGAR,BRASS,MIST,FLAME,FoeFx.REED,LIME,FoeFx.INK,
 	FROST,HONEY,FROST,WHITE,RED,BRASS,LASER,VIOLET,FoeFx.INK,HONEY,
-	JADE_EDGE,FLAME,LASER,FROST,BRASS,VIOLET,RED]
+	JADE_EDGE,FLAME,LASER,FROST,BRASS,VIOLET,RED,
+	FLAME,JADE_EDGE]
 
 class Particle:
 	var p: Vector3
@@ -242,7 +245,13 @@ func _sparks(p: Vector3, bias: Vector3, n: int, speed: float, c: Color) -> void:
 		v = (bias+v).normalized()*speed*rng.randf_range(0.59,1.25)
 		_debris(p,v,rng.randf_range(0.046,0.094),c,rng.randf_range(0.127,0.259),17.0,true)
 
-func emit(key: String, a: Vector3, b: Vector3, power: float, rank := 0) -> void:
+func emit(key: String, a: Vector3, b: Vector3, power: float, rank := 0, boss := -1) -> void:
+	if Regents.LIFE.has(key):
+		Regents.emit(self,key,a,b,power)
+		return
+	if key in ["arrival","phase"] and Regents.COURT.has(boss):
+		Regents.emit(self,Regents.COURT[boss][0],a,b,0.0 if key=="arrival" else power)
+		return
 	if Wardens.LIFE.has(key):
 		Wardens.emit(self,key,a,b,power)
 		return
@@ -299,8 +308,10 @@ func emit(key: String, a: Vector3, b: Vector3, power: float, rank := 0) -> void:
 			if is_boss:
 				_pulse("burst",a,b,0.52,3.8)
 				shake = 0.19
-				_pulse("nova",a,b,1.04,7.0 if power==13 else 4.0)
-				if power==13:
+				_pulse("nova",a,b,1.04,7.0 if World.Encounter.is_boss(int(power)) else 4.0)
+				if Regents.COURT.has(int(power)):
+					Regents.emit(self,Regents.COURT[int(power)][1],a,b,power)
+				elif World.Encounter.is_boss(int(power)):
 					_pulse("sunbreak",a,b,1.12,9.5)
 					_illuminate(a,FLAME,7.0,10.0)
 				_sparks(a,b,63,16.0,HONEY)
@@ -734,7 +745,9 @@ func _draw_pulse(q: Pulse) -> void:
 		"pickup":
 			_pool_light(q.a,1.65+0.91*t,JADE,q.power*(1.0-t))
 		_:
-			if Wardens.LIFE.has(q.kind):
+			if Regents.LIFE.has(q.kind):
+				Regents.draw(self,q,t)
+			elif Wardens.LIFE.has(q.kind):
 				Wardens.draw(self,q,t)
 			elif Coast.LIFE.has(q.kind):
 				Coast.draw(self,q,t)
@@ -777,7 +790,9 @@ func _projectile(o: World.Orb) -> void:
 			var plate := Basis(Vector3.UP,PI/4)
 			_cube(contact,Vector3(0.39,0.049,0.39),INK,plate)
 			_cube(contact+Vector3.UP*0.035,Vector3(0.26,0.049,0.26),RED,plate)
-		if o.source>=World.Encounter.Kind.BARGE:
+		if o.source>=World.Encounter.Kind.FOUNDRY:
+			Regents.shot(self,o,d)
+		elif o.source>=World.Encounter.Kind.BARGE:
 			Wardens.shot(self,o,d)
 		elif o.source==World.Encounter.Kind.RAY:
 			var side := d.cross(Vector3.UP)
@@ -877,7 +892,9 @@ func draw_frame(w: World, dt: float) -> void:
 	Boost.held(self,w)
 	Link.held(self,w)
 	for e in w.enemies:
-		if e.kind>=World.Encounter.Kind.BARGE:
+		if e.kind>=World.Encounter.Kind.FOUNDRY:
+			Regents.held(self,w,e)
+		elif e.kind>=World.Encounter.Kind.BARGE:
 			Wardens.held(self,w,e)
 		elif e.haste>0 or (e.state!=World.Act.WALK and (e.kind==World.Encounter.Kind.SPARROW or e.kind>=World.Encounter.Kind.SKATER)):
 			Coast.held(self,w,e)

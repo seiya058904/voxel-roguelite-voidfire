@@ -440,11 +440,11 @@ func _fight() -> void:
 		_meter(Rect2(794,139,290,28),e.hp/e.max_hp,Color("ff3831"))
 		_icon(FOES[e.kind],Vector2(757,149),91)
 		var state: String = Roster.NAMES[e.kind]
-		if e.kind == Roster.FINAL:
+		if Roster.is_boss(e.kind):
 			for part in Roster.THRESHOLDS:
 				var x: float = 794+290*part
 				draw_line(Vector2(x,139),Vector2(x,167),GOLD,3.0)
-			state = Roster.TITLES[e.tier]
+			state = Roster.title(e.kind,e.tier)
 			if Roster.damage_cap(e)<=0.001:
 				state = "护盾"
 			elif e.guard>0:
@@ -457,13 +457,13 @@ func _fight() -> void:
 		if wind:
 			_meter(Rect2(1106,166,80,6),e.wind,GOLD)
 		draw_set_transform(Vector2.ZERO)
-	if coronation>0.0 and w.boss and w.boss.kind==Roster.FINAL:
+	if coronation>0.0 and w.boss and Roster.is_boss(w.boss.kind):
 		var glide := smoothstep(0.0,0.26,coronation)
 		var center := Vector2(960+roundf(lion_offset),211)
 		var tone := Color(GOLD,glide)
-		var label: String = Roster.TITLES[sun_phase]
+		var label := Roster.title(w.boss.kind,sun_phase)
 		_cut(Rect2(center-Vector2(129,22),Vector2(258,44)),Color(0.16,0.049,0.04,0.9*glide),14)
-		_text("蚀日金乌  ·  "+label,center,24,Color(LIGHT,glide),false,false,3)
+		_text(Roster.NAMES[w.boss.kind]+"  ·  "+label,center,24,Color(LIGHT,glide),false,false,3)
 		for side in [-1,1]:
 			for i in 3:
 				var a := center+Vector2(side*(118+i*6),9-i*8)
@@ -701,7 +701,7 @@ func _shop() -> void:
 			var kind: int = World.Campaign.scout(w.station,w.wave+1)
 			_icon(FOES[kind],Vector2(987,883),143)
 			_text("下一波  ·  "+w.wave_name(w.wave+1),Vector2(1223,849),26,GOLD)
-			_text(Roster.TAGS[kind] if kind==Roster.FINAL else Roster.HINTS[kind],Vector2(1223,913),21,DIM)
+			_text(Roster.TAGS[kind] if Roster.is_boss(kind) else Roster.HINTS[kind],Vector2(1223,913),21,DIM)
 	_button(Rect2(1439,833,327,101),"下一波    ›","next",0,true,true,37)
 	var hint := "选中武器可出售或合成    ·    锁定会保留商品    ·    未花完的电池可留到下波"
 	if selected>=0:
@@ -820,7 +820,7 @@ func _ending() -> void:
 	_portrait(Rect2(71,196,738,492))
 	_text("守卫成功" if win else "机甲离线",Vector2(440,143),62,SILK,false,false,6)
 	_rule(Vector2(278,209),324,Color(SILK,0.86))
-	var cause: String = "击败蚀日金乌" if win else (Advice.HAZARDS[w.last_hit] if w.last_hit>=0 else w.wave_name())
+	var cause: String = "击败"+w.wave_name() if win else (Advice.HAZARDS[w.last_hit] if w.last_hit>=0 else w.wave_name())
 	_text("第 %d 波    ·    "%(w.wave+1)+cause,Vector2(440,729),29,tone,false,false,4)
 	if not win and w.last_hit>=0:
 		_text(Advice.HINTS[w.last_hit],Vector2(440,774),21,LIGHT,false,false,5)

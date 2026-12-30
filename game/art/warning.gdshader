@@ -6,9 +6,13 @@ instance uniform float extent = 0.0;
 instance uniform int form = 0;
 instance uniform float aperture = 0.0;
 
+#include "contours.gdshaderinc"
+
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float d = length(vec2(p.x,max(0.0,abs(p.y)*(extent+1.0)-extent)));
+	if (form == 6) d = gong_distance(p,extent,aperture);
+	if (form == 7) d = petal_distance(p,extent,aperture);
 	if (d > 1.0) discard;
 	float aa = max(0.003, fwidth(d));
 	// A dark keyline separates the closed damage edge from glints and fire.
@@ -56,6 +60,13 @@ void fragment() {
 		ring = fade*(1.0-smoothstep(0.11,0.29+aa,d)) * (0.39+0.57*heat);
 		alpha = max(lead*0.87,fade*(1.0-d) * (0.35+0.28*charge+0.58*pulse));
 		keyline = fade*smoothstep(0.48,0.81,d)*(1.0-lead)*0.51;
+	} else if (form >= 6) {
+		float along = form == 6 ? atan(abs(p.y),abs(p.x))*0.63662 : UV.y;
+		float tick = step(0.83,fract(along*(form == 6 ? 12.0 : 7.0)));
+		float fuse = 1.0-smoothstep(0.027,0.091+aa,abs(d-0.67*(1.0-charge)));
+		ring = max(outstroke,fuse);
+		lead = max(fuse*heat,outstroke*step(along,charge));
+		alpha = 0.23 + 0.18*tick + 0.23*heat;
 	} else if (form == 4) {
 		float shutter = abs(abs(p.x)-(1.0-charge)*0.86);
 		stripe = step(0.68,fract(p.x*0.48 + UV.y*repeats));

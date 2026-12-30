@@ -26,11 +26,11 @@ func _geometry() -> void:
 	for kind in Fight.NAMES.size():
 		var foe := Foe.new(kind)
 		var hull := foe.body.mesh.get_aabb()
-		var span := 6.0 if kind==Fight.FINAL else (4.5 if Fight.is_elite(kind) else 2.2)
+		var span := 6.0 if Fight.is_boss(kind) else (4.5 if Fight.is_elite(kind) else 2.2)
 		var bounds := AABB(Vector3.ONE*(-span),Vector3.ONE*(2*span))
 		_check(hull.is_finite() and bounds.encloses(hull),"foe %d mesh %s exceeds ±%.2f m"%[kind,hull,span])
-		if kind==Fight.FINAL:
-			print("Solar crow bind-pose AABB ",hull)
+		if Fight.is_boss(kind):
+			print(Fight.NAMES[kind]," bind-pose AABB ",hull)
 			foe.position = Vector3.BACK*4.0
 			foe.protect_player(Vector3.ZERO,Vector3(0,20,19))
 			_check(foe._fold>0.75,"halo clears the player")
@@ -176,6 +176,21 @@ func _audio(mix: Mixer) -> void:
 	_check(mix.voices[20].stream==mix.layers.chime,"quick kill chime")
 	mix.combat("break",13)
 	_check(mix.coda>1.5 and mix.voices[21].stream==mix.layers.dawn,"crow death tail")
+	for id in Effects.Regents.COURT:
+		var names: Array = Effects.Regents.COURT[id]
+		mix.combat("arrival",id,0,id)
+		_check(mix.voices[21].stream==mix.clips[names[0]],"arrival timbre")
+		mix._process(1.0)
+		mix.combat("phase",2,0,id)
+		_check(mix.eclipse_tier==2 and mix.voices[21].pitch_scale>1.3,"phase harmony")
+		mix.combat("break",id,0,id)
+		_check(mix.voices[21].stream==mix.clips[names[1]],"defeat timbre")
+	for key in ["hurt","warn","rosette","waterdrop","rosette"]:
+		mix.combat(key,0)
+	for key in Mixer.TIMBRES:
+		mix.combat(key,1.0,2)
+	for pair in [[16,"hurt"],[17,"warn"],[23,"rosette"],[24,"waterdrop"]]:
+		_check(mix.voices[pair[0]].stream==mix.clips[pair[1]],"defended sound "+pair[1])
 	mix.mute(true)
 	mix.combat("rail",1,2)
 	for voice in mix.voices:

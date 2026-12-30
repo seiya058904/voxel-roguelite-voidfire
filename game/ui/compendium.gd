@@ -381,7 +381,7 @@ func _library() -> void:
 		stats = [["出场生命" if named else "基础生命",str(hp)],["基础移速","%.2f"%Roster.SPEED[subject]],["电池掉落",str(Roster.DROPS[subject])]]
 		if category==4:
 			for j in 3:
-				_button(Rect2(1510+j*109,728,99,50),Roster.TITLES[j],"grade",j,j==grade,true,21)
+				_button(Rect2(1510+j*109,728,99,50),Roster.title(subject,j),"grade",j,j==grade,true,21)
 	_text(name_text,Vector2(1104,749),40,SILK,false,true)
 	_text(action_text,Vector2(1106,817),26,LIGHT,false,true)
 	_text(notes,Vector2(1106,866),23,DIM,false,true)

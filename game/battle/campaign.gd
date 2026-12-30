@@ -9,6 +9,7 @@ const NAMES := [
 const SCOUT := [0,2,3,4,5,11,6,7,12,8,9,34,10,40,13]
 const Kind := preload("species.gd").Id
 const CHAMPION := [-1,-1,Kind.LION,-1,-1,Kind.FOX,-1,-1,Kind.BELL,-1,-1,Kind.BARGE,-1,Kind.MASK,Kind.CROW]
+const GUARDIANS := [Kind.CROW,Kind.FOUNDRY,Kind.PEACOCK,Kind.CROW,Kind.CROW,Kind.CROW]
 const WARDENS := [Kind.BARGE,Kind.BULL,Kind.WEAVER,Kind.STAG,Kind.ENGINE,Kind.ORRERY]
 const PARADE := ["灯楼巡游","铸鼎撼地","锦绣千结","极光踏雪","专列进站","星仪连珠"]
 const DURATION := [25.0,28.0,40.0,26.0,28.0,34.0,29.0,28.0,35.0,29.0,30.0,34.0,31.0,32.0,38.0]
@@ -31,11 +32,13 @@ const PACKS := [
 const District := preload("district.gd")
 
 static func champion(site: int,wave: int) -> int:
+	if wave==14: return GUARDIANS[site]
 	return WARDENS[site] if wave==11 else CHAMPION[wave]
 
 # Campaign opponents use their encounter's HP budget. The loose training
 # spawn's fallback value is never shown as the health of a named opponent.
 static func champion_health(kind: int) -> int:
+	if kind in GUARDIANS: return CHAMPION_HP[14]
 	var wave := 11 if kind in WARDENS else CHAMPION.find(kind)
 	return CHAMPION_HP[wave] if wave>=0 else 0
 
@@ -43,6 +46,7 @@ static func scout(site: int,wave: int) -> int:
 	return champion(site,wave) if CHAMPION[wave]>=0 else SCOUT[wave]
 
 static func shift(site: int,wave: int) -> String:
+	if wave==14: return preload("encounter.gd").NAMES[GUARDIANS[site]]
 	return PARADE[site] if wave==11 else NAMES[wave]
 
 static func flank(site: int,wave: int,group: int,original: int) -> int:

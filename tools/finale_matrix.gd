@@ -69,7 +69,7 @@ func _trial(id: String, cores: int, seed_id: int) -> Dictionary:
 			break
 	var win := w.phase==World.Phase.CLEARED
 	if (b.level!=15 or b.modules!=mods or b.max_hp!=18 or b.guns.size()!=6 or spent>CAP
-			or entered<0 or w.last_boss!=World.Encounter.FINAL or (win and (b.hp<=0 or phases.size()!=3))
+			or entered<0 or w.last_boss!=World.Campaign.champion(w.station,14) or (win and (b.hp<=0 or phases.size()!=3))
 			or (not win and (w.phase!=World.Phase.LOST or b.hp>0))):
 		failures += 1
 		push_error("Invalid finale %s %d %d" % [id,cores,seed_id])

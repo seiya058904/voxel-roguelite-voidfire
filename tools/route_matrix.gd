@@ -135,7 +135,7 @@ func _run(label: String,w: World,mode: String) -> void:
 					if w.boss:
 						if entered<0:
 							entered = w.time
-						if w.boss.kind==World.Encounter.FINAL and not phases.has(w.boss.tier):
+						if World.Encounter.is_boss(w.boss.kind) and not phases.has(w.boss.tier):
 							phases.append(w.boss.tier)
 					elif entered>=0:
 						chiefs.append([w.wave+1,snappedf(w.time-entered,0.001)])

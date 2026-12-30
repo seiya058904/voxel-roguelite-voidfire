@@ -90,8 +90,18 @@ func _add_zone(z: Encounter.Zone,plane: PlaneMesh) -> void:
 	m.position = z.a.lerp(z.b,0.5) + Vector3.UP*0.045
 	m.rotation.y = atan2(vector.x,vector.z) if length > 0.0001 else 0.0
 	var width := 2.0*z.radius
-	m.scale = Vector3(width,1.0,length+width)
+	var along := length+width
+	var extent := length/width
+	var aperture := z.inner/z.radius
+	if z.form==Encounter.Form.GONG:
+		m.rotation.y = atan2(z.axis.x,z.axis.z)
+		extent = z.gong_opening()/z.radius
+	elif z.form==Encounter.Form.PETAL:
+		width = 2.0*(z.inner+z.radius)
+		extent = length/width
+		aperture = 2.0*z.radius/width
+	m.scale = Vector3(width,1.0,along)
 	m.set_instance_shader_parameter(&"form",z.form)
-	m.set_instance_shader_parameter(&"aperture",z.inner/z.radius)
-	m.set_instance_shader_parameter(&"extent",length/width)
+	m.set_instance_shader_parameter(&"aperture",aperture)
+	m.set_instance_shader_parameter(&"extent",extent)
 	m.set_instance_shader_parameter(&"repeats",maxf(2.0,length*0.76))

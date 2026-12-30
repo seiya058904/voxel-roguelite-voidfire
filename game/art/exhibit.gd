@@ -14,6 +14,10 @@ const FRAMES := {
 	K.ENGINE:Vector2(5.46,1.77), K.ORRERY:Vector2(5.65,2.0),
 	K.MASK:Vector2(6.25,2.79)
 }
+const PANELS := {
+	K.FOUNDRY:[Vector2(7.96,2.96),Vector2(8.23,3.1),Vector2(10.77,4.40)],
+	K.PEACOCK:[Vector2(7.16,3.1),Vector2(7.38,3.13),Vector2(11.93,3.93)]
+}
 var lens := Camera3D.new()
 var model: Node3D
 var t := 0.0
@@ -116,7 +120,8 @@ func select(subject: int, id: int, grade: int) -> void:
 				yaw = -0.482
 				elevation = 0.318
 				if id==Foe.Fight.Kind.WEAVER: elevation = 0.421
-				if id in [Foe.Fight.Kind.STAG,Foe.Fight.Kind.MASK]: yaw = -0.252
+				if id in [K.STAG,K.MASK,K.FOUNDRY]: yaw = -0.252
+				if id==K.PEACOCK: yaw = -0.196
 		Subject.RESULT:
 			model = Panda.new()
 			yaw = 0.273
@@ -171,7 +176,11 @@ func _fit() -> void:
 		if model._solar:
 			anchor = Vector3(0,3.46,0)
 			home_size = 8.08
-		if FRAMES.has(identity.y):
+		if PANELS.has(identity.y):
+			var view_frame: Vector2 = PANELS[identity.y][identity.z]
+			anchor.y = view_frame.y
+			home_size = view_frame.x
+		elif FRAMES.has(identity.y):
 			var frame: Vector2 = FRAMES[identity.y]
 			anchor.y = frame.y
 			home_size = frame.x
@@ -211,7 +220,7 @@ func animate(dt: float, moving: bool) -> void:
 		var s := absf(sin(model.rotation.y))
 		var vertical := span.y*cos(theta)+(span.x*s+span.z*c)*absf(sin(theta))
 		lens.size = maxf(home_size,maxf(vertical,(span.x*c+span.z*s)/size.aspect())*1.11)
-		if model is Foe and FRAMES.has(identity.y):
+		if model is Foe and (FRAMES.has(identity.y) or PANELS.has(identity.y)):
 			lens.size = maxf(lens.size,home_size+0.52+absf(sin(theta))*0.37)
 	else:
 		lens.size = home_size
@@ -229,7 +238,8 @@ func animate(dt: float, moving: bool) -> void:
 			action = smoothstep(0.54,1.33,cycle)*(1.0-smoothstep(2.9,3.61,cycle))
 		elif identity.y in [Foe.Fight.Kind.ENGINE,Foe.Fight.Kind.BULL] and not other:
 			action = smoothstep(2.4,2.61,cycle)*(1.0-smoothstep(3.04,3.45,cycle))
-		model.pose(play+1.54,wind,0.0,other,identity.z,0,0,action)
+		var gesture := (4 if identity.z==2 else 1+identity.z) if other else (3 if identity.z>0 else 2)
+		model.pose(play+1.54,wind,0.0,other,identity.z,0,0,action,gesture)
 		if identity.y==Foe.Fight.Kind.ENGINE:
 			model.body.set_instance_shader_parameter(&"drive",play*3.168+TAU*smoothstep(2.4,3.257,cycle))
 	elif model is Panda:

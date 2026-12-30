@@ -38,9 +38,11 @@ func _roster() -> void:
 		_check(list.size()==count,"species table length")
 	var regular := 0
 	var elite := 0
+	var bosses := 0
 	for kind in count:
 		if Fight.is_elite(kind):
-			elite += int(kind!=Fight.FINAL)
+			if Fight.is_boss(kind): bosses += 1
+			else: elite += 1
 		else:
 			regular += 1
 		var w := _world()
@@ -54,8 +56,8 @@ func _roster() -> void:
 				break
 		_check(events.has("hurt") if kind in [0,4,Fight.Kind.SKEWER,Fight.Kind.ROLL,Fight.Kind.FERRET] else events.has("warn"),"active behavior %s"%Fight.NAMES[kind])
 		_check(e.p.is_finite() and e.p==e.p.clamp(-w.LIMIT,w.LIMIT),"finite position %s"%Fight.NAMES[kind])
-	print("species regular=",regular," elite=",elite," boss=",Fight.NAMES[Fight.FINAL])
-	_check(regular==30 and elite==10,"unique roster")
+	print("species regular=",regular," elite=",elite," bosses=",bosses)
+	_check(regular==30 and elite==10 and bosses==Fight.Regents.PHASES.size()+1,"unique roster")
 
 func _boundaries() -> void:
 	var damage_zones := 0
@@ -64,7 +66,7 @@ func _boundaries() -> void:
 	var attacks := {}
 	for kind in Fight.NAMES.size():
 		if kind in [0,4,Fight.Kind.SKEWER,Fight.Kind.ROLL,Fight.Kind.FERRET]: continue
-		for tier in (3 if kind==Fight.FINAL else 1):
+		for tier in (3 if Fight.is_boss(kind) else 1):
 			for cycle in (4 if Fight.is_elite(kind) else 1):
 				var w := _world()
 				if kind in [5,Fight.Kind.TOP]: w.player.z = 2.0
@@ -95,10 +97,27 @@ func _boundaries() -> void:
 						_check(is_inf(z.clearance(z.a,w.PLAYER_R)),"support is non-damaging")
 						continue
 					damage_zones += 1
-					if z.form==Fight.Form.RING:
+					if z.form==Fight.Form.PETAL:
+						var normal := z.a.direction_to(z.b).cross(Vector3.UP)
+						var middle := z.a.lerp(z.b,0.5)
+						_check(z.clearance(middle,w.PLAYER_R)>0,"petal center clear")
+						for s in [-1,1]:
+							for delta in [-0.02,0.02]:
+								var p: Vector3 = middle+normal*(z.inner+z.radius+w.PLAYER_R+delta)*float(s)
+								_check((z.clearance(p,w.PLAYER_R)<0)==(delta<0),"outer petal edge")
+						for tip in [z.a,z.b]:
+							_check(z.clearance(tip,w.PLAYER_R)<0,"petal caps")
+						continue
+					if z.form in [Fight.Form.RING,Fight.Form.GONG]:
+						var radial := Vector3.RIGHT
+						if z.form==Fight.Form.GONG:
+							radial = z.axis.cross(Vector3.UP)
+							for s in [-1,1]:
+								var gap := z.a+z.axis*((z.inner+z.radius)*0.5)*float(s)
+								_check(z.clearance(gap,w.PLAYER_R)>0,"bell gates stay clear")
 						for delta in [-0.02,0.02]:
-							var inside: Vector3 = z.a+Vector3.RIGHT*(z.inner-w.PLAYER_R+delta)
-							var outside: Vector3 = z.a+Vector3.RIGHT*(z.radius+w.PLAYER_R+delta)
+							var inside: Vector3 = z.a+radial*(z.inner-w.PLAYER_R+delta)
+							var outside: Vector3 = z.a+radial*(z.radius+w.PLAYER_R+delta)
 							_check((z.clearance(inside,w.PLAYER_R)<0)==(delta>0),"inner edge")
 							_check((z.clearance(outside,w.PLAYER_R)<0)==(delta<0),"outer edge")
 						continue

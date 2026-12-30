@@ -1,5 +1,7 @@
 extends Node
 ## Capped voices and short retrigger gates keep rapid hits below the music and hazard cues.
+const Encounter := preload("res://battle/encounter.gd")
+const REGENT := preload("res://battle/regent_fx.gd")
 const CUES := {
 	"round":[-12,52], "rail":[-10,90], "salvo":[-10,90], "burst":[-9,105],
 	"break":[-16,75], "hurt":[-5,250], "zap":[-6,120], "slam":[-7,180],
@@ -29,6 +31,10 @@ const CUES := {
 	"hatch":[-14,261],"antler":[-13,234],"aurora":[-14,416],"epicycle":[-11,512],
 	"moonlit":[-18,291],"orbits":[-12,463],"unfold":[-12,218],"curtain":[-12,267],
 	"paint":[-17,152],
+	"kindle":[-9,540],"tongs":[-9,240],"sluice":[-10,279],"coals":[-12,219],
+	"carillon":[-9,519],"shatterbell":[-8,923],"arise":[-9,574],"lilies":[-11,343],
+	"waterdrop":[-14,171],"plumes":[-12,213],"scatterseed":[-12,269],"rosette":[-10,514],
+	"blossomfall":[-9,946],
 	"arrival":[-6,750], "phase":[-7,640], "edict":[-10,190], "call":[-14,460],
 	"lion":[-4,500], "pickup":[-13,85], "click":[-5,40], "choice":[-5,230], "clear":[-5,400]
 }
@@ -93,7 +99,7 @@ func _ready() -> void:
 		clips[key] = load("res://audio/ui_"+key+".wav")
 	for key in LAYERS:
 		layers[key] = load("res://audio/d_"+key+".wav")
-	for i in 23:
+	for i in 25:
 		var voice := AudioStreamPlayer.new()
 		add_child(voice)
 		voices.append(voice)
@@ -229,8 +235,25 @@ func _layer(key: String, index: int, pitch: float, gain := 0.0) -> void:
 	v.volume_db = params[0]+gain-(0.0 if index==21 else duck*5.0+density*0.65)
 	v.play()
 
-func combat(key: String, value: float, rank := 0) -> void:
+func _court(key: String, layer: int, pitch := 1.0) -> void:
+	var params: Array = CUES[key]
+	var now := int(mix_time)
+	if now-int(previous.get(key,-2000))<params[1]: return
+	previous[key] = now
+	var voice := voices[layer]
+	voice.stream = clips[key]
+	voice.volume_db = params[0]
+	voice.pitch_scale = pitch
+	voice.play()
+	duck = maxf(duck,1.0 if layer==21 else 0.61)
+
+func combat(key: String, value: float, rank := 0, boss := -1) -> void:
 	if muted:
+		return
+	if REGENT.LIFE.has(key):
+		# A secondary cue can overlap the main cast. An entire six-petal
+		# pattern still produces only one chord, with no random detuning.
+		_court(key,24 if key in ["waterdrop","coals","scatterseed"] else 23)
 		return
 	if TIMBRES.has(key):
 		var pitch := 1.0-0.061*rank
@@ -253,10 +276,13 @@ func combat(key: String, value: float, rank := 0) -> void:
 		kill_count = kill_count+1 if mix_time-last_kill<490.0 else 1
 		last_kill = mix_time
 		cue(key,1.0+0.029*mini(kill_count-1,7))
-		if int(value)==13:
+		if Encounter.is_boss(int(value)):
 			duck = 1.0
 			coda = 1.7
-			_layer("dawn",21,1.0)
+			if REGENT.COURT.has(int(value)):
+				_court(REGENT.COURT[int(value)][1],21)
+			else:
+				_layer("dawn",21,1.0)
 		elif kill_count%3==0:
 			var note: float = NOTES[mini(5,kill_count/3-1)]
 			_layer("chime",20,note*(1.05946 if theme=="night" else 1.0))
@@ -266,6 +292,9 @@ func combat(key: String, value: float, rank := 0) -> void:
 		return
 	if key in ["arrival","phase"]:
 		eclipse_tier = 0 if key=="arrival" else int(value)
+		if REGENT.COURT.has(boss):
+			_court(REGENT.COURT[boss][0],21,[1.0,1.122462,1.33484][eclipse_tier])
+			return
 		_layer("corona",21,[1.0,1.33484,1.498307][eclipse_tier])
 		cue(key,1.0+0.073*eclipse_tier)
 		return

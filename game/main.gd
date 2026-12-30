@@ -110,7 +110,7 @@ func _phase() -> void:
 
 func _effect(key: String, a: Vector3, b: Vector3, value: float) -> void:
 	if not skipping:
-		field.effects.emit(key,a,b,value,w.arsenal.firing_rank)
+		field.effects.emit(key,a,b,value,w.arsenal.firing_rank,w.last_boss)
 		field.accent(key,a,b,value,w.arsenal.firing_rank)
 		if key in ["arrival","phase"]:
 			ui.coronation = 1.09
@@ -128,14 +128,14 @@ func _effect(key: String, a: Vector3, b: Vector3, value: float) -> void:
 		ui.popup("%d!"%roundi(value),a,Display.GOLD,false)
 	elif key=="break" and World.Encounter.is_elite(int(value)):
 		hit_stop=0.065
-		slow=0.69 if value==World.Encounter.FINAL else 0.4
+		slow=0.69 if World.Encounter.is_boss(int(value)) else 0.4
 	elif key=="phase":
 		hit_stop=0.055
 	elif key=="burst" and value>2.7 and hit_stop<=0 and w.time>next_impact:
 		hit_stop = 0.012
 		next_impact = w.time+1.6
 	if not skipping:
-		sound.combat(key,value,w.arsenal.firing_rank)
+		sound.combat(key,value,w.arsenal.firing_rank,w.last_boss)
 
 func act(key: String, n := 0) -> void:
 	if key in ["buy","fuse","lock"] and (w.phase!=World.Phase.SHOP or n<0 or n>=w.gear.offers.size()):

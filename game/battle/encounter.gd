@@ -1,20 +1,23 @@
 extends RefCounted
 ## Immutable, ground-space attack geometry is shared by the renderer, escape
 ## advice and hit tests. The only moving hazards are dashes and projectiles.
+const Regents := preload("regents.gd")
 const Wardens := preload("wardens.gd")
 const Coast := preload("coast.gd")
 const District := preload("district.gd")
 const Kind := District.Kind
 const ELITES := [Kind.LION,Kind.FOX,Kind.BELL,Kind.BARGE,Kind.BULL,Kind.WEAVER,Kind.STAG,Kind.ENGINE,Kind.ORRERY,Kind.MASK]
-enum Form { LANE, DISK, SHOT, SUPPORT, BEAM, RING }
+enum Form { LANE, DISK, SHOT, SUPPORT, BEAM, RING, GONG, PETAL }
 enum Art { IDLE, DASH, VOLLEY, STOMP, BOMB, RAIN, WARD, PINCER, CALL, FORK, BELLS, SEAL, FEATHER, CORONA,
 	WHIRL, CROSS, LEAP, SPILL, BLOOM, SCISSORS, POLLEN,
 	CARVE, CHIME, RETURN, PUNCH, HASTE, PARCEL, PEARLS, TWIN, ECHO,
-	BROADSIDE, FESTOON, FURROW, FORGE, WEB, HATCH, ANTLER, RIME, FREIGHT, SIGNALBOX, ORBIT, TRANSIT, FAN, SWAP }
+	BROADSIDE, FESTOON, FURROW, FORGE, WEB, HATCH, ANTLER, RIME, FREIGHT, SIGNALBOX, ORBIT, TRANSIT, FAN, SWAP,
+	TONGS, POUR, COALS, CARILLON, LILIES, PLUMES, SCATTERSEED, ROSETTE }
 const ARTS := ["","冲锋","齐射","震地","引爆","墨雨","护甲","合钳","召援","分光","落钟","日印","金羽","日冕",
 	"旋刃","对射","跃击","浇铸","花鸣","合斩","飞孢",
 	"折线","钟鸣","折返","票印","加速","空投","珠阵","镜击","回响",
-	"双舷","挂灯","开炉","锻打","织网","破茧","分岔","霜环","出站","道岔","连珠","凌日","开扇","变脸"]
+	"双舷","挂灯","开炉","锻打","织网","破茧","分岔","霜环","出站","道岔","连珠","凌日","开扇","变脸",
+	"重锤","熔流","炉火","钟鸣","莲池","飞翎","撒种","花轮"]
 const NAMES := [
 	"发条鼠","冲锋饭团","巡游飞碟","机械醒狮","疾风兔","爆竹灯","飞剪鱼",
 	"墨雨伞","铜甲鼎","锯钳蟹","拨浪鼓","百面狐","悬钟判官","蚀日金乌",
@@ -23,7 +26,8 @@ const NAMES := [
 	"双刃企鹅","钟牙海象","冰帆鳐","披雪貂","检票猫",
 	"磁轨鹤","急送兔","星盏水母","镜墨鱿","星漏哨",
 	"灯楼鲲","铸鼎牛","锦绣蛛","极光鹿","巡线狸",
-	"星仪龟","千面傀"
+	"星仪龟","千面傀",
+	"赤炉烛龙","青翎莲君"
 ]
 const TAGS := [
 	"追击","短冲","远射","冲锋 · 震地","包抄","近爆","扇射",
@@ -33,7 +37,8 @@ const TAGS := [
 	"折线滑行","空心冰环","折返冰刃","破壳疾行","方框封印",
 	"加速同伴","侧滑投弹","四列珠阵","镜像交叉","重放轨迹",
 	"双舷烟火","踏炉裂地","织花网","鹿角分岔","三轨齐发",
-	"行星连珠","变脸换位"
+	"行星连珠","变脸换位",
+	"锤阵 · 熔流 · 天钟","叠莲 · 尾翎 · 花轮"
 ]
 const HINTS := [
 	"绕开鼠群，持续移动","从冲锋带侧面离开","横移避开飞碟的弹道","侧闪冲锋，再远离砸地红圈",
@@ -46,7 +51,8 @@ const HINTS := [
 	"越过第一段冰道后还会转向，留意折角","内圈是安全区，也可直接跑到外圈","侧闪后别急着回去，冰刃会原路折返","半血时脱掉冰甲，转向更快","留在印框里，或越过发亮的四条边",
 	"磁铁升起时，留意身边突然加速的小怪","兔子横穿时仍会投弹，离开包裹落点","两翼各发两颗，沿中间的空隙穿过","本体和镜像同时攻击，避开两条交线","上次落点会连向这次落点，横向闪避",
 	"穿过两舷弹幕，中间通道最宽","让开冲锋路线，及时离开拳印","细丝闭合时站在网格空隙里","注意两侧弧线，穿过角枝之间","认准空轨，避开车头和两节车厢",
-	"越过行星间的缝隙，躲开同心环","面具轮转后，跟着空白扇区走"
+	"越过行星间的缝隙，躲开同心环","面具轮转后，跟着空白扇区走",
+	"躲开锤印，钟鸣时走两侧断口或留在环间","莲环中心可站，花轮绽开时走进花瓣内"
 ]
 const TITLES := ["逐光","分冕","日蚀"]
 const FINAL := Kind.CROW
@@ -56,7 +62,8 @@ const LIFE := [11.0,26.0,17.0,2950.0,12.0,20.0,19.0,18.0,39.0,32.0,28.0,5300.0,8
 	18.0,44.0,19.0,26.0,23.0,
 	25.0,21.0,24.0,24.0,31.0,
 	6100.0,8400.0,7760.0,7230.0,8900.0,
-	9550.0,9700.0
+	9550.0,9700.0,
+	40500.0,40500.0
 ]
 const SPEED := [2.16,1.5,1.9,1.79,3.61,2.9,2.37,1.48,1.64,2.06,1.56,3.73,2.61,3.58,
 	3.5,2.21,2.43,4.48,1.96,
@@ -64,7 +71,8 @@ const SPEED := [2.16,1.5,1.9,1.79,3.61,2.9,2.37,1.48,1.64,2.06,1.56,3.73,2.61,3.
 	2.61,1.77,2.27,2.23,1.72,
 	1.85,3.73,1.844,2.05,1.43,
 	2.89,3.4,3.06,3.71,3.68,
-	2.126,3.121
+	2.126,3.121,
+	3.13,3.47
 ]
 const RADIUS := [0.42,0.54,0.51,1.37,0.41,0.49,0.51,0.55,0.63,0.64,0.55,1.33,1.46,1.77,
 	0.49,0.48,0.43,0.337,0.674,
@@ -72,7 +80,8 @@ const RADIUS := [0.42,0.54,0.51,1.37,0.41,0.49,0.51,0.55,0.63,0.64,0.55,1.33,1.4
 	0.438,0.683,0.55,0.496,0.5,
 	0.54,0.471,0.541,0.48,0.485,
 	1.58,1.372,1.432,1.245,1.39,
-	1.578,1.187
+	1.578,1.187,
+	2.07,1.79
 ]
 const HIT_Y := [0.46,0.61,1.14,1.55,0.50,0.87,0.89,0.91,0.59,0.49,0.75,1.43,1.52,2.02,
 	0.55,1.07,0.77,0.373,0.474,
@@ -80,7 +89,8 @@ const HIT_Y := [0.46,0.61,1.14,1.55,0.50,0.87,0.89,0.91,0.59,0.49,0.75,1.43,1.52
 	0.52,0.59,0.944,0.48,0.68,
 	0.78,0.62,1.11,1.003,0.891,
 	1.61,1.128,1.307,1.326,1.145,
-	1.23,1.64
+	1.23,1.64,
+	2.52,2.34
 ]
 const DROPS := [1,2,2,12,1,1,2,2,3,2,2,16,20,30,
 	1,2,2,1,3,
@@ -88,7 +98,8 @@ const DROPS := [1,2,2,12,1,1,2,2,3,2,2,16,20,30,
 	2,3,2,1,2,
 	2,1,2,2,2,
 	12,12,12,12,12,
-	12,12
+	12,12,
+	30,30
 ]
 const SHOT_RADIUS := 0.19
 const THRESHOLDS := [0.68,0.35]
@@ -105,6 +116,7 @@ class Zone:
 	var radius: float
 	var inner := 0.0
 	var velocity := Vector3.ZERO
+	var axis := Vector3.BACK
 
 	func _init(shape: int, start: Vector3, end: Vector3, width: float, hole := 0.0) -> void:
 		form = shape
@@ -113,9 +125,37 @@ class Zone:
 		radius = width
 		inner = hole
 
+	func gong_opening() -> float:
+		return minf(2.376,(radius+inner)*0.313)
+
+	# Distance to the nearest of two circular arcs, including their end caps.
+	# For a petal, inner stores the sagitta from chord to tip of either arc.
+	func _petal(at: Vector3) -> float:
+		var face := a.direction_to(b)
+		var half := a.distance_to(b)*0.5
+		var center := at-a.lerp(b,0.5)
+		var x := absf(center.dot(face.cross(Vector3.UP)))
+		var y := absf(center.dot(face))
+		var tangent := (half*half-inner*inner)/(2.0*inner)
+		if y*tangent>half*(x+tangent):
+			return Vector2(x,y-half).length()
+		return absf(Vector2(x+tangent,y).length()-tangent-inner)
+
+	func _gong(at: Vector3) -> float:
+		var delta := at-a
+		var mid := (radius+inner)*0.5
+		var x := absf(delta.dot(axis.cross(Vector3.UP)))
+		var y := absf(delta.dot(axis))
+		var cut := gong_opening()
+		var h := sqrt(maxf(0,mid*mid-cut*cut))
+		var stem := Vector2(x-cut,y-h).length() if x*h<cut*y else absf(Vector2(x,y).length()-mid)
+		return stem-(radius-inner)*0.5
+
 	func clearance(at: Vector3, margin: float) -> float:
 		if form == Form.SHOT or form == Form.SUPPORT:
 			return INF
+		if form==Form.PETAL: return _petal(at)-radius-margin
+		if form==Form.GONG: return _gong(at)-margin
 		if form==Form.RING:
 			var d := at.distance_to(a)
 			return maxf(d-radius,inner-d)-margin
@@ -124,7 +164,11 @@ class Zone:
 
 
 static func is_boss(kind: int) -> bool:
-	return kind == FINAL
+	return kind == FINAL or Regents.PHASES.has(kind)
+
+
+static func title(kind: int,tier: int) -> String:
+	return TITLES[tier] if kind==FINAL else Regents.PHASES[kind][tier]
 
 
 static func is_elite(kind: int) -> bool:
@@ -136,7 +180,7 @@ static func tell(e) -> String:
 
 
 static func damage_cap(e) -> float:
-	if e.kind != FINAL:
+	if not is_boss(e.kind):
 		return e.hp
 	# End each phase on the next break in the attack rhythm. Crossings cannot
 	# cancel a locked telegraph. Clamp effective damage as well as health.
@@ -184,6 +228,7 @@ static func _shot(w,e,angle: float,speed: float,length := 10.0) -> void:
 
 static func _pattern(w,e) -> int:
 	var d: float = e.p.distance_squared_to(w.player)
+	if e.kind>=Kind.FOUNDRY: return Regents.pattern(w,e,d)
 	if e.kind>=Kind.BARGE:
 		return Wardens.pattern(w,e,d)
 	if e.kind>=Kind.SKATER:
@@ -331,7 +376,8 @@ static func _windup(w,e,attack: int) -> void:
 				if e.tier == 1:
 					_beam(w,e,e.p,e.dir,23.0,0.74)
 		_:
-			if e.kind>=Kind.BARGE: Wardens.lock(w,e,side)
+			if e.kind>=Kind.FOUNDRY: Regents.lock(w,e,side)
+			elif e.kind>=Kind.BARGE: Wardens.lock(w,e,side)
 			elif e.kind>=Kind.SKATER: Coast.lock(w,e,side)
 			else: District.lock(w,e,side)
 	# An outbound shot can collapse to a point on the extreme map edge.
@@ -343,8 +389,8 @@ static func _windup(w,e,attack: int) -> void:
 	# A foreground warning should not detonate on the very same beat as
 	# the crow's seal or corona. Set the delay once, before exposing the tell.
 	if (not is_elite(e.kind) and attack not in [Art.VOLLEY,Art.WARD,Art.CALL,Art.CROSS,Art.BLOOM]
-			and w.boss and w.boss.kind==FINAL and w.boss.state==w.Act.WIND
-			and w.boss.attack in [Art.SEAL,Art.CORONA]):
+			and w.boss and is_boss(w.boss.kind) and w.boss.state==w.Act.WIND
+			and w.boss.attack not in [Art.FEATHER,Art.PLUMES,Art.COALS,Art.SCATTERSEED]):
 		var impact: float = w.boss.delay*(1.0-w.boss.wind)
 		if absf(impact-e.delay)<0.24:
 			e.delay = impact+0.26
@@ -396,7 +442,7 @@ static func _finish(w,e) -> void:
 		6,7,8,9,10: e.cd = 0.43
 		11: e.cd = 0.42
 		12: e.cd = 0.57
-		FINAL: e.cd = 0.85 if e.tier==2 and e.cycle==1 else 0.48-0.06*e.tier
+		_ when is_boss(e.kind): e.cd = 0.85 if e.tier==2 and e.cycle==1 else 0.48-0.06*e.tier
 		_ when e.kind>=Kind.BARGE: e.cd = Wardens.RECOVER[e.kind-Kind.BARGE]
 		_: e.cd = Coast.RECOVER[e.kind-Kind.SKATER] if e.kind>=Kind.SKATER else District.RECOVER[e.kind-Kind.TOP]
 	e.zones.clear()
@@ -416,6 +462,10 @@ static func _strike(w,e) -> void:
 		return
 	if clearance(w.player,e,w.PLAYER_R) <= 0.0:
 		w._hurt(3 if is_elite(e.kind) else 2,e.p,e.kind)
+	if e.kind>=Kind.FOUNDRY:
+		Regents.release(w,e)
+		_finish(w,e)
+		return
 	if e.kind>=Kind.BARGE: Wardens.release(w,e)
 	var fired := false
 	if e.attack==Art.ECHO: e.echo = e.target
@@ -498,6 +548,7 @@ static func _movement(w,e,dist: float) -> Vector3:
 	var dir: Vector3 = e.dir
 	var speed: float = SPEED[e.kind]*(1.0+minf(0.39,0.028*w.wave))
 	if e.haste>0.0: speed *= 1.35
+	if e.kind>=Kind.FOUNDRY: return Regents.motion(w,e,dist,speed)
 	if e.kind>=Kind.BARGE:
 		return Wardens.move(e,dist,speed)
 	if e.kind>=Kind.SKATER:
@@ -564,7 +615,7 @@ static func ai(w,e,dt: float) -> void:
 	e.flash = maxf(0,e.flash-8.0*dt)
 	e.guard = maxf(0,e.guard-dt)
 	e.frozen = maxf(0,e.frozen-dt)
-	if e.kind == FINAL:
+	if is_boss(e.kind):
 		if e.age <= 1.18:
 			e.guard = 1.18 - e.age
 			e.dir = e.p.direction_to(w.player)
@@ -611,6 +662,6 @@ static func ai(w,e,dt: float) -> void:
 			10: e.cd = 3.6
 			11: e.cd = 0.52
 			12: e.cd = 0.68
-			FINAL: e.cd = 0.47-0.09*e.tier
+			_ when is_boss(e.kind): e.cd = 0.47-0.09*e.tier
 			_ when e.kind>=Kind.BARGE: e.cd = Wardens.RELOAD[e.kind-Kind.BARGE]
 			_: e.cd = Coast.RELOAD[e.kind-Kind.SKATER] if e.kind>=Kind.SKATER else District.RELOAD[e.kind-Kind.TOP]

@@ -252,7 +252,7 @@ func summon(kind: int, p: Vector3) -> Enemy:
 		boss = e
 		boss_seen = true
 		last_boss = kind
-		fx.emit("arrival" if kind == Encounter.FINAL else "lion",p,p,kind)
+		fx.emit("arrival" if Encounter.is_boss(kind) else "lion",p,p,kind)
 	e.max_hp = e.hp
 	return e
 
@@ -367,7 +367,7 @@ func _hit(e: Enemy, raw: float, dir: Vector3, force: float, weapon: int, seconda
 			Encounter.District.split(self,e)
 		if e == boss:
 			boss = null
-			if e.kind == Encounter.FINAL:
+			if Encounter.is_boss(e.kind):
 				final_clock = 0
 		boosts.finish(self,e,crit,weapon,secondary)
 	if not secondary and final_clock<0:

@@ -4,6 +4,7 @@ extends SceneTree
 const W := preload("res://battle/world.gd")
 const Pilot := preload("res://battle/pilot.gd")
 const STEP := 1.0/60
+const Runup := preload("runup.gd")
 const HEADER := "seed,site,opener,wave,phase,sim_s,wave_s,survival_s,chief,chief_s,casts,injury,hp,max_hp,level,kills,total_kills,local_kills,payout,coins,rerolls,spent,peak,mounts,modules"
 var verdict := 0
 var wins := 0
@@ -89,12 +90,9 @@ func play(value: int,site: int,opener: int) -> void:
 				var cmd := Pilot.purchase(b,opener)
 				var ok := true
 				match cmd[0]:
-					"buy": ok = b.buy(cmd[1])
-					"fuse": ok = b.fuse(cmd[1])
-					"merge": ok = b.merge(cmd[1])
-					"refresh":
-						ok = b.reroll()
-						stats.rerolls += 1
+					"buy","fuse","merge","refresh":
+						ok = Runup.transact(b,cmd)
+						stats.rerolls += int(cmd[0]=="refresh")
 					"next":
 						var row: Array = stats.shop
 						row[20] = stats.rerolls

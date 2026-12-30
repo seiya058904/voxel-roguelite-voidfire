@@ -93,7 +93,7 @@ func _sample(w: World) -> void:
 			Performance.get_monitor(Performance.OBJECT_COUNT),Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
 			Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT),Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED),
 			Performance.get_monitor(Performance.MEMORY_STATIC),host.field.effects.particles.size(),host.field.effects.pulses.size()])
-	if w.boss and w.boss.kind==13 and not stages.has(w.boss.tier):
+	if w.boss and World.Encounter.is_boss(w.boss.kind) and not stages.has(w.boss.tier):
 		stages.append(w.boss.tier)
 
 func measure() -> void:

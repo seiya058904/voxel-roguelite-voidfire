@@ -16,6 +16,21 @@ static func steer(w: World) -> Vector3:
 			for i in e.zones.size():
 				var z: World.Encounter.Zone = e.zones[i]
 				if z.clearance(w.player,World.PLAYER_R)>=0.6: continue
+				if z.form in [World.Encounter.Form.GONG,World.Encounter.Form.PETAL]:
+					# Score the complete outline. One petal alone can lead straight
+					# into its neighbour, particularly near the centre of a flower.
+					var best := -INF
+					var aim := direction.normalized()
+					var heading := aim
+					for n in 24:
+						var v := Vector3.BACK.rotated(Vector3.UP,TAU*n/24.0)
+						var at := (w.player+v*3.75).clamp(-w.LIMIT,w.LIMIT)
+						var rating := World.Encounter.clearance(at,e,w.PLAYER_R)+0.61*v.dot(aim)
+						if rating>best:
+							best = rating
+							heading = v
+					direction += heading*3.2
+					break
 				var start := z.a
 				if e.state==World.Act.DASH:
 					if i<e.segment: continue

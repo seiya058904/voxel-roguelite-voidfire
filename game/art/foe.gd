@@ -2,7 +2,8 @@ extends Node3D
 ## Feet at Y=0, local +Z toward the player. Geometry is immutable across spawns.
 
 const Fight := preload("res://battle/encounter.gd")
-const Parts := preload("warden_mesh.gd")
+const Parts := preload("regent_mesh.gd")
+const RegentMotion := preload("regent_motion.gdshader")
 const Motion := preload("foe_motion.gdshader")
 const NAMES := [
 	&"ClockworkMouse", &"SteamBun", &"Saucer", &"Lion", &"Hare", &"Lantern", &"ShearFish",
@@ -12,11 +13,13 @@ const NAMES := [
 	&"IceSkater",&"BellWalrus",&"GlacierRay",&"SnowFerret",&"GateCat",
 	&"SignalCrane",&"MoonCourier",&"PulseJelly",&"MirrorSquid",&"Hourglass",
 	&"LanternBarge",&"ForgeOx",&"PetalSpider",&"AuroraStag",&"RaccoonExpress",
-	&"OrreryTurtle",&"Masquerade"
+	&"OrreryTurtle",&"Masquerade",
+	&"BellDragon",&"LotusRegent"
 ]
 
 static var meshes: Dictionary[int, ArrayMesh] = {}
 static var enamel: ShaderMaterial
+static var regalia: ShaderMaterial
 
 var body := MeshInstance3D.new()
 var _previous := 0.0
@@ -28,6 +31,8 @@ var _odometer := 0.0
 var _previous_position := Vector3.ZERO
 var _small := true
 var _solar := false
+var _regent := false
+var _gesture := 0
 var _fold := 0.0
 var _held_time := 0.0
 var _last_time := -1.0
@@ -37,6 +42,7 @@ func _init(kind: int = 0) -> void:
 	_small = not Fight.is_elite(kind)
 	_train = kind==Fight.Kind.ENGINE
 	_solar = Fight.is_boss(kind)
+	_regent = Fight.Regents.PHASES.has(kind)
 	if not meshes.has(kind):
 		meshes[kind] = Parts.new().build(kind)
 	if not enamel:
@@ -44,7 +50,10 @@ func _init(kind: int = 0) -> void:
 		enamel.shader = Motion
 	body.name = NAMES[kind]
 	body.mesh = meshes[kind]
-	body.material_override = enamel
+	if _regent and not regalia:
+		regalia = ShaderMaterial.new()
+		regalia.shader = RegentMotion
+	body.material_override = regalia if _regent else enamel
 	body.extra_cull_margin = 1.85 if not _small else (0.69 if kind>=Fight.Kind.TOP else 0.4)
 	add_child(body)
 
@@ -74,7 +83,10 @@ func protect_player(player: Vector3,eye: Vector3) -> void:
 
 
 func pose(t: float, windup: float, flash: float, slam := false, tier := 0, guard := 0.0,
-		frozen := 0.0, shed := 0.0) -> void:
+		frozen := 0.0, shed := 0.0, gesture := 0) -> void:
+	if _regent and gesture!=_gesture:
+		_gesture = gesture
+		body.set_instance_shader_parameter(&"gesture",gesture)
 	# Hold ordinary footsteps while immobilised. Locked attacks keep ticking.
 	if _small and frozen > 0.0 and windup == 0.0 and _last_time >= 0.0:
 		_held_time += maxf(0.0,t-_last_time)

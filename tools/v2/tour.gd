@@ -2,6 +2,7 @@ extends "review.gd"
 ## One fresh game per site in one continuous real-time process. Use with the
 ## single-process D3D12 guard. Never capture a screenshot during measurements.
 const Pilot := preload("res://battle/pilot.gd")
+const Runup := preload("runup.gd")
 const PCT := [0.50,0.95,0.99,0.999,1.0]
 const COLUMNS := "map,frame,sim_seconds,interval_ms,viewport_cpu_ms,viewport_gpu_ms,draws,vram_mib,foes,kills,hp,markers,level,phase,pipelines_draw,pipelines_surface,pipelines_canvas,pipelines_mesh"
 class Flight extends Sample:
@@ -35,6 +36,12 @@ func _report(key: String,rows: Array[Array]) -> void:
 		" first_ms=",rows[0][3]," frame/cpu/gpu ",stats," peak_vram=",memory,
 		" kills=",app.w.gear.kills," hp=",app.w.gear.hp)
 
+func _ceremony(key: String,a: Vector3,b: Vector3,n: float,cues: Array) -> void:
+	var w := app.w
+	if key in ["arrival","phase"] or (key in ["warn","break"] and World.Encounter.is_boss(int(n))):
+		var title: String = World.Encounter.tell(w.boss) if key=="warn" else key
+		cues.append([snappedf(w.time,0.01),title,int(n)])
+
 func _run() -> void:
 	var view := root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(view,true)
@@ -47,8 +54,14 @@ func _run() -> void:
 	var rack := PackedInt32Array()
 	var parts := PackedInt32Array()
 	var wave := 12
+	var finish := "--finale" in args
+	var natural := "--passage" in args
+	var starting := 0
+	var trace_seed := 41037
 	for arg in args:
 		if arg.is_valid_int(): sites.append(int(arg))
+		if arg.begins_with("--start="): starting = int(arg.get_slice("=",1))
+		if arg.begins_with("--seed="): trace_seed = int(arg.get_slice("=",1))
 		if arg.begins_with("--duration="): duration = float(arg.get_slice("=",1))
 		if arg.begins_with("--wave="): wave = int(arg.get_slice("=",1))-1
 		if arg.begins_with("--parts="):
@@ -69,6 +82,14 @@ func _run() -> void:
 		push_error("Invalid rack or stage number")
 		quit(1)
 		return
+	if natural and (not rack.is_empty() or not parts.is_empty() or wave==0 or starting not in [0,1,2]):
+		push_error("Natural route requires a valid opener and cannot use an override")
+		quit(1)
+		return
+	if finish and (wave!=14 or (rack.is_empty() and not natural) or duration<40.0):
+		push_error("Finale verification needs wave 15, a rack or a passage, and a time limit >=40s")
+		quit(1)
+		return
 	if sites.is_empty(): sites.assign(range(app.field.market.LANDS.size()))
 	await _frame(31)
 	for site in sites:
@@ -78,8 +99,21 @@ func _run() -> void:
 		await process_frame
 		app.rng.seed = 41037
 		var rows: Array[Array] = []
+		var saved: World
+		if natural:
+			app.act("start_gun",starting)
+			saved = await Runup.play(self,site,starting,trace_seed,wave)
+			if not saved:
+				print("FAIL did not reach wave ",wave+1)
+				quit(1)
+				return
+			print("PASSAGE ",key," seed=",saved.seed_value," opener=",starting,
+				" sim_s=",saved.elapsed," kills=",saved.gear.kills," level=",saved.gear.level,
+				" guns=",saved.gear.guns.map(func(g):return [g.kind,g.rank+1])," modules=",saved.gear.modules)
+			await _frame(16)
 		var tick := Time.get_ticks_usec()
-		app.act("start")
+		if natural: Runup.launch(app,saved)
+		else: app.act("start")
 		var world := app.w
 		if not rack.is_empty():
 			# Deliberately specified late-game fixture. Level and modules start
@@ -99,6 +133,8 @@ func _run() -> void:
 			world.start_wave()
 			app.field.attach(world)
 			print("FIXTURE wave=",wave+1," rank=III rack=",rack," parts=",parts," seed=",world.seed_value)
+		var cues := []
+		if finish: world.fx.connect(_ceremony.bind(cues))
 		var sightings := {}
 		if "--sightings" in args:
 			world.fx.connect(func(cue,a,b,value):
@@ -117,10 +153,17 @@ func _run() -> void:
 			tick = now
 			if world.phase==World.Phase.CHOICE:
 				app.act("choice",Pilot.choice(world.gear))
+			elif finish and world.phase==World.Phase.CLEARED:
+				break
 			elif world.phase!=World.Phase.FIGHT:
 				print("FAIL early exit ",world.phase)
 				rc = 1
 				break
+		if finish:
+			print("FINAL ",key," phase=",world.phase," clock=",world.final_clock," events=",cues)
+			if world.phase!=World.Phase.CLEARED or world.final_clock<1.15 or cues.size()<7:
+				print("FAIL finale ",key)
+				rc = 1
 		_report(key,rows)
 		if not rack.is_empty():
 			print("EFFECTIVE ",world.gear.dealt)

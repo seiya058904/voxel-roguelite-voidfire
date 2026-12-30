@@ -91,7 +91,7 @@ func _observe(key: String, _a: Vector3, _b: Vector3, n: float, w: World) -> void
 		hits += 1
 		loss += int(n)
 		attacked_by[w.last_hit] = attacked_by.get(w.last_hit,0)+int(n)
-	if key=="warn" and int(n)==World.Encounter.FINAL:
+	if key=="warn" and World.Encounter.is_boss(int(n)):
 		calls.append([w.boss.tier,w.boss.attack,snappedf(w.time,0.01)])
 	if key=="phase" or key=="arrival":
 		phases.append(snappedf(w.time,0.01))

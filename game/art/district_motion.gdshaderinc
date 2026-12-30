@@ -1,11 +1,3 @@
-// Positive local Z faces the avatar. Every hinge rotates the normal and
-// position in the same frame so highlights travel along the enamel.
-void hinge(inout vec2 v, inout vec2 n, vec2 pivot, float angle) {
-	mat2 spin = turn(angle);
-	v = spin*(v-pivot)+pivot;
-	n = spin*n;
-}
-
 void district_motion(inout vec3 p, inout vec3 n, inout float glow, int joint,
 		float t, float prep, float hit, float kick, float rebound) {
 	float free = 1.0-max(prep,kick);
