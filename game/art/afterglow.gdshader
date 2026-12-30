@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
 uniform float time;
 uniform vec3 hero;
+uniform vec2 apron = vec2(34.0,23.0);
 varying flat vec3 mark;
 varying vec2 ground;
 varying vec2 safe;
@@ -40,7 +41,7 @@ void fragment() {
 			light += COLOR.rgb*1.77*lobes*(1.0-smoothstep(0.04,size,r));
 		}
 	} else {
-		if (abs(ground.x)>32.0 || abs(ground.y)>21.0) { discard; }
+		if (abs(ground.x)>apron.x || abs(ground.y)>apron.y) { discard; }
 		float angle = atan(p.y,p.x+0.0001)+mark.z;
 		float radius = 0.13+0.82*(1.0-tail*tail*tail);
 		float d = r-radius;

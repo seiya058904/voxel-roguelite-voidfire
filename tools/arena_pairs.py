@@ -7,12 +7,12 @@ import sys
 engine = sys.argv[1]
 output = Path(sys.argv[2] if len(sys.argv) > 2 else 'output/arena-pairs').resolve()
 output.mkdir(parents=True, exist_ok=False)
-for width,depth in [(56,38),(64,42)]:
+for width,depth in [(64,42),(68,46)]:
     project = output / str(width) / 'game'
     copytree('game', project, ignore=ignore_patterns('.godot'))
     target = project/'battle/world.gd'
     source = target.read_text(encoding='utf8')
-    old = 'const ARENA := Vector2(64,42)'
+    old = 'const ARENA := Vector2(68,46)'
     assert source.count(old) == 1
     target.write_text(source.replace(old, f'const ARENA := Vector2({width},{depth})'),encoding='utf8')
     script = Path('tools/arena_pairs.gd').resolve()

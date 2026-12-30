@@ -275,19 +275,19 @@ func _recovery() -> void:
 
 func _motion_and_cells() -> void:
 	var w := World.new(SEED)
-	_check(World.ARENA==Vector2(64,42) and w.gear.speed()==7.125,"arena and base movement")
+	_check(World.ARENA==Vector2(68,46) and w.gear.speed()==7.8,"arena and base movement")
 	for stacks in [0,2]:
 		w.gear.modules[2] = stacks
 		w.gear.modules[6] = stacks
 		var speed := w.gear.speed()
 		var direction := Vector3(1,0,1).normalized()
 		var v := Vector3.ZERO
-		for tick in 6:
+		for tick in 4:
 			v = World.steer(v,direction,speed,DT)
-		_check(is_equal_approx(v.length(),speed),"six-tick start with and without upgrades")
-		for tick in 5:
+		_check(is_equal_approx(v.length(),speed),"four-tick start with and without upgrades")
+		for tick in 3:
 			v = World.steer(v,Vector3.ZERO,speed,DT)
-		_check(v.is_zero_approx(),"five-tick brake with and without upgrades")
+		_check(v.is_zero_approx(),"three-tick brake with and without upgrades")
 		var next := World.wall_slide(World.LIMIT,Vector3(speed,0,-speed))
 		_check(next==Vector3.FORWARD*speed,"keep the tangential component along the wall")
 		w.player = World.LIMIT

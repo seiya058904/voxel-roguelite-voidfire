@@ -825,8 +825,6 @@ func _particles(w: World, dt: float) -> void:
 	dust -= dt
 	if dust <= 0 and dt > 0:
 		dust = 0.041
-		if w.velocity.length() > 1.1:
-			_debris(w.player + Vector3.UP*0.16 - w.facing*0.42,-w.facing*1.8,0.12,JADE,0.21)
 		for orb in w.orbs:
 			if not orb.hostile:
 				var trail := orb.p-orb.v.normalized()*0.68
@@ -860,11 +858,11 @@ func _particles(w: World, dt: float) -> void:
 			p.rotation += dt*7
 			_cube(p.p,p.size*fade,p.clr,Basis(Vector3(0.0,0.6,0.8),p.rotation))
 
-func draw_frame(w: World, dt: float) -> void:
+func draw_frame(w: World, dt: float, marker := Vector3.INF) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		face = camera.global_basis
-	hero = w.player
+	hero = w.player if marker==Vector3.INF else marker
 	soft.set_shader_parameter(&"hero_focus",hero+Vector3.UP*0.91)
 	clock += dt
 	count = 0
@@ -875,15 +873,18 @@ func draw_frame(w: World, dt: float) -> void:
 			lamp.light_energy *= exp(-dt*18.0)
 			lamp.visible = lamp.light_energy > 0.095
 	# Reserve the first slots for actors and projectile tells on heavy frames.
-	_ring(w.player+Vector3.UP*0.033,0.77,WHITE if w.hit_flash>0.1 else JADE_EDGE,0.064,24)
+	var outer := INK if marker!=Vector3.INF and w.final_clock<0 else JADE_EDGE
+	_ring(hero+Vector3.UP*0.033,0.762,outer,0.098,24)
+	var yaw := atan2(face.z.x,face.z.z)
 	for i in 4:
-		var r := Basis(Vector3.UP,PI*0.5*i+PI*0.25)
-		_cube(w.player+r.z*0.89+Vector3.UP*0.048,Vector3(0.23,0.05,0.085),WHITE,r)
-		# Project the feet registration marks towards the orthographic eye.
-		# They remain visible when a wing or dense crowd occludes the deck.
-		var foot := w.player+r.z*1.02+face.z*9.0
-		_cube(foot,Vector3(0.369,0.056,0.208),INK,r)
-		_cube(foot+face.z*0.127,Vector3(0.261,0.062,0.119),WHITE if w.hit_flash>0.1 else JADE,r)
+		var r := Basis(Vector3.UP,yaw+PI*0.5*i+PI*0.25)
+		# Only four trimmed chevrons project above enemies. The full turn
+		# dial lives at foot level so it cannot obscure red projectiles.
+		for s: int in [-1,1]:
+			var foot := hero+r.z*0.984+r.x*(s*0.097)+face.z*9.0
+			var trim := r*Basis(Vector3.UP,s*0.557)
+			_cube(foot,Vector3(0.274,0.05,0.169),INK,trim)
+			_cube(foot+face.z*0.119,Vector3(0.208,0.052,0.08),WHITE if w.hit_flash>0.1 else JADE,trim)
 	for o in w.orbs:
 		_projectile(o)
 	Kinetic.held(self,w.arsenal.kinetics.active)

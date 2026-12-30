@@ -63,7 +63,7 @@ func _run() -> void:
 	await shot("combat",10)
 	field.view = field.FAR_VIEW
 	field.camera.size = field.view
-	field.focus = Vector3(0,0,-2.15)
+	field.focus = field.OVERVIEW
 	await shot("full",10)
 	if "--details" in args:
 		field.view = field.CLOSE_VIEW

@@ -9,7 +9,9 @@ const Foe := preload("res://art/foe.gd")
 const Effects := preload("effects.gd")
 const EYE := Vector3(0,20,19)
 const DEFAULT_VIEW := 24.6
-const FAR_VIEW := 41.6
+const FAR_VIEW := 44.8
+const OLD_PANORAMA := 41.6
+const OVERVIEW := Vector3(0,0,-2.98)
 const CLOSE_VIEW := 17.0
 
 var camera := Camera3D.new()
@@ -17,6 +19,7 @@ var market := Market.new()
 var actor := Node3D.new()
 var panda := Panda.new()
 var effects := Effects.new()
+var skate := preload("res://art/skate.gd").new()
 var afterglow := preload("res://art/afterglow.gd").new()
 var recoil := Vector3.ZERO
 var recoil_speed := Vector3.ZERO
@@ -25,6 +28,9 @@ var w: World
 var focus := World.START
 var view := DEFAULT_VIEW
 var run_time := 0.0
+var step_time := 0.0
+var effort := 0.0
+var braking := 0.0
 var strength := 1.0
 var menu := true
 var units: Dictionary = {}
@@ -53,11 +59,14 @@ func _ready() -> void:
 	camera.far = 150
 	camera.size = view
 	actor.add_child(panda)
-	actor.scale = Vector3.ONE*0.682
+	actor.scale = Vector3.ONE*Panda.SCALE_IN_GAME
 	add_child(actor)
 	add_child(root)
 	add_child(effects)
+	add_child(skate)
+	skate.build(World.ARENA*0.5)
 	add_child(afterglow)
+	afterglow.pigment.set_shader_parameter(&"apron",World.ARENA*0.5)
 	var eye := EYE.normalized()
 	afterglow.eye = Basis(Vector3.RIGHT,eye.cross(Vector3.RIGHT),eye)
 	indicator.shader = preload("res://art/warning.gdshader")
@@ -83,6 +92,10 @@ func attach(sim: World, showroom := false) -> void:
 	w = sim
 	last_step = -1.0
 	last_velocity = Vector3.ZERO
+	run_time = 0.0
+	step_time = 0.0
+	effort = 0.0
+	braking = 0.0
 	panda.reset_motion()
 	if fall:
 		fall.queue_free()
@@ -104,6 +117,7 @@ func attach(sim: World, showroom := false) -> void:
 		Warning.retire(markers,enemy,warning_bank)
 	barrels.clear()
 	effects.reset()
+	skate.clear()
 	afterglow.clear()
 	recoil = Vector3.ZERO
 	recoil_speed = Vector3.ZERO
@@ -277,10 +291,13 @@ func _camera(dt: float) -> void:
 	var track := actor.position+pull+lead
 	var at := Vector3(clampf(track.x*0.79,-x_span,x_span),0,clampf(track.z*0.85-1.6,-z_span,z_span))
 	if view>=FAR_VIEW-0.05:
-		at = Vector3(0,0,-2.15)
+		at = OVERVIEW
 	focus = focus.lerp(at,1.0-exp(-dt*8.9))
 	var margin := Vector3(camera.size*0.815,0,camera.size*0.574)
 	focus = focus.clamp(w.player-margin,w.player+margin)
+	# Reserve 150 screen pixels above the highest point of the visor at
+	# intermediate zooms, even when a chief pulls towards the opposite side.
+	focus.z = minf(focus.z,w.player.z+0.495*camera.size-2.321)
 	# Closed-form critically damped recovery. A six-gun broadside nudges
 	# against the actual shot direction, without locking the player's aim.
 	var spring := recoil_speed+recoil*22.0
@@ -306,26 +323,41 @@ func update(dt: float) -> void:
 		market.sunset(3,w.final_clock)
 	elif w.boss and World.Encounter.is_boss(w.boss.kind):
 		market.sunset(w.boss.tier,dt)
+
 	var run := clampf(w.velocity.length()/w.speed(),0,1)
-	run_time += dt * lerpf(0.63,1.67*w.speed()/7.125,run)
-	# Interpolate from the previous fixed step without changing shots or AI.
+	if w.final_clock>=0:
+		run *= 1.0-smoothstep(0.0,0.184,w.final_clock)
+		effort = 0.0
+		braking = 0.0
+	run_time += dt * lerpf(0.869,1.35,run)
+	# The post-step velocity can already include a hit, or a component can
+	# have been zeroed on a wall. Interpolate the two actual endpoints.
 	if last_step != w.elapsed:
-		rack_origin = w.player-w.velocity*clampf(w.elapsed-last_step,0.0,1.0/60.0) if last_step>=0 else w.player
+		rack_origin = w.previous_player if last_step>=0 else w.player
+		if rack_origin.distance_squared_to(w.player)>1.0: rack_origin = w.player
+		var delta_speed := w.velocity.length()-last_velocity.length()
+		var tick := maxf(1.0/120.0,w.elapsed-last_step)
+		effort = clampf(delta_speed/(tick*World.ACCELERATION),-1.0,1.0)
+		braking = clampf(-delta_speed/(tick*World.BRAKE),0.0,1.0) if w.hit_flash<0.05 else 0.0
+		last_velocity = w.velocity
+	var prev := actor.position
 	if dt>0 or last_step<0:
 		actor.position = rack_origin.lerp(w.player,Engine.get_physics_interpolation_fraction())
+	elif last_step!=w.elapsed:
+		actor.position = w.player
+	var moved := Vector2(actor.position.x-prev.x,actor.position.z-prev.z).length()
+	if dt>0 and moved<2.5: step_time += moved*Panda.BEATS_PER_M
 	var target := atan2(w.facing.x,w.facing.z)
-	pivot_angle = lerpf(pivot_angle,clampf(angle_difference(actor.rotation.y,target),-1.0,1.0)*run,1-exp(-dt*17))
-	actor.rotation.y = lerp_angle(actor.rotation.y,target,1.0-exp(-dt*29.0))
-	# The feet follow the exact floor. Only the articulated upper body banks.
-	var accel := w.velocity-last_velocity
-	var rate := clampf(accel.dot(w.facing)/(maxf(dt,1.0/120.0)*World.ACCELERATION),-1,1)
-	if dt>0:
-		last_velocity = w.velocity
+	var turning := angle_difference(actor.rotation.y,target)
+	pivot_angle = lerpf(pivot_angle,clampf(turning,-1.0,1.0)*run,1-exp(-dt*17))
+	# Bound the first turning frame without imposing a gameplay turn radius.
+	actor.rotation.y += clampf(turning*(1.0-exp(-dt*35.0)),-dt*31.4,dt*31.4)
 	var to_gun := w.gear.guns[0].aim
 	var cue := angle_difference(target,atan2(to_gun.x,to_gun.z))
 	panda.trim.slots = w.gear.guns.size()
-	panda.move_body(dt,run,pivot_angle,rate,clampf(cue,-0.88,0.88)*(1-0.71*run))
-	panda.pose(run_time,run,w.hit_flash)
+	panda.move_body(dt,run,pivot_angle,effort,clampf(cue,-0.88,0.88)*(1-0.71*run),
+		braking,clampf(turning*0.93,-1.0,1.0)*run)
+	panda.pose(run_time,run,w.hit_flash,step_time)
 	if w.final_clock>0.21:
 		var bow := w.final_clock-0.21
 		actor.rotation.y = lerp_angle(target,0.0,smoothstep(0.0,0.314,bow))
@@ -337,9 +369,10 @@ func update(dt: float) -> void:
 		_enemies(dt if w.final_clock>=0 else step)
 		_guns()
 		last_step = w.elapsed
-	effects.draw_frame(w,dt)
-	afterglow.advance(dt,w.player)
+	skate.advance(dt,actor,panda,run,w.hit_flash,w.final_clock>=0,effects)
 	_camera(dt)
+	effects.draw_frame(w,dt,actor.position.slide(Vector3.UP))
+	afterglow.advance(dt,w.player)
 
 func _showcase(dt: float) -> void:
 	market.set_process(true)

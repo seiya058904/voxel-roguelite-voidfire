@@ -514,6 +514,18 @@ def eclipse():
                   [(.013,1.317,93,1461,.184),(.437,1.496,472,3619,.057)],.294)
 
 
+def footing():
+    # Short rubber tread, tiny valve and the spring inside each heel.
+    yield compose("heel", .122, [(0, 135, .083, 1, .832), (.022, 472, .043, .287, .54),
+                                  (.04, 1231, .081, .118, .14)],
+                  [(0, 483, 1821, .055, .672), (.016, 2238, 6431, .063, .318)])
+    yield compose("brake", .338, [(0, 103, .18, .76, 1.78), (.036, 217, .19, .33, 1.07),
+                                   (.038, 654, .13, .27, .51), (.123, 288, .21, .31, .41),
+                                   (.172, 745, .119, .122, .146)],
+                  [(0, 1308, 5784, .13, .562), (.03, 2463, 6432, .216, .281),
+                   (.066, 332, 932, .229, .743), (.122, 650, 1272, .237, .423)])
+
+
 def render(bank, verify: bool) -> None:
     seen = set()
     for cue, expected in bank:
@@ -540,6 +552,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--verify', action='store_true')
     args = parser.parse_args()
+    render(footing(), args.verify)
     render(eclipse(), args.verify)
     render(timetable(), args.verify)
     render(regents(), args.verify)

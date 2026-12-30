@@ -3,7 +3,7 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
 
 // One transparent batch. X selects the profile, Y is the simulation phase.
 // An explicit phase keeps motion frozen whenever the game pauses.
-uniform vec2 apron = vec2(32.0,21.0);
+uniform vec2 apron = vec2(34.0,23.0);
 uniform vec3 hero_focus;
 varying flat vec4 profile;
 varying vec2 deck;

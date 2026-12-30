@@ -12,6 +12,11 @@ const HONEY := Color("ffbc27")
 const JADE := Color("00ffd0")
 const BRASS := Color("bd620f")
 const HIP := 0.352
+const PLANT := 0.2787
+const SCALE_IN_GAME := 0.682
+# One full stride consists of a grounded straight sweep and a free return.
+const STRIDE_M := 1.038*SCALE_IN_GAME/PLANT
+const BEATS_PER_M := 1.0/(1.68*STRIDE_M)
 
 var trim := preload("tailor.gd").new()
 var smile: MeshInstance3D
@@ -36,6 +41,11 @@ var drive := 0.0
 var bank := 0.0
 var shift := 0.0
 var gaze := 0.0
+var skid := 0.0
+var push := 0.0
+var lean := 0.0
+var braking_foot := 1
+var grounded := [false,false]
 
 
 func _tailoring() -> void:
@@ -329,13 +339,16 @@ func _leg(side: int) -> void:
 	pads.append(pad)
 
 
-func pose(time: float, run := 1.0, hurt := 0.0) -> void:
+func pose(time: float, run := 1.0, hurt := 0.0, steps := -1.0) -> void:
 	var movement := clampf(run, 0.0, 1.0)
 	position.x = 0.0
 	for i in 2:
 		thighs[i].rotation = Vector3.ZERO
 		boots[i].rotation = Vector3.ZERO
-	super.pose(time, movement)
+	super.pose(time if steps<0 else steps,movement,time)
+	if steps>=0:
+		# Blinks and silk do not speed up when the boots are upgraded.
+		eyes.scale.y = clampf(absf(fposmod(time+1.9,3.28)-1.64)/0.066,0.11,1.0)
 	var impact := clampf(hurt,0.0,1.0)
 	cloth.set_shader_parameter("hit",impact)
 	var idle := 1.0 - movement
@@ -349,11 +362,15 @@ func pose(time: float, run := 1.0, hurt := 0.0) -> void:
 	head.rotation.z = head.rotation.z * movement - impact * 0.136 + 0.042 * stretch
 	torso.rotation.x -= impact * 0.272
 	eyes.scale.y *= 1.0 - 0.84 * impact
-	torso.rotation.x += shift*0.247+drive*0.094+kick.y
+	torso.rotation.x += shift*0.137+drive*0.182+kick.y+push*0.221-skid*0.156
+	torso.rotation.z -= lean*0.146
+	torso.rotation.y += lean*0.177
 	torso.rotation.z -= bank*0.214+kick.x
 	torso.rotation.y += gaze*0.18
 	head.rotation.y += gaze*0.32+bank*0.179
-	head.rotation.x -= shift*0.183+drive*0.077+0.59*kick.y
+	head.rotation.x -= shift*0.094+drive*0.147+0.59*kick.y+push*0.116-skid*0.163
+	head.rotation.z += lean*0.062
+	head.rotation.y += lean*0.214
 	head.rotation.z += bank*0.137+0.46*kick.x
 	trim.animate(time,movement,kick,impact)
 	_expression(time,movement,impact)
@@ -365,8 +382,12 @@ func pose(time: float, run := 1.0, hurt := 0.0) -> void:
 		arms[i].rotation.y += bank*(0.352-0.1*i)
 		arms[i].rotation.z += bank*0.185+(2*i-1)*absf(kick.y)*0.74
 		arms[i].rotation.x += 0.21*shift - 0.38*impact - absf(kick.x)*0.67
+		var side := 2*i-1
+		arms[i].rotation.z += side*(0.671*skid+0.145*absf(lean))-0.128*lean
+		arms[i].rotation.x += side*0.452*lean-0.17*push
 		wrists[i].rotation = Vector3(0,0,0.273*bank)
 		wrists[i].rotation.x = lerpf(-0.643 + stretch*0.073,-0.945,movement) - impact*0.41
+		wrists[i].rotation.x += 0.364*skid+0.271*movement*clampf(arms[i].rotation.x,-0.92,1.0)
 	_contacts()
 
 func _contacts() -> void:
@@ -385,6 +406,11 @@ func reset_motion() -> void:
 	bank = 0.0
 	shift = 0.0
 	gaze = 0.0
+	skid = 0.0
+	push = 0.0
+	lean = 0.0
+	braking_foot = 1
+	grounded.fill(false)
 
 func impulse(local: Vector3, amount: float, hurt := false) -> void:
 	if not hurt: trim.glow = minf(0.771,trim.glow+amount*0.131)
@@ -393,10 +419,14 @@ func impulse(local: Vector3, amount: float, hurt := false) -> void:
 		force = Vector2(0,-0.5)
 	kick_velocity = (kick_velocity+force.normalized()*amount).limit_length(11.0 if hurt else 5.2)
 
-func move_body(dt: float,run: float,turn: float,throttle: float,look: float) -> void:
+func move_body(dt: float,run: float,turn: float,throttle: float,look: float,brake := 0.0,angle := 0.0) -> void:
 	# A critically damped two-axis harness. It can be hit again mid-recovery
 	# without starting another clip or delaying the first moving frame.
 	trim.step(dt,run,turn)
+	if brake>0.31 and skid<0.15: braking_foot = 0 if grounded[0] else 1
+	skid = lerpf(skid,brake,1.0-exp(-dt*(68.0 if brake>skid else 12.9)))
+	push = lerpf(push,maxf(0.0,throttle),1.0-exp(-dt*(58.0 if throttle>push else 18.2)))
+	lean = lerpf(lean,angle,1.0-exp(-dt*(37.0 if absf(angle)>absf(lean) else 16.3)))
 	var spring := kick_velocity+kick*19.0
 	var decay := exp(-19.0*dt)
 	kick = (kick+spring*dt)*decay
@@ -443,7 +473,7 @@ func _stance(spread: float, offset: float, y: float, step: float) -> void:
 		var z := -s*step
 		var reach := Vector2(out,down).length()
 		position.y = reach+0.251
-		_place_foot(i,Vector3(z,0.251,0))
+		super._place_foot(i,Vector3(z,0.251,0))
 		var hip := thighs[i].rotation.x
 		var bend := shins[i].rotation.x
 		var flare := Basis(Vector3.BACK,roll)
@@ -592,9 +622,10 @@ func _sit(time: float) -> void:
 	trim.settle(torso.basis,position.y)
 
 func _stride(index: int, p: float, run: float) -> void:
-	# The 1.038-unit stance sweep at 0.682 scale and 1.68 * 1.67 cycles/sec
-	# covers 7.125 m/s when the grounded phase spans 27.87% of one stride.
-	const PLANT := 0.2787
+	# Lower the hips before solving the links, keeping planted feet on the floor.
+	if index==0:
+		position.y -= 0.228*skid+0.117*absf(lean)+0.068*push
+	grounded[index] = p<PLANT and run>0.29
 	var phase := p * 0.36 / PLANT if p < PLANT else 0.36 + (p-PLANT) * 0.64 / (1.0-PLANT)
 	super._stride(index,phase,run)
 
@@ -602,7 +633,30 @@ func _stride(index: int, p: float, run: float) -> void:
 func _place_foot(index: int, f: Vector3) -> void:
 	# The wider pumps need a shallower roll than the runner's short shoes.
 	# More toe clearance in recovery without lifting the planted phase.
+	if skid>0.0001:
+		var lead := index==braking_foot
+		f.x = lerpf(f.x,0.357 if lead else -0.216,skid)
+		f.z = lerpf(f.z,-0.196 if lead else 0.0,skid)
+		f.y = lerpf(f.y,0.251,skid)
 	f.y += maxf(0.0,f.y-0.251)*0.19
 	f.z *= 0.68
 	f.y = maxf(f.y,0.251*cos(f.z) + maxf(0.511*sin(f.z),-0.367*sin(f.z)))
+	if (skid<0.0001 and absf(lean)<0.0001) or position.y-f.y<0.07:
+		super._place_foot(index, f)
+		return
+	# Brace on a wider triangle under load. Re-solve in the splayed plane,
+	# then counter-roll the ankle to keep the full tread against the floor.
+	var y := position.y
+	var down := y-f.y
+	var side := 2*index-1
+	var spread := side*(skid*0.258+absf(lean)*0.062)*smoothstep(0.07,0.39,down)
+	var roll := atan2(spread,maxf(0.05,down))
+	position.y = Vector2(down,spread).length()+f.y
 	super._place_foot(index, f)
+	position.y = y
+	var hip := thighs[index].rotation.x
+	var bend := shins[index].rotation.x
+	var flare := Basis(Vector3.BACK,roll)
+	var toe := side*(0.415*skid+0.214*absf(lean))*smoothstep(0.07,0.39,down)
+	thighs[index].basis = flare*Basis(Vector3.RIGHT,hip)
+	boots[index].basis = Basis(Vector3.RIGHT,-hip-bend)*flare.inverse()*Basis(Vector3.UP,toe)*Basis(Vector3.RIGHT,f.z)

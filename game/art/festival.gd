@@ -61,6 +61,8 @@ func build(parent: Node3D,half: Vector2,env: Environment,tiles: ShaderMaterial) 
 	_scatter(wind,petals,Vector3(-2.0,0,0),half,154,false)
 	petals_near = K.pivot(front,"FallingPetals")
 	_scatter(petals_near,petals_close,Vector3(24.1,0,-17.16),Vector2(4.36,2.55),31,true)
+	# Move the whole rig only after placing the softboxes in global space.
+	front.position.z = 21.0-half.y
 
 func _softbox(at: Vector3, target: Vector3, size: Vector2, hue: Color, power: float) -> void:
 	var fill := AreaLight3D.new()
@@ -177,7 +179,7 @@ func display(show: bool) -> void:
 	world.ambient_light_energy = 0.37 if show else 0.46
 
 func look(camera: Camera3D,t: float) -> void:
-	var aim := AIM + Vector3(0.037*sin(0.48*t),0.014*sin(0.78*t),0.0)
+	var aim := front.position + AIM + Vector3(0.037*sin(0.48*t),0.014*sin(0.78*t),0.0)
 	var from := aim+Vector3(0.167*sin(t*0.38),0.534+0.068*sin(0.46*t),8.21+0.061*sin(0.68*t))
 	camera.fov = 28.3
 	camera.look_at_from_position(from,aim)

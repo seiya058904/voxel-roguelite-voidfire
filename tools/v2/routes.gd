@@ -41,13 +41,15 @@ func _run() -> void:
 		await shot(key+"-combat",12)
 		field.camera.size = field.FAR_VIEW
 		field.view = field.FAR_VIEW
-		field.focus = Vector3(0,0,-2.15)
+		field.focus = field.OVERVIEW
 		await shot(key+"-wide",11)
 		if "--edge" in args:
 			field.view = field.CLOSE_VIEW
 			field.camera.size = field.view
-			app.w.player = Vector3(13,0,-18)
+			app.w.player = Vector3(13,0,2.45-World.LIMIT.z)
 			app.w.velocity = Vector3.ZERO
+			for i in app.w.gear.guns.size():
+				app.w.gear.guns[i].pos = app.w.anchor(i)
 			field.actor.position = app.w.player
 			field.last_step = -1.0
 			field.update(0.0167)

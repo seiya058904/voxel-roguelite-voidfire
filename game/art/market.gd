@@ -13,7 +13,7 @@ const BRASS := Color("d5812c")
 const AQUA := Color("1bdaff")
 const FIRE := Color("ff6604")
 
-var span := Vector2(56, 38)
+var span := Vector2(68,46)
 var half := span * 0.5
 var lamps: Array[Node3D] = []
 var points: Array[OmniLight3D] = []
@@ -264,7 +264,7 @@ func _landing_pad() -> void:
 	for sign in [-1, 1]:
 		for i in maxi(0, roundi((half.x - 19.29) / 1.655)):
 			var x: float = sign * (half.x - 0.72 - 1.655 * i)
-			if absf(absf(x)-(half.x-6.25))<1.83:
+			if absf(absf(x)-gates.FERRY_X)<1.83:
 				continue
 			shell.block(Vector3(x, 0.133, -half.y - 0.257), Vector3(1.671, 0.259, 0.398), SHADOW)
 			shell.block(Vector3(x + 0.719, 0.292, -half.y - 0.266), Vector3(0.253, 0.38, 0.415), SILVER)

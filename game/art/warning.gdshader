@@ -9,7 +9,7 @@ instance uniform float passed = 0.0;
 instance uniform float delay_beat = 0.0;
 
 instance uniform vec4 orbit = vec4(0.0);
-uniform vec2 apron = vec2(32.0,21.0);
+uniform vec2 apron = vec2(34.0,23.0);
 varying vec2 comet;
 varying vec2 deck;
 

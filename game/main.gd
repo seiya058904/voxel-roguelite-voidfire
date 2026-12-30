@@ -27,6 +27,7 @@ func _ready() -> void:
 		replay = Replay.new(self,args)
 	add_child(field)
 	add_child(sound)
+	field.skate.contact.connect(sound.footstep)
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(ui)
@@ -41,7 +42,10 @@ func _ready() -> void:
 		ui.tremor = config.get_value("view","shake",true)==true
 		ui.guidance = config.get_value("view","guidance",true)==true
 		ui.room_motion = config.get_value("view","animation",true)==true
-		field.view = clampf(float(config.get_value("view","size",Stage.DEFAULT_VIEW)),Stage.CLOSE_VIEW,Stage.FAR_VIEW)
+		var saved_view := float(config.get_value("view","size",Stage.DEFAULT_VIEW))
+		if config.get_value("view","panorama",is_equal_approx(saved_view,Stage.OLD_PANORAMA))==true:
+			saved_view = Stage.FAR_VIEW
+		field.view = clampf(saved_view,Stage.CLOSE_VIEW,Stage.FAR_VIEW)
 	sound.mute(ui.mute)
 	field.quality(ui.soft)
 	field.strength = 1.0 if ui.tremor else 0.0
@@ -56,6 +60,7 @@ func _save() -> void:
 	config.set_value("view","animation",ui.room_motion)
 	config.set_value("sound","muted",ui.mute)
 	config.set_value("view","size",field.view)
+	config.set_value("view","panorama",field.view>=Stage.FAR_VIEW-0.05)
 	if config.save(SETTINGS) != OK:
 		ui.notify("本次设置无法保存")
 

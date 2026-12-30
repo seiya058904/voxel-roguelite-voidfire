@@ -2,6 +2,7 @@ extends RefCounted
 ## The two ferry gates share one set of meshes. The train passes behind their
 ## open centres. All geometry and all shafts of steam stay beyond the north lip.
 const K := preload("kit.gd")
+const FERRY_X := 25.75
 const TOP := Vector3(-PI/2,0,0)
 const INK := Color("191828")
 const JADE := Color("10726c")
@@ -18,7 +19,7 @@ var cogs: Array[Node3D] = []
 var dials: Array[Node3D] = []
 
 func build(parent: Node3D, half: Vector2, lights: ShaderMaterial, stalls: RefCounted, lamps: Array[Node3D]) -> void:
-	var pier := K.pivot(parent,"LanternFerry",Vector3(half.x-6.25,0,-half.y))
+	var pier := K.pivot(parent,"LanternFerry",Vector3(FERRY_X,0,-half.y))
 	_arch()
 	for s in [-1,1]:
 		_inn(float(s))

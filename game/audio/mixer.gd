@@ -42,6 +42,7 @@ const CUES := {
 	"starhowl":[-8,750],"pounce":[-8,182],"pad":[-12,110],"fangs":[-11,579],
 	"crescent":[-12,490],"stardive":[-12,728],"afterstar":[-12,161],"starfall":[-9,319],
 	"darkfall":[-8,900],
+	"heel":[-23,100],"brake":[-18,237],
 	"arrival":[-6,750], "phase":[-7,640], "edict":[-10,190], "call":[-14,460],
 	"lion":[-4,500], "pickup":[-13,85], "click":[-5,40], "choice":[-5,230], "clear":[-5,400]
 }
@@ -306,6 +307,13 @@ func combat(key: String, value: float, rank := 0, boss := -1) -> void:
 		cue(key,1.0+0.073*eclipse_tier)
 		return
 	cue(key)
+
+func footstep(side: int, slide: bool) -> void:
+	if muted or dim: return
+	if slide:
+		cue("brake")
+	else:
+		cue("heel",0.948 if side==0 else 1.054)
 
 func cue(key: String, pitch := 1.0) -> void:
 	if muted:

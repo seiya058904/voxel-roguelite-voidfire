@@ -9,7 +9,7 @@ const Arsenal := preload("arsenal.gd")
 const Encounter := preload("encounter.gd")
 const Campaign := preload("campaign.gd")
 const Stations := preload("stations.gd")
-const ARENA := Vector2(64,42)
+const ARENA := Vector2(68,46)
 const LIMIT := Vector3(ARENA.x*0.5-0.55,0,ARENA.y*0.5-0.55)
 const START := Vector3(0,0,-8.5)
 const REACH := 14.2
@@ -20,7 +20,9 @@ const RADIUS := Encounter.RADIUS
 const SPEED := Encounter.SPEED
 const HIT_Y := Encounter.HIT_Y
 const PLAYER_R := 0.42
-const ACCELERATION := 78.0
+const ACCELERATION := 121.0
+const BRAKE := 158.0
+const REVERSE := 168.0
 const SLAM_RADIUS := 3.45
 const MAX_CROWD := 420
 const GRID_WIDTH := 40
@@ -115,6 +117,7 @@ var time := 0.0
 var elapsed := 0.0
 var timer := 0.0
 var player := Vector3.ZERO
+var previous_player := Vector3.ZERO
 var velocity := Vector3.ZERO
 var facing := Vector3(0.6,0,0.8)
 var invincible := 0.0
@@ -163,6 +166,7 @@ func start_wave() -> void:
 	invincible = 1.1
 	boss = null
 	player = START
+	previous_player = START
 	velocity = Vector3.ZERO
 	facing = Vector3(0.6,0,0.8)
 	enemies.clear()
@@ -503,7 +507,7 @@ func collect_cell(index: int) -> void:
 	fx.emit("pickup",player,c.p,gear.coins-income)
 
 static func steer(current: Vector3, input: Vector3, speed: float, dt: float) -> Vector3:
-	var force := 95.0 if input.is_zero_approx() else (120.0 if input.dot(current)<0 else ACCELERATION)
+	var force := BRAKE if input.is_zero_approx() else (REVERSE if input.dot(current)<0 else ACCELERATION)
 	# Preserve the stock response time after stacking movement upgrades.
 	return current.move_toward(input.limit_length()*speed,dt*force*maxf(1.0,speed/Build.BASE_SPEED))
 
@@ -526,14 +530,14 @@ func step(dt: float, input: Vector3) -> void:
 	elapsed += dt
 	invincible -= dt
 	hit_flash = maxf(0,hit_flash-dt*4.0)
-	var from := player
+	previous_player = player
 	velocity = steer(velocity,input,speed(),dt)
 	velocity.y = 0
 	player = (player+velocity*dt).clamp(-LIMIT,LIMIT)
 	velocity = wall_slide(player,velocity)
 	if input.length_squared()>0.02:
 		facing = input.normalized()
-	boosts.tick(self,dt,from.distance_to(player))
+	boosts.tick(self,dt,previous_player.distance_to(player))
 	if remaining()>0:
 		_spawn(dt)
 	_separate()

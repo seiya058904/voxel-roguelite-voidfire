@@ -4,11 +4,11 @@ const World := preload("res://battle/world.gd")
 const DT := 1.0/60
 
 func _initialize() -> void:
-	print("width,depth,pct,mps,full_speed_ticks,stop_ticks,stop_m,reverse_ticks,one_axis_s,diagonal_mps")
-	for span in [Vector2(56,38),Vector2(64,42)]:
-		for percent in [15,25,35]:
+	print("width,depth,profile,mps,full_speed_ticks,stop_ticks,stop_m,reverse_ticks,one_axis_s,diagonal_mps")
+	for span in [Vector2(64,42),World.ARENA]:
+		for profile in [0,1,2]:
 			var w := World.new(41037)
-			w.gear.base_speed = 5.7*(1.0+percent*0.01)
+			w.gear.base_speed = [7.125,World.Build.BASE_SPEED,World.Build.BASE_SPEED*1.38][profile]
 			w.timer = 1000
 			w.player = Vector3.ZERO
 			var speed := w.gear.speed()
@@ -33,7 +33,7 @@ func _initialize() -> void:
 			for i in 20:
 				w.step(DT,Vector3(1,0,1))
 			assert(absf(w.velocity.length()-speed)<0.0002)
-			print("%d,%d,%d,%.3f,%d,%d,%.4f,%d,%.3f,%.4f"%[span.x,span.y,percent,speed,start,stop,slide,rev,(span.x-1.1)/speed,w.velocity.length()])
+			print("%d,%d,%d,%.3f,%d,%d,%.4f,%d,%.3f,%.4f"%[span.x,span.y,profile,speed,start,stop,slide,rev,(span.x-1.1)/speed,w.velocity.length()])
 	var test := World.new(41037)
 	test.timer = 1000
 	for dir in [Vector3(1,0,1),Vector3(1,0,-1),Vector3(-1,0,-1),Vector3(-1,0,1)]:

@@ -146,7 +146,10 @@ func _camera() -> void:
 	var count := 0
 	var outside := 0
 	var overlap := 0
-	for view: float in [field.CLOSE_VIEW,field.DEFAULT_VIEW,field.FAR_VIEW]:
+	var zooms: Array[float] = [field.CLOSE_VIEW,field.DEFAULT_VIEW,field.OLD_PANORAMA,field.FAR_VIEW]
+	for tick in 25:
+		zooms.append(field.CLOSE_VIEW+1.1*(tick+1))
+	for view in zooms:
 		field.view = view
 		for x: float in [-W.LIMIT.x,-20.0,-9.0,0.0,9.0,20.0,W.LIMIT.x]:
 			for z: float in [-W.LIMIT.z,-12.0,0.0,12.0,W.LIMIT.z]:

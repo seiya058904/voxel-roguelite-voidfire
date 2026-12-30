@@ -84,7 +84,7 @@ const PARTNERS := {
 	Chip.NEEDLE: [Gun.LOOM, Gun.HOOK, Gun.SHEAR],
 }
 const MOD_INCREMENT := 6
-const BASE_SPEED := 7.125
+const BASE_SPEED := 7.8
 const CLOSE_RANGE := 4.5
 const GUN_SLOTS := 3
 const MOD_SLOT := GUN_SLOTS

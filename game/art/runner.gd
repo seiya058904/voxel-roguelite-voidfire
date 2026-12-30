@@ -141,11 +141,11 @@ func _leg(side: int) -> void:
 	boots.append(boot.finish(shins[-1], "Boot", Vector3(0, -SHIN, 0)))
 
 
-func pose(time: float, run := 1.0) -> void:
+func pose(time: float, run := 1.0, breath := -1.0) -> void:
 	var phase := fposmod(time * 1.68 + 0.934 + phase_offset, 1.0)
 	var a := phase * TAU
 	var bounce := cos((phase - 0.18) * TAU * 2)
-	position.y = lerpf(1.232 + 0.013 * sin(time * 3.6), 1.054 - 0.078 * bounce, run)
+	position.y = lerpf(1.232 + 0.013 * sin((time if breath<0 else breath) * 3.6), 1.054 - 0.078 * bounce, run)
 	torso.rotation = Vector3(0.118 + bounce * 0.018, 0.138 * cos(a - 1.04), 0.043 * sin(a))
 	head.rotation = Vector3(-0.231 - 0.024 * bounce, -0.264 - 0.102 * cos(a - 1.04), -0.042 * sin(a))
 	var blink := absf(fposmod(time + 1.9, 3.28) - 1.64)
