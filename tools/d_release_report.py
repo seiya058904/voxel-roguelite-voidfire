@@ -128,8 +128,15 @@ def endurance(name):
 
 
 if __name__ == '__main__':
-    timed()
-    startup()
+    if not raw.is_dir():
+        parser.error(f'Cannot find {raw}')
+    if (raw/'matched-C-1.json').exists():
+        timed()
+        startup()
+    else:
+        print('No paired throughput series in this folder. See release/raw for the Vulkan series.')
+    for log in sorted(raw.glob('failed-*.log*')):
+        print('Incomplete process, excluded from timing summaries:',log.name)
     for sample in ('single-D','endurance-D','endurance-logic'):
         if (raw/(sample+'.json')).exists() or (raw/(sample+'.json.gz')).exists():
             endurance(sample)
