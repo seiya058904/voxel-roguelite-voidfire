@@ -49,9 +49,11 @@ static func sync(parent: Node3D,markers: Dictionary,e: World.Enemy,plane: PlaneM
 	if moving:
 		# The hot lion can release a volley from the landing point. Keep
 		# those headings visible during travel and shorten only the dash.
-		var lane: MeshInstance3D = markers[e].parts[0]
-		var length := e.p.distance_to(e.target)
-		lane.position = e.p.lerp(e.target,0.5)+Vector3.UP*0.045
+		var path: Encounter.Zone = e.zones[e.segment]
+		var lane: MeshInstance3D = markers[e].parts[e.segment]
+		if e.segment>0: markers[e].parts[e.segment-1].visible = false
+		var length := e.p.distance_to(path.b)
+		lane.position = e.p.lerp(path.b,0.5)+Vector3.UP*0.045
 		lane.scale.z = length+lane.scale.x
 		lane.set_instance_shader_parameter(&"extent",length/lane.scale.x)
 		lane.set_instance_shader_parameter(&"repeats",maxf(2.0,length*0.76))
@@ -82,5 +84,6 @@ func _add_zone(z: Encounter.Zone,plane: PlaneMesh) -> void:
 	var width := 2.0*z.radius
 	m.scale = Vector3(width,1.0,length+width)
 	m.set_instance_shader_parameter(&"form",z.form)
+	m.set_instance_shader_parameter(&"aperture",z.inner/z.radius)
 	m.set_instance_shader_parameter(&"extent",length/width)
 	m.set_instance_shader_parameter(&"repeats",maxf(2.0,length*0.76))

@@ -5,12 +5,12 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
 // An explicit phase keeps motion frozen whenever the game pauses.
 uniform vec2 apron = vec2(32.0,21.0);
 uniform vec3 hero_focus;
-varying flat vec3 profile;
+varying flat vec4 profile;
 varying vec2 deck;
 varying vec2 from_hero;
 
 void vertex() {
-	profile = INSTANCE_CUSTOM.xyz;
+	profile = INSTANCE_CUSTOM;
 	deck = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 	from_hero = (MODELVIEW_MATRIX * vec4(VERTEX,1.0) - VIEW_MATRIX * vec4(hero_focus,1.0)).xy;
 }
@@ -24,13 +24,21 @@ float grain(vec2 p) {
 #include "energy.gdshaderinc"
 #include "device.gdshaderinc"
 #include "link.gdshaderinc"
+#include "coast.gdshaderinc"
 
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float d2 = dot(p, p);
 	vec3 light = COLOR.rgb;
 	float t = profile.y;
-	if (profile.x>22.5) {
+	if (profile.x>25.5) {
+		if (abs(deck.x)>apron.x || abs(deck.y)>apron.y) discard;
+		if (profile.x<26.5) {
+			light = toll(p,t,profile.w,light);
+		} else {
+			light = ticket(p,t,light);
+		}
+	} else if (profile.x>22.5) {
 		if (profile.x<24.5 && (abs(deck.x)>apron.x || abs(deck.y)>apron.y)) {
 			discard;
 		}

@@ -163,16 +163,22 @@ static func escape(w: World) -> Vector3:
 		var at := w.player
 		var blocked := false
 		var positions := PackedVector3Array()
+		var legs := PackedByteArray()
 		for orb in crossing:
 			positions.append(Vector3(orb.p.x,0,orb.p.z))
+			legs.append(int(orb.recalled))
 		for tick in steps:
 			velocity = World.steer(velocity,dir,speed if tick*dt<w.boosts.gust else base,dt)
 			at = (at+velocity*dt).clamp(-World.LIMIT,World.LIMIT)
 			velocity = World.wall_slide(at,velocity)
 			# The game advances the player first, then sweeps each hostile orb.
 			for j in crossing.size():
+				if legs[j]==2: continue
 				var a := positions[j]
-				var b := a+w.orb_motion(a,at,crossing[j].v,dt)
+				var orb := crossing[j]
+				var b := w.orb_next(orb,a,at,dt,legs[j]==1)
+				if orb.source==World.Encounter.Kind.RAY and b.is_equal_approx(orb.turn if not legs[j] else orb.home):
+					legs[j] += 1
 				positions[j] = b
 				var nearest := a if a.is_equal_approx(b) else Geometry3D.get_closest_point_to_segment(at,a,b)
 				if at.distance_to(nearest)<World.PLAYER_R+World.Encounter.SHOT_RADIUS+0.09:
@@ -194,8 +200,8 @@ static func escape(w: World) -> Vector3:
 				break
 		if not safe:
 			continue
-		for point in positions:
-			if at.distance_to(point)<0.82:
+		for j in positions.size():
+			if legs[j]!=2 and at.distance_to(positions[j])<0.82:
 				safe = false
 				break
 		var score := gap+dir.dot(w.velocity.normalized())*0.36

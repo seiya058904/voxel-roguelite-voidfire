@@ -203,7 +203,7 @@ func animate(dt: float, moving: bool) -> void:
 	elif model is Foe:
 		var cycle := fmod(play,3.61)
 		var wind := smoothstep(1.54,2.4,cycle) if cycle<2.4 else 0.0
-		model.pose(play+1.54,wind,0.0,true,identity.z)
+		model.pose(play+1.54,wind,0.0,true,identity.z,0,0,smoothstep(0.54,1.33,cycle)*(1.0-smoothstep(2.9,3.61,cycle)) if identity.y==Foe.Fight.Kind.FERRET else 0.0)
 	elif model is Panda:
 		var lift: float = model.finish_pose(play,identity.y == 1)
 		model.position.y += lift

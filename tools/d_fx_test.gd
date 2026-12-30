@@ -28,7 +28,7 @@ func _geometry() -> void:
 		var hull := foe.body.mesh.get_aabb()
 		var span := 6.0 if kind==Fight.FINAL else (4.5 if Fight.is_elite(kind) else 2.2)
 		var bounds := AABB(Vector3.ONE*(-span),Vector3.ONE*(2*span))
-		_check(hull.is_finite() and bounds.encloses(hull),"oversized bevel on foe %d"%kind)
+		_check(hull.is_finite() and bounds.encloses(hull),"foe %d mesh %s exceeds ±%.2f m"%[kind,hull,span])
 		if kind==Fight.FINAL:
 			print("Solar crow bind-pose AABB ",hull)
 			foe.position = Vector3.BACK*4.0

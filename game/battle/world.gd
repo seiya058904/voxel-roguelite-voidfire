@@ -37,6 +37,11 @@ class Enemy:
 	var p: Vector3
 	var dir: Vector3
 	var impulse := Vector3.ZERO
+	var departure := Vector3.ZERO
+	var momentum := 0.0
+	var haste := 0.0
+	var segment := 0
+	var echo := Vector3.ZERO
 	var age := 0.0
 	var cd := 0.5
 	var state := Act.WALK
@@ -60,6 +65,7 @@ class Enemy:
 	var voltage := 0.0
 	var conductor := -1
 	var carrier := false
+	var deflected := -1.0
 	var lift := 0.0
 	var lift_v := 0.0
 	func center() -> Vector3:
@@ -76,6 +82,9 @@ class Orb:
 	var big := false
 	var cover := false
 	var source := 2
+	var turn := Vector3.ZERO
+	var home := Vector3.ZERO
+	var recalled := false
 
 class Cell:
 	var p: Vector3
@@ -261,6 +270,7 @@ func _spawn(dt: float) -> void:
 		summon(chief,p)
 	timer -= dt
 	var capacity := _capacity()
+	capacity -= pending.size()
 	if timer > 0 or enemies.size()>=capacity:
 		return
 	var progress: float = time/DURATION[wave]
@@ -274,6 +284,7 @@ func _spawn(dt: float) -> void:
 		timer *= 1.32
 	var pack: Array = Campaign.PACKS[wave]
 	var kind: int = pack[rng.randi_range(0,pack.size()-1)]
+	kind = Campaign.leader(station,wave,streak,kind)
 	if wave==0 and time<7:
 		kind = 0
 	if streak % 4 == 0:
@@ -325,6 +336,13 @@ func _hit(e: Enemy, raw: float, dir: Vector3, force: float, weapon: int, seconda
 		power *= 1.15
 	if e.guard > 0:
 		power *= 0.20 if Encounter.is_boss(e.kind) else (0.87 if e.etched>0 else 0.60)
+	if (e.kind==Encounter.Kind.SCARAB and e.state!=Act.RECOVER and e.etched<=0
+			and not gear.modules[Chip.DRILL] and e.dir.dot(-dir.normalized())>0.46):
+		power *= 0.47
+		force *= 0.25
+		if e.age>e.deflected+0.127:
+			fx.emit("carapace",e.center(),e.dir,1.0)
+			e.deflected = e.age
 	var amount := minf(Encounter.damage_cap(e),power * (2.0 if crit else 1.0))
 	if amount<=0:
 		return
@@ -343,6 +361,8 @@ func _hit(e: Enemy, raw: float, dir: Vector3, force: float, weapon: int, seconda
 		wave_kills += 1
 		_reward(e)
 		fx.emit("break",e.center(),dir,e.kind)
+		if e.kind==Encounter.Kind.SKEWER:
+			Encounter.District.split(self,e)
 		if e == boss:
 			boss = null
 			if e.kind == Encounter.FINAL:
@@ -416,6 +436,14 @@ func orb_motion(origin: Vector3,at: Vector3,v: Vector3,dt: float) -> Vector3:
 		motion *= 0.65
 	return motion
 
+# A returning blade stops on its marked endpoint for the turn. The hint
+# solver advances these same two legs on its own state, without mutating Orb.
+func orb_next(o: Orb,origin: Vector3,at: Vector3,dt: float,recalled: bool) -> Vector3:
+	var travel := orb_motion(origin,at,o.v,dt)
+	if o.source!=Encounter.Kind.RAY:
+		return origin+travel
+	return origin.move_toward(o.home if recalled else o.turn,travel.length())
+
 func _hostiles(dt: float) -> void:
 	for i in range(orbs.size()-1,-1,-1):
 		var o := orbs[i]
@@ -423,15 +451,21 @@ func _hostiles(dt: float) -> void:
 			continue
 		var prev := Vector3(o.p.x,0,o.p.z)
 		o.time += dt
-		o.p += orb_motion(prev,player,o.v,dt)
-		o.p.y = move_toward(o.p.y,0.76,dt*1.5)
-		var end := Vector3(o.p.x,0,o.p.z)
+		var end := orb_next(o,prev,player,dt,o.recalled)
+		o.p = end+Vector3.UP*move_toward(o.p.y,0.76,dt*1.5)
 		var at := prev if prev.is_equal_approx(end) else Geometry3D.get_closest_point_to_segment(player,prev,end)
 		if not arsenal.elements.shields.is_empty() and arsenal.elements.intercept(self,o,at):
 			orbs.remove_at(i)
 		elif at.distance_to(player) <= PLAYER_R+Encounter.SHOT_RADIUS:
 			_hurt(2 if o.big else 1,o.p,o.source)
 			orbs.remove_at(i)
+		elif o.source==Encounter.Kind.RAY and end.is_equal_approx(o.home if o.recalled else o.turn):
+			if o.recalled:
+				orbs.remove_at(i)
+			else:
+				o.recalled = true
+				o.v = -o.v
+				fx.emit("shave",o.p,o.v.normalized(),0.64)
 		elif absf(o.p.x)>LIMIT.x+0.55 or absf(o.p.z)>LIMIT.z+0.55 or o.time>12:
 			orbs.remove_at(i)
 
@@ -507,11 +541,13 @@ func step(dt: float, input: Vector3) -> void:
 			e.lift = maxf(0.0,e.lift+e.lift_v*dt)
 			e.lift_v = e.lift_v-dt*22 if e.lift>0 else 0.0
 		Encounter.ai(self,e,dt)
+	if gear.hp>0:
+		arsenal.step(self,dt)
+	# Attacks can split targets and enemy support can summon in the same
+	# physics tick. Drain once, after both producers and before the next pack.
 	for point in pending:
 		summon(int(point.y),Vector3(point.x,0,point.z))
 	pending.clear()
-	if gear.hp>0:
-		arsenal.step(self,dt)
 	if final_clock>=0:
 		orbs.clear()
 		enemies.clear()

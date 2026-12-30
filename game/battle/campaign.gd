@@ -25,6 +25,18 @@ const PACKS := [
 	[9,7,2,4,1,10,5,6,8,0,4,1], [4,0,1,0,7,9,5,0,6,2,0,8]
 ]
 
+const District := preload("district.gd")
+
+static func leader(site: int,wave: int,group: int,original: int) -> int:
+	# One landmark encounter at a time during the first three waves. District
+	# leaders replace ordinary spawns and leave pack size and loot budgets intact.
+	if wave<2 or group%5!=3:
+		return original
+	var region := site if site<District.LOCAL.size() else (site+wave)%District.LOCAL.size()
+	var options: Array = District.LOCAL[region]
+	var unlocked := mini(options.size(),1+(wave-2)/2)
+	return options[(group/5+wave)%unlocked]
+
 static func arrive(wave: int) -> float:
 	return 1.15 if wave == 14 else (9.0 if wave == 2 else 5.0)
 

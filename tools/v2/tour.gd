@@ -99,6 +99,12 @@ func _run() -> void:
 			world.start_wave()
 			app.field.attach(world)
 			print("FIXTURE wave=",wave+1," rank=III rack=",rack," parts=",parts," seed=",world.seed_value)
+		var sightings := {}
+		if "--sightings" in args:
+			world.fx.connect(func(cue,a,b,value):
+				if cue=="break":
+					var species := int(value)
+					sightings[species] = sightings.get(species,0)+1)
 		while world.time<duration:
 			await process_frame
 			var now := Time.get_ticks_usec()
@@ -118,6 +124,7 @@ func _run() -> void:
 		_report(key,rows)
 		if not rack.is_empty():
 			print("EFFECTIVE ",world.gear.dealt)
+		if not sightings.is_empty(): print("DEFEATED ",sightings)
 		app.act("home")
 	print("TOUR ", "PASS" if rc==0 else "FAIL")
 	quit(rc)

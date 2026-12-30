@@ -52,21 +52,22 @@ func _roster() -> void:
 			w.step(DT,Vector3.ZERO)
 			if w.gear.hp==0:
 				break
-		_check(events.has("hurt") if kind in [0,4] else events.has("warn"),"active behavior %s"%Fight.NAMES[kind])
+		_check(events.has("hurt") if kind in [0,4,Fight.Kind.SKEWER,Fight.Kind.ROLL,Fight.Kind.FERRET] else events.has("warn"),"active behavior %s"%Fight.NAMES[kind])
 		_check(e.p.is_finite() and e.p==e.p.clamp(-w.LIMIT,w.LIMIT),"finite position %s"%Fight.NAMES[kind])
 	print("species regular=",regular," elite=",elite," boss=",Fight.NAMES[Fight.FINAL])
-	_check(regular==10 and elite==3,"unique roster")
+	_check(regular==30 and elite==3,"unique roster")
 
 func _boundaries() -> void:
 	var damage_zones := 0
 	var projectiles := 0
 	var missing := []
 	var attacks := {}
-	for kind in [1,2,3,5,6,7,8,9,10,11,12,13]:
+	for kind in Fight.NAMES.size():
+		if kind in [0,4,Fight.Kind.SKEWER,Fight.Kind.ROLL,Fight.Kind.FERRET]: continue
 		for tier in (3 if kind==Fight.FINAL else 1):
 			for cycle in (4 if Fight.is_elite(kind) else 1):
 				var w := _world()
-				if kind == 5: w.player.z = 2.0
+				if kind in [5,Fight.Kind.TOP]: w.player.z = 2.0
 				var e := w.summon(kind,Vector3.ZERO)
 				e.age = 3
 				e.tier = tier
@@ -94,6 +95,13 @@ func _boundaries() -> void:
 						_check(is_inf(z.clearance(z.a,w.PLAYER_R)),"support is non-damaging")
 						continue
 					damage_zones += 1
+					if z.form==Fight.Form.RING:
+						for delta in [-0.02,0.02]:
+							var inside: Vector3 = z.a+Vector3.RIGHT*(z.inner-w.PLAYER_R+delta)
+							var outside: Vector3 = z.a+Vector3.RIGHT*(z.radius+w.PLAYER_R+delta)
+							_check((z.clearance(inside,w.PLAYER_R)<0)==(delta>0),"inner edge")
+							_check((z.clearance(outside,w.PLAYER_R)<0)==(delta<0),"outer edge")
+						continue
 					var center := z.a.lerp(z.b,0.5)
 					var side := Vector3.RIGHT if z.a==z.b else z.a.direction_to(z.b).cross(Vector3.UP)
 					for offset in [-0.02,0.02]:

@@ -17,6 +17,9 @@ mat2 turn(float angle) {
 	return mat2(vec2(c,s), vec2(-s,c));
 }
 
+#include "district_motion.gdshaderinc"
+#include "coast_motion.gdshaderinc"
+
 void vertex() {
 	// UV.x identifies a rigid joint, UV.y is the enamel's light output.
 	int joint = int(UV.x + 0.5);
@@ -24,7 +27,7 @@ void vertex() {
 	float prep = smoothstep(0.0, 1.0, motion.y);
 	float hit = clamp(motion.z, 0.0, 1.0);
 	// Sustained rotary fire should never turn the whole lion into a white blob.
-	bool giant = (joint >= 30 && joint < 40) || joint >= 110;
+	bool giant = (joint >= 30 && joint < 40) || (joint >= 110 && joint < 200);
 	flash = hit * hit * (giant ? 0.21 : 1.0);
 	hit *= giant ? 0.32 : 1.0;
 	float age = motion.w;
@@ -33,7 +36,11 @@ void vertex() {
 	vec3 p = VERTEX;
 	vec3 n = NORMAL;
 	float glow = 1.0;
-	if (joint < 10) {
+	if (joint>=300) {
+		coast_motion(p,n,glow,joint,t,prep,hit,kick,rebound,status.w);
+	} else if (joint>=200) {
+		district_motion(p,n,glow,joint,t,prep,hit,kick,rebound);
+	} else if (joint < 10) {
 		// Mouse. Opposite paws share a diagonal, with a planted half-stride.
 		float run = t * 18.0;
 		float step_sign = joint == 1 ? 1.0 : -1.0;
@@ -359,6 +366,6 @@ void fragment() {
 	ALBEDO = mix(ALBEDO,vec3(0.32,0.69,0.98),status.z*0.62);
 	EMISSION = enamel * UV.y * charge_light + flash *
 		(enamel * 0.81 + vec3(1.0,0.73,0.48) * (0.18 + rim));
-	vec3 guard = UV.x>=130.0 ? vec3(1.0,0.41,0.084) : vec3(0.94,0.26,0.91);
+	vec3 guard = UV.x>=130.0 && UV.x<200.0 ? vec3(1.0,0.41,0.084) : vec3(0.94,0.26,0.91);
 	EMISSION += (0.10+rim)*status.y*guard + rim*status.z*vec3(0.16,0.66,1.0);
 }

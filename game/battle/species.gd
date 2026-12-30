@@ -1,0 +1,7 @@
+extends RefCounted
+## Stable encounter IDs. Species art, HUD portraits and replay data share these.
+enum Id {
+	MOUSE, BUN, SAUCER, LION, HARE, LANTERN, FISH, PARASOL, CENSER, CRAB, RATTLE, FOX, BELL, CROW,
+	TOP, SPARROW, SKEWER, ROLL, SCARAB, APE, KILN, FROG, MANTIS, MOTH,
+	SKATER, WALRUS, RAY, FERRET, STAMP, CRANE, COURIER, JELLY, SQUID, SANDS
+}

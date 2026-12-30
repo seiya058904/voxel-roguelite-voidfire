@@ -1,11 +1,16 @@
 extends Node3D
 ## Feet at Y=0, local +Z toward the player. Geometry is immutable across spawns.
 
-const Parts := preload("foe_mesh.gd")
+const Fight := preload("res://battle/encounter.gd")
+const Parts := preload("coast_mesh.gd")
 const Motion := preload("foe_motion.gdshader")
 const NAMES := [
 	&"ClockworkMouse", &"SteamBun", &"Saucer", &"Lion", &"Hare", &"Lantern", &"ShearFish",
-	&"Parasol", &"Censer", &"Crab", &"Rattle", &"Fox", &"BellKeeper", &"SolarCrow"
+	&"Parasol", &"Censer", &"Crab", &"Rattle", &"Fox", &"BellKeeper", &"SolarCrow",
+	&"SpinningTop",&"Sparrow",&"SugarTrio",&"SugarWheel",&"ScarletBeetle",
+	&"ForgeGorilla",&"KilnSnail",&"LotusFrog",&"BambooMantis",&"SporeMoth",
+	&"IceSkater",&"BellWalrus",&"GlacierRay",&"SnowFerret",&"GateCat",
+	&"SignalCrane",&"MoonCourier",&"PulseJelly",&"MirrorSquid",&"Hourglass"
 ]
 
 static var meshes: Dictionary[int, ArrayMesh] = {}
@@ -24,8 +29,8 @@ var _last_time := -1.0
 
 
 func _init(kind: int = 0) -> void:
-	_small = not preload("res://battle/encounter.gd").is_elite(kind)
-	_solar = kind==preload("res://battle/encounter.gd").FINAL
+	_small = not Fight.is_elite(kind)
+	_solar = Fight.is_boss(kind)
 	if not meshes.has(kind):
 		meshes[kind] = Parts.new().build(kind)
 	if not enamel:
@@ -34,7 +39,7 @@ func _init(kind: int = 0) -> void:
 	body.name = NAMES[kind]
 	body.mesh = meshes[kind]
 	body.material_override = enamel
-	body.extra_cull_margin = 1.85 if kind >= 11 else (0.8 if kind == 3 else 0.4)
+	body.extra_cull_margin = 1.85 if not _small else (0.69 if kind>=Fight.Kind.TOP else 0.4)
 	add_child(body)
 
 

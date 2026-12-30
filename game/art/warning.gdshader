@@ -4,6 +4,7 @@ instance uniform float charge : hint_range(0.0,1.0);
 instance uniform float repeats = 3.0;
 instance uniform float extent = 0.0;
 instance uniform int form = 0;
+instance uniform float aperture = 0.0;
 
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
@@ -20,7 +21,7 @@ void fragment() {
 	float heat = smoothstep(0.64,1.0,charge);
 	float lead = 0.0;
 	// Disk / support pulse, shot direction, beam corridor, charge lane.
-	if (form == 1 || form == 3) {
+	if (form == 1 || form == 3 || form == 5) {
 		float arc = abs(fract(atan(p.y,p.x)*1.90986)-0.5);
 		float tick = step(0.43,arc)*smoothstep(0.74,0.78,d);
 		float clock = 1.0-smoothstep(0.008,0.019+aa,abs(d-charge));
@@ -29,6 +30,17 @@ void fragment() {
 		lead = step(fract(angle+0.25),charge) * outstroke;
 		stripe = step(0.70,fract((p.x+p.y)*5.0));
 		alpha = 0.14 + 0.14*charge + 0.07*stripe;
+		if (form == 5) {
+			// The transparent hole is a genuine safe region. Both borders
+			// have the same dark keyline, including at full charge.
+			if (d < aperture) discard;
+			float inside = 1.0-smoothstep(aperture+0.036-aa,aperture+0.036+aa,d);
+			float inkey = 1.0-smoothstep(aperture+0.078-aa,aperture+0.078+aa,d);
+			float sweep = mix(aperture,1.0,charge);
+			ring = max(max(inside,outstroke),1.0-smoothstep(0.01,0.031+aa,abs(d-sweep)));
+			keyline = max(keyline,inkey*(1.0-inside));
+			lead = max(lead,inside*heat);
+		}
 		if (form == 3) {
 			ring *= step(0.14,arc)*0.52;
 			alpha = 0.035;

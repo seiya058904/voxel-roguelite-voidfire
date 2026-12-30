@@ -101,6 +101,8 @@ func _run() -> void:
 				await click("grade",0)
 			if section==1 and "--part%d"%item in args:
 				await shot("part%d"%item,17)
+			if section>=2 and "--foe%d"%item in args:
+				await shot("foe%d"%item,17)
 			count += 1
 	check(count==World.Build.WEAPONS.size()+World.Build.MODS.size()+World.Encounter.NAMES.size(),"all items reachable")
 	await tap(KEY_ESCAPE)

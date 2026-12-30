@@ -19,6 +19,11 @@ const CUES := {
 	"petal":[-21,147],"tailshot":[-19,122],"skate":[-20,249],
 	"thread":[-23,218],"bastion":[-17,268],"eclipse":[-16,314],"deflect":[-16,129],
 	"duet":[-18,125],"chill":[-20,244],"feather":[-21,171],"seedfire":[-19,177],
+	"whorl":[-17,216],"paired":[-16,172],"sugar":[-19,178],"carapace":[-20,184],
+	"hammerfall":[-12,281],"pour":[-17,191],"croak":[-16,315],"snip":[-14,180],"spores":[-17,230],
+	"shave":[-16,213],"ringbell":[-12,480],"floe":[-16,180],"shell":[-17,206],
+	"punch":[-13,200],"signal":[-17,433],"unbox":[-15,217],"pearls":[-16,230],
+	"reflection":[-14,311],"hourfall":[-16,279],
 	"arrival":[-6,750], "phase":[-7,640], "edict":[-10,190], "call":[-14,460],
 	"lion":[-4,500], "pickup":[-13,85], "click":[-5,40], "choice":[-5,230], "clear":[-5,400]
 }

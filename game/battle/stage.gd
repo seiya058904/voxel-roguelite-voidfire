@@ -175,7 +175,10 @@ func _enemies(dt: float) -> void:
 			model.rotation.z = -e.dir.x*0.092*sin(e.age*2.4)
 			model.position.y += 4.5*(1.0-rise) + 0.16*sin(e.age*3.3)*rise
 			model.protect_player(w.player,EYE)
-		model.pose(e.age,e.wind,e.flash,e.slam,e.tier,e.guard,e.frozen)
+		var change := 0.0
+		if e.kind==World.Encounter.Kind.FERRET: change = e.momentum
+		elif e.kind==World.Encounter.Kind.SKATER and e.state==World.Act.DASH: change = 1.0
+		model.pose(e.age,e.wind,e.flash,e.slam,e.tier,e.guard,e.frozen,change)
 		Warning.sync(self,markers,e,plane,warning_bank)
 
 func _guns() -> void:
