@@ -19,6 +19,7 @@ func _initialize() -> void:
 	_crossfire()
 	_mechanisms()
 	_energy()
+	_deployables()
 	_matrix()
 	print("ARSENAL ", "PASS" if errors == 0 else "FAIL", " checks=",checks," errors=",errors)
 	quit(1 if errors else 0)
@@ -194,16 +195,23 @@ func _packets() -> void:
 				Gun.DRAGON: count = 3
 				Gun.GONG: count = 2 if rank==2 else 1
 				Gun.DEW: count = 4
-				Gun.SOLAR: count = 2
+				Gun.SOLAR, Gun.KITE: count = 2
+				Gun.FORT: count = 4
+				Gun.GATE, Gun.DAWN: count = 2 if rank==2 else 1
 			_check(impacts.size()==count,"hits per trigger %d rank %d expected %d had %d" % [kind,rank,count,impacts.size()])
 			for index in impacts.size():
-				var multiplier := 0.56 if kind==Gun.GONG and index==1 else 1.0
+				var multiplier := 1.0
+				if index==1:
+					match kind:
+						Gun.GONG: multiplier = 0.56
+						Gun.GATE: multiplier = 0.55
+						Gun.DAWN: multiplier = 0.54
 				_check(is_equal_approx(impacts[index],w.gear.damage(gun)*multiplier),"base preview %d rank %d" % [kind,rank])
 			_check(is_equal_approx(w.gear.damage_for(kind),e.max_hp-e.hp) and w.gear.dealt.size()==1,
 					"effective loss %d rank %d" % [kind,rank])
 			_check(w.orbs.is_empty() and w.arsenal.pulses.is_empty() and w.arsenal.discs.is_empty()
 					and w.arsenal.kinetics.active.is_empty() and w.arsenal.elements.active.is_empty()
-					and w.arsenal.elements.shields.is_empty(), "cleanup %d rank %d" % [kind,rank])
+					and w.arsenal.elements.shields.is_empty() and w.arsenal.devices.active.is_empty(), "cleanup %d rank %d" % [kind,rank])
 
 func _patterns() -> void:
 	for rank in 3:
@@ -547,3 +555,117 @@ func _energy() -> void:
 		_fire(guard)
 		guard.start_wave()
 		_check(guard.arsenal.elements.shields.is_empty() and guard.arsenal.firing_rank==0,"clear shield on wave exit")
+
+func _deployables() -> void:
+	for rank in 3:
+		var birds := _fixture(Gun.KITE,rank)
+		var front := _dummy(birds,Vector3.RIGHT*8)
+		var flank := _dummy(birds,Vector3(7,0,3))
+		_fire(birds)
+		_advance(birds,19)
+		_check(front.hp<front.max_hp and flank.hp==flank.max_hp,"staggered dive")
+		_advance(birds,11)
+		_check(flank.hp<flank.max_hp and effects.dive==2,"squad splits locks")
+		var tower := _fixture(Gun.FORT,rank)
+		front = _dummy(tower,Vector3.RIGHT*5)
+		flank = _dummy(tower,Vector3(8,0,2))
+		_fire(tower)
+		_fire(tower)
+		_advance(tower,15)
+		_check(impacts.is_empty(),"tower deploys before firing")
+		_advance(tower,1)
+		_check(front.hp<front.max_hp and (flank.hp<flank.max_hp)==(rank==2),"second barrel")
+		front.hp = 0
+		tower.player += Vector3.LEFT*10
+		var old := flank.hp
+		_advance(tower,65)
+		_check(flank.hp<old and effects.sentry==(10 if rank==2 else 8),"independent sentries and local retarget")
+		var traps := _fixture(Gun.MINE,rank)
+		_check(traps.gear.allowed(5) and traps.gear.allowed(10),"fire core and echo")
+		front = _dummy(traps,Vector3.RIGHT*8)
+		_fire(traps)
+		front.p += Vector3.BACK*6
+		_advance(traps,60)
+		_check(impacts.is_empty() and traps.arsenal.devices.active.size()==1,"trap waits after landing")
+		front.p -= Vector3.BACK*6
+		_advance(traps,1)
+		_check(impacts.size()==1 and effects.cash==1 and traps.arsenal.devices.active.size()==int(rank==2),"trap opens on crossing")
+		_advance(traps,92)
+		_check(effects.cash==(2 if rank==2 else 1) and traps.arsenal.devices.active.is_empty(),"no recursive secondary mine")
+		var gate := _fixture(Gun.GATE,rank)
+		front = _dummy(gate,Vector3.RIGHT*5)
+		flank = _dummy(gate,Vector3(5,0,1))
+		flank.state = World.Act.WIND
+		var elite := gate.summon(3,Vector3.RIGHT*4.6)
+		elite.age = 2.0
+		_fire(gate)
+		_advance(gate,10)
+		_check(front.p.x>10 and flank.p.x==5 and is_equal_approx(elite.p.x,4.6)
+				and effects.transit==1,"gate preserves telegraphs and large bodies")
+		var barrier := _fixture(Gun.GATE,rank)
+		barrier.player = World.LIMIT-Vector3(3.6,0,1)
+		front = _dummy(barrier,World.LIMIT)
+		_fire(barrier)
+		_advance(barrier,12)
+		_check(front.p==front.p.clamp(-World.LIMIT,World.LIMIT) and barrier.player.distance_to(front.p)>3.71,
+				"corner exit clamped and safe")
+		var dial := _fixture(Gun.CLOCK,rank)
+		front = _dummy(dial,Vector3.RIGHT*6)
+		_fire(dial)
+		_fire(dial)
+		front.p += Vector3.BACK*3
+		dial._hit(front,19.0,Vector3.RIGHT,0,Gun.WHEEL)
+		var damage := front.max_hp-front.hp
+		_advance(dial,26)
+		var expected := dial.gear.damage(dial.gear.guns[0])+damage*(0.24+rank*0.08)
+		_check(front.p.is_equal_approx(Vector3.RIGHT*6) and impacts.size()==3 and is_equal_approx(impacts[1],expected)
+				and is_equal_approx(impacts[2],expected),"clock cannot replay itself")
+		var credit := _fixture(Gun.CLOCK,rank)
+		front = _dummy(credit,Vector3.RIGHT*5)
+		front.hp = 1000
+		flank = _dummy(credit,Vector3.RIGHT*7)
+		_fire(credit)
+		credit._hit(front,2000.0,Vector3.RIGHT,0,Gun.WHEEL)
+		_advance(credit,31)
+		_check((flank.hp<flank.max_hp)==(rank==2) and (rank!=2 or is_equal_approx(impacts.back(),credit.gear.damage(credit.gear.guns[0])*2.4)),
+				"capped transfer from a dead lock")
+		var beam := _fixture(Gun.DAWN,rank)
+		front = _dummy(beam,Vector3.RIGHT*6)
+		flank = _dummy(beam,Vector3(6,0,5))
+		var cross := _dummy(beam,Vector3.RIGHT*10)
+		_fire(beam)
+		_advance(beam,9)
+		_check(impacts.is_empty(),"orbital mark")
+		_advance(beam,49)
+		_check(front.hp<front.max_hp and flank.hp<flank.max_hp and (cross.hp<cross.max_hp)==(rank==2)
+				and effects.sunmark==(4 if rank==2 else 2),"two distinct sweep axes")
+		var lamp := _fixture(Gun.LAMP,rank)
+		front = _dummy(lamp,Vector3.RIGHT*6)
+		for j in 3:
+			var c := World.Cell.new()
+			c.p = front.p+Vector3.BACK*0.86*j
+			c.amount = 2
+			lamp.cells.append(c)
+		_fire(lamp)
+		_advance(lamp,77)
+		_check(lamp.cells.size()==2-rank and lamp.gear.coins==2+2*rank and lamp.gear.xp==lamp.gear.coins
+				and effects.pickup==1+rank and effects.lantern==1+rank,"courier credits real cells")
+		var silk := _fixture(Gun.LOOM,rank)
+		front = _dummy(silk,Vector3.RIGHT*3)
+		_dummy(silk,Vector3(9,0,0))
+		_dummy(silk,Vector3(3,0,6))
+		flank = _dummy(silk,Vector3(4.8,0,1.71))
+		var edge := _dummy(silk,Vector3.RIGHT*5)
+		_fire(silk)
+		_advance(silk,17)
+		_check(impacts.size()==4 and edge.hp<edge.max_hp and flank.hp==flank.max_hp,"thread perimeter distinct hits")
+		_advance(silk,19)
+		_check((flank.hp<flank.max_hp)==(rank==2) and effects.pluck==1,"third-rank inner triangle")
+	var lost := _fixture(Gun.FORT)
+	var victim := _dummy(lost,Vector3.RIGHT*7)
+	_fire(lost)
+	victim.hp = 0
+	_advance(lost,59)
+	_check(impacts.is_empty(),"empty emplacement holds fire")
+	lost.start_wave()
+	_check(lost.arsenal.devices.active.is_empty(),"deployment state clears across waves")

@@ -94,7 +94,10 @@ func _weapon(i: int) -> bool:
 	elif i in [Weapon.Gun.BOW,Weapon.Gun.HOOK,Weapon.Gun.SHEAR]:
 		gun.rotation.y = 0.806 if i!=Weapon.Gun.HOOK else 1.015
 		rise = 6.94
-	elif i in [Weapon.Gun.AEGIS,Weapon.Gun.PRISM]:
+	elif i in [Weapon.Gun.LOOM,Weapon.Gun.KITE,Weapon.Gun.LAMP,Weapon.Gun.DAWN]:
+		gun.rotation.y = 0.72
+		rise = 6.23 if i!=Weapon.Gun.KITE else 7.9
+	elif i in [Weapon.Gun.AEGIS,Weapon.Gun.PRISM,Weapon.Gun.CLOCK,Weapon.Gun.GATE,Weapon.Gun.MINE]:
 		gun.rotation.y = 0.614
 		rise = 2.61
 	elif i in [Weapon.Gun.GONG,Weapon.Gun.DRAGON]:

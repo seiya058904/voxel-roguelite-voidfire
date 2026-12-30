@@ -3,7 +3,7 @@ extends "review.gd"
 ## layout and stop-frame camera make exact before/after comparisons possible.
 const Gun := World.Build.Gun
 const DT := 1.0/60.0
-const MOMENT := [3,4,13,7,16,19,8,8, 8,4,14,13,14,23,19,9]
+const MOMENT := [3,4,13,7,16,19,8,8, 8,4,14,13,14,23,19,9, 12,19,18,16,16,21,38,13]
 
 func _run() -> void:
 	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),true)
@@ -88,8 +88,18 @@ func single(id: int) -> void:
 	target(4,at+Vector3(-1.14,0,-1.697))
 	target(5,at+Vector3(-1.52,0,1.37))
 	target(7,at+Vector3(-2.81,0,-2.39))
+	if id==Gun.LAMP:
+		for j in 3:
+			var cell := World.Cell.new()
+			cell.p = at+Vector3(-0.731,0,1.15)*(j+1)
+			cell.amount = 1
+			w.cells.append(cell)
+	if id==Gun.MINE:
+		focus.p = Vector3.RIGHT*12.5+w.player
 	field.attach(w)
 	fire(g,focus)
+	if id==Gun.MINE:
+		focus.p = w.player+Vector3.RIGHT*16
 	var ticks := 6
 	if id>=Gun.TWIN and id-Gun.TWIN<MOMENT.size():
 		ticks = MOMENT[id-Gun.TWIN]

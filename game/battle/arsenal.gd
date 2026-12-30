@@ -8,6 +8,8 @@ const Kinetics := preload("kinetics.gd")
 var kinetics := Kinetics.new()
 const Elements := preload("elements.gd")
 var elements := Elements.new()
+const Devices := preload("devices.gd")
+var devices := Devices.new()
 
 class Pulse:
 	var kind: int
@@ -38,6 +40,7 @@ func reset() -> void:
 	pulses.clear()
 	kinetics.reset()
 	elements.reset()
+	devices.reset()
 	discs.clear()
 	sights.resize(Build.CAPACITY)
 	sights.fill(null)
@@ -52,6 +55,7 @@ func step(w, dt: float) -> void:
 	_missiles(w,dt)
 	kinetics.step(w,dt)
 	elements.step(w,dt)
+	devices.step(w,dt)
 	var gear: Build = w.gear
 	for i in gear.guns.size():
 		var g := gear.guns[i]
@@ -123,7 +127,7 @@ func _target(w, origin: Vector3, kind: int, cover := false, rank := 0) -> RefCou
 			Gun.WHEEL:
 				if cover:
 					weight = -near*0.87-d2*0.13
-			Gun.ROCKET, Gun.MORTAR, Gun.GRAVITY, Gun.FUSE, Gun.CLUSTER, Gun.DEW, Gun.SOLAR, Gun.THUNDER:
+			Gun.ROCKET, Gun.MORTAR, Gun.GRAVITY, Gun.FUSE, Gun.CLUSTER, Gun.DEW, Gun.SOLAR, Gun.THUNDER, Gun.DAWN, Gun.LOOM, Gun.LAMP:
 				# The lead launcher keeps its long-range lock. Upgraded copies
 				# guard their own side instead of all chasing the same body.
 				if cover:
@@ -134,7 +138,7 @@ func _target(w, origin: Vector3, kind: int, cover := false, rank := 0) -> RefCou
 				weight = -absf(d2-82.0)-near*0.07+minf(28.0,e.hp)
 			Gun.RAIL, Gun.BLADE, Gun.BOW, Gun.SPIRE:
 				weight += minf(e.hp,38.0)*0.65
-			Gun.LASER:
+			Gun.LASER, Gun.CLOCK:
 				weight += minf(e.hp,145.0)
 			Gun.DRAGON:
 				if e.frozen>0: weight += 17.0
@@ -218,7 +222,9 @@ func _shoot(w, gear: Build, g: Build.Mount, e) -> void:
 			discs.append(disc)
 			w.fx.emit("blade",tip,disc.end,g.rank)
 		_:
-			if g.kind>=Gun.DRAGON:
+			if g.kind>=Gun.KITE:
+				devices.shoot(w,g,e,tip,force,power)
+			elif g.kind>=Gun.DRAGON:
 				elements.shoot(w,g,e,tip,force,power)
 			else:
 				kinetics.shoot(w,g,e,tip,force,power)

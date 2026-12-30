@@ -51,6 +51,7 @@ class Enemy:
 	var frozen := 0.0
 	var etched := 0.0
 	var scald := 0.0
+	var recorded := 0.0
 	var lift := 0.0
 	var lift_v := 0.0
 	func center() -> Vector3:
@@ -302,6 +303,8 @@ func _hit(e: Enemy, raw: float, dir: Vector3, force: float, weapon: int) -> void
 	if amount<=0:
 		return
 	gear.record_damage(weapon,amount)
+	if weapon!=Build.Gun.CLOCK:
+		e.recorded += amount
 	e.hp -= amount
 	e.flash = 1.0
 	if not Encounter.is_elite(e.kind) and e.state == Act.WALK:
@@ -411,9 +414,13 @@ func _pickups(dt: float) -> void:
 		if distance>0.62+travel:
 			c.p = c.p.move_toward(player,travel)
 			continue
-		cells.remove_at(i)
-		gear.collect(c.amount)
-		fx.emit("pickup",player,c.p,c.amount)
+		collect_cell(i)
+
+func collect_cell(index: int) -> void:
+	var c := cells[index]
+	cells.remove_at(index)
+	gear.collect(c.amount)
+	fx.emit("pickup",player,c.p,c.amount)
 
 static func steer(current: Vector3, input: Vector3, speed: float, dt: float) -> Vector3:
 	var force := 95.0 if input.is_zero_approx() else (120.0 if input.dot(current)<0 else ACCELERATION)

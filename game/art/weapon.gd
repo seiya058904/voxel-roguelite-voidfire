@@ -6,6 +6,7 @@ const Build := preload("res://battle/build.gd")
 const Gun := Build.Gun
 const Mechanical := preload("kinetic_rigs.gd")
 const Power := preload("energy_rigs.gd")
+const Gadget := preload("device_rigs.gd")
 const SIDE := Vector3(0, PI / 2, 0)
 const TOP := Vector3(-PI / 2, 0, 0)
 const COAL := Color("1c182a")
@@ -34,6 +35,7 @@ var _kind: int
 var stroke_no := 0
 var _opposing: Node3D
 var _tip := 0.0
+var _glass: MeshInstance3D
 var _action: Node3D
 var _jet: Node3D
 var _tassel: Node3D
@@ -53,6 +55,7 @@ func _init(kind: int = 0) -> void:
 	var rig := _model(kind).instantiate()
 	add_child(rig)
 	_jet = rig.get_node("Induction")
+	_glass = rig.get_node_or_null("Glass")
 	_action = rig.get_node(ACTIONS.get(kind,^"Servo"))
 	_opposing = rig.get_node_or_null("Return")
 	_trim = rig.get_node("Gilding")
@@ -98,7 +101,9 @@ static func _model(kind: int) -> PackedScene:
 		Gun.MORTAR: _mortar(frame, rig)
 		Gun.BLADE: _blade(frame, rig)
 		_:
-			if kind>=Gun.DRAGON:
+			if kind>=Gun.KITE:
+				Gadget.model(frame,rig,kind)
+			elif kind>=Gun.DRAGON:
 				Power.model(frame,rig,kind)
 			else:
 				Mechanical.model(frame,rig,kind)
@@ -128,7 +133,10 @@ static func _upgrades(rig: Node3D, kind: int) -> void:
 	# Tier II bolts on a saddle. Tier III opens a pair of illuminated vanes.
 	var y: float
 	var z: float
-	if kind>=Gun.DRAGON:
+	if kind>=Gun.KITE:
+		y = Gadget.HEIGHT[kind-Gun.KITE]
+		z = Gadget.BACK[kind-Gun.KITE]
+	elif kind>=Gun.DRAGON:
 		y = Power.HEIGHT[kind-Gun.DRAGON]
 		z = Power.BACK[kind-Gun.DRAGON]
 	elif kind>=Gun.TWIN:
@@ -197,7 +205,9 @@ static func _upgrades(rig: Node3D, kind: int) -> void:
 				lamps.block(pivot,Vector3(0.148,0.694,0.158),JADE,0.039,vane)
 				lens.block(pivot+Vector3.UP*0.063,Vector3(0.106,0.65,0.089),tint,0.025,vane)
 			_:
-				if kind>=Gun.DRAGON:
+				if kind>=Gun.KITE:
+					Gadget.fins(lamps,lens,kind,s,pivot,edge,tint)
+				elif kind>=Gun.DRAGON:
 					Power.fins(lamps,lens,kind,s,pivot,edge,tint)
 				else:
 					Mechanical.fins(lamps,lens,kind,s,pivot,edge,tint)
@@ -226,12 +236,16 @@ static func _suspension(frame: K, rig: Node3D, kind: int) -> void:
 	plume.wheel(Vector3.ZERO, 0.165, 0.068, MINT, TOP)
 	plume.block(Vector3(0, -0.067, 0), Vector3(0.137, 0.102, 0.137), MINT, 0.01)
 	plume.finish(rig, "Induction", Vector3(0, -0.512, z), K.led(MINT, 2.4))
-	if kind not in [Gun.ROCKET,Gun.FROST,Gun.GRAVITY,Gun.MORTAR,Gun.FUSE,Gun.GONG]:
+	if kind not in [Gun.ROCKET,Gun.FROST,Gun.GRAVITY,Gun.MORTAR,Gun.FUSE,Gun.GONG,Gun.MINE,Gun.LAMP]:
 		return
 	# Knotted silk charms hang clear of the induction stabilizer.
 	var anchor := Vector3(-0.325,-0.235,-0.56)
 	if kind == Gun.MORTAR:
 		anchor = Vector3(-0.368,-0.275,-0.233)
+	elif kind == Gun.MINE:
+		anchor = Vector3(-0.245,0.166,0.545)
+	elif kind == Gun.LAMP:
+		anchor = Vector3(0,-0.322,0.292)
 	elif kind == Gun.FUSE:
 		anchor = Vector3(-0.387,-0.241,-0.526)
 	elif kind == Gun.FROST:
@@ -633,6 +647,8 @@ func pose(t: float, kick: float, charge: float) -> void:
 	if _kind >= Gun.FAN:
 		_glow.emission_energy_multiplier = 1.04 + 1.33 * fill * fill + 1.79 * hit
 		_tip = Build.MUZZLES[_kind]
+	if _glass:
+		_glass.set_instance_shader_parameter("seconds",t+0.21*hit)
 	if _tassel:
 		_tassel.rotation.x = 0.189 + 0.213 * sin(5.4 * t + _kind) + 0.56 * hit
 		_tassel.rotation.z = -0.17 + 0.12 * sin(4.3 * t)
@@ -683,7 +699,9 @@ func pose(t: float, kick: float, charge: float) -> void:
 			_action.position.z = 0.299 + hit*0.293
 			_coils.position.z = hit*0.293
 		_:
-			if _kind>=Gun.DRAGON:
+			if _kind>=Gun.KITE:
+				Gadget.pose(_kind,_action,_opposing,_coils,t,hit,fill)
+			elif _kind>=Gun.DRAGON:
 				Power.pose(_kind,_action,_opposing,_coils,t,hit,fill)
 			else:
 				Mechanical.pose(_kind,_action,_opposing,_coils,t,hit,fill,stroke_no)

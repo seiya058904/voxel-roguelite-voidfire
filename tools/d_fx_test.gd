@@ -1,6 +1,6 @@
 extends SceneTree
 ## Headless checks for mesh bounds, real weapon dispatch, dash lanes, recycling
-## and audio transitions. Visual comparison requires d_fx_review.gd and Vulkan.
+## and audio transitions. Pose studies use tools/v2/range.gd on the target renderer.
 const World := preload("res://battle/world.gd")
 const Gun := preload("res://art/weapon.gd")
 const Foe := preload("res://art/foe.gd")
@@ -57,6 +57,16 @@ func _geometry() -> void:
 				_check(gun._action.transform.is_finite() and gun._action.basis.determinant()>0,
 					"finite weapon animation %d"%kind)
 			_check(gun._trim.visible==(rank>=1) and gun._fins.visible==(rank>=2),"rank hardware")
+			# Re-rendering a paused frame must never accumulate offsets.
+			gun.pose(0.43,0.28,0.47)
+			var parts := gun.find_children("*","MeshInstance3D",true,false)
+			var first := []
+			for part: MeshInstance3D in parts:
+				first.append(part.transform)
+			for frame in 60:
+				gun.pose(0.43,0.28,0.47)
+			for j in parts.size():
+				_check(parts[j].transform.is_equal_approx(first[j]),"pose drift %d/%s"%[kind,parts[j].name])
 		gun.free()
 		sibling.free()
 

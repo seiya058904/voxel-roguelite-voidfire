@@ -19,6 +19,7 @@ var elevation := 0.0
 var anchor := Vector3.ZERO
 var span := Vector3.ZERO
 var home_size := 0.0
+var rest_anchor := Vector3.ZERO
 
 func _init() -> void:
 	size = Vector2i(768,512)
@@ -86,9 +87,12 @@ func select(subject: int, id: int, grade: int) -> void:
 			model = gun
 			yaw = -0.994
 			elevation = 0.49 if id in [3,9,Gun.Gun.BOW,Gun.Gun.HOOK,Gun.Gun.SHEAR] else 0.31
-			if id in [Gun.Gun.AEGIS,Gun.Gun.PRISM]:
+			if id in [Gun.Gun.AEGIS,Gun.Gun.PRISM,Gun.Gun.GATE,Gun.Gun.CLOCK,Gun.Gun.MINE]:
 				yaw = -0.536
 				elevation = 0.198
+			if id in [Gun.Gun.KITE,Gun.Gun.LOOM,Gun.Gun.DAWN,Gun.Gun.LAMP]:
+				yaw = -0.657
+				elevation = 0.633
 			if id in [Gun.Gun.BOW,Gun.Gun.SHEAR]:
 				yaw = -0.736
 		Subject.MODULE:
@@ -113,14 +117,26 @@ func _fit() -> void:
 	var bounds := AABB()
 	var first := true
 	var parts := model.find_children("*","MeshInstance3D",true,false)
-	for sample in (4 if model is Gun else 1):
+	var steep := model is Gun and elevation>0.55
+	var projected := AABB()
+	var view := Basis(Vector3.RIGHT,elevation)*Basis(Vector3.UP,yaw)
+	var swings: Array[Basis] = []
+	if steep:
+		for bias: float in [-0.17,0.0,0.17]:
+			swings.append(view*Basis(Vector3.UP,bias))
+	for sample in (7 if model is Gun else 1):
 		if model is Gun:
-			model.pose(sample*0.31,1.0 if sample==1 else 0.0,1.0 if sample==2 else 0.0)
+			model.pose(sample*0.31,1.0 if sample==1 else 0.0,1.0 if sample in [2,4,6] else 0.0)
 		for part: MeshInstance3D in parts:
 			if not part.is_visible_in_tree() or not part.mesh:
 				continue
 			var box := part.global_transform * part.get_aabb()
 			bounds = box if first else bounds.merge(box)
+			if steep:
+				for angle in swings:
+					var plane := (Transform3D(angle,Vector3.ZERO)*part.global_transform)*part.get_aabb()
+					projected = plane if first else projected.merge(plane)
+					first = false
 			first = false
 	anchor = bounds.get_center()
 	span = bounds.size
@@ -130,6 +146,11 @@ func _fit() -> void:
 		if identity.z==2:
 			anchor.y += 0.084
 			home_size *= 1.088
+		if steep:
+			# Project the individual moving pieces at both ends of the idle
+			# arc. A low, wide wing extends upward as the camera pitches down.
+			anchor = view.inverse()*projected.get_center()
+			home_size = maxf(projected.size.y,projected.size.x/size.aspect())*1.076
 	if model is Foe:
 		anchor.y += 0.10
 		home_size = maxf(home_size,span.y+0.68)
@@ -139,6 +160,7 @@ func _fit() -> void:
 	if identity.x == Subject.RESULT:
 		home_size = 4.74
 		anchor = Vector3(0,1.97 if identity.y == 1 else 1.52,0)
+	rest_anchor = bounds.get_center() if model is Gun else anchor
 	lens.size = home_size
 
 func reset_angle() -> void:
@@ -165,7 +187,7 @@ func animate(dt: float, moving: bool) -> void:
 		inertial *= exp(-dt*8.0)
 	model.rotation.y = yaw + turn + idle
 	var theta := elevation+pitch
-	var center := model.basis*anchor
+	var center := model.basis*(anchor if not resting else rest_anchor)
 	if resting:
 		var c := absf(cos(model.rotation.y))
 		var s := absf(sin(model.rotation.y))

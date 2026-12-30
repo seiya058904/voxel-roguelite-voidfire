@@ -5,7 +5,8 @@ extends RefCounted
 enum Gun { WHEEL = 0, RAIL = 1, ROCKET = 2, FAN = 3, LASER = 4, ARC = 5, FROST = 6,
 	GRAVITY = 7, MORTAR = 8, BLADE = 9,
 	TWIN = 10, BOW = 11, BANK = 12, RAM = 13, FUSE = 14, CLUSTER = 15, HOOK = 16, SHEAR = 17,
-	DRAGON = 18, PRISM = 19, THUNDER = 20, SPIRE = 21, GONG = 22, DEW = 23, SOLAR = 24, AEGIS = 25 }
+	DRAGON = 18, PRISM = 19, THUNDER = 20, SPIRE = 21, GONG = 22, DEW = 23, SOLAR = 24, AEGIS = 25,
+	KITE = 26, FORT = 27, MINE = 28, GATE = 29, CLOCK = 30, DAWN = 31, LAMP = 32, LOOM = 33 }
 # Name, action, cost, damage per primary hit, cooldown, persistent stats key, icon.
 const WEAPONS := {
 	Gun.WHEEL: ["焰轮机炮", "连射动能弹，命中会推开小怪", 23, 4.0, 0.120, &"wheel", "gun0"],
@@ -34,6 +35,14 @@ const WEAPONS := {
 	Gun.DEW: ["蚀露壶", "洒下腐蚀液，削弱护甲并持续伤敌", 27, 7.0, 1.18, &"dew", "gun23"],
 	Gun.SOLAR: ["双日仪", "双星环绕目标旋转，收拢时夹击", 28, 18.0, 1.21, &"solar", "gun24"],
 	Gun.AEGIS: ["白鹤盾", "开火后展开护盾，拦截并反击飞弹", 27, 18.0, 0.83, &"aegis", "gun25"],
+	Gun.KITE: ["朱燕匣", "放出一对机燕，分头俯冲追击", 26, 14.0, 0.78, &"kite", "gun26"],
+	Gun.FORT: ["云楼哨", "在前方架起炮楼，自动瞄准近敌", 28, 13.0, 1.52, &"fort", "gun27"],
+	Gun.MINE: ["福袋雷", "埋下铜钱雷，敌人靠近提前引爆", 24, 32.0, 1.08, &"mine", "gun28"],
+	Gun.GATE: ["双阙门", "打开一对星门，把近身小怪送远", 27, 25.0, 0.92, &"gate", "gun29"],
+	Gun.CLOCK: ["寸阴盘", "刻下时间印，重放一部分集火伤害", 27, 20.0, 0.91, &"clock", "gun30"],
+	Gun.DAWN: ["破晓卫星", "从轨道横扫敌群，灼穿整条划线", 29, 34.0, 1.16, &"dawn", "gun31"],
+	Gun.LAMP: ["流萤灯", "萤火击敌后带回电池，充能再开火", 25, 24.0, 0.87, &"lamp", "gun32"],
+	Gun.LOOM: ["织星梭", "飞针连成三角，收紧丝线切开敌群", 28, 24.0, 0.94, &"loom", "gun33"],
 }
 const TONES := {
 	Gun.WHEEL: Color("ffa43e"), Gun.RAIL: Color("42f4b8"), Gun.ROCKET: Color("ff6650"),
@@ -46,8 +55,11 @@ const TONES := {
 	Gun.DRAGON: Color("ff6631"), Gun.PRISM: Color("ff9bff"), Gun.THUNDER: Color("938aff"),
 	Gun.SPIRE: Color("b7f2ff"), Gun.GONG: Color("ffca68"), Gun.DEW: Color("a1fa5a"),
 	Gun.SOLAR: Color("ff8129"), Gun.AEGIS: Color("77ffed"),
+	Gun.KITE: Color("ff5051"), Gun.FORT: Color("ffbe47"), Gun.MINE: Color("ff9727"),
+	Gun.GATE: Color("5bc7ff"), Gun.CLOCK: Color("53f6e6"), Gun.DAWN: Color("ff572e"),
+	Gun.LAMP: Color("cbfc34"), Gun.LOOM: Color("ff6adf"),
 }
-const EXPLOSIVES := [Gun.ROCKET, Gun.MORTAR, Gun.FUSE, Gun.CLUSTER]
+const EXPLOSIVES := [Gun.ROCKET, Gun.MORTAR, Gun.FUSE, Gun.CLUSTER, Gun.MINE]
 const MODS := [
 	["超频线圈", "全武器射速 +15%", 22],
 	["聚光棱镜", "全武器伤害 +18%", 23],
@@ -79,6 +91,8 @@ const MUZZLES := {
 	Gun.FUSE: 0.80, Gun.CLUSTER: 0.79, Gun.HOOK: 1.01, Gun.SHEAR: 0.96,
 	Gun.DRAGON: 0.88, Gun.PRISM: 0.518, Gun.THUNDER: 1.03, Gun.SPIRE: 1.04,
 	Gun.GONG: 0.80, Gun.DEW: 0.96, Gun.SOLAR: 0.61, Gun.AEGIS: 0.47,
+	Gun.KITE: 0.81, Gun.FORT: 0.84, Gun.MINE: 0.46, Gun.GATE: 0.47,
+	Gun.CLOCK: 0.43, Gun.DAWN: 0.93, Gun.LAMP: 0.42, Gun.LOOM: 0.76,
 }
 
 class Mount:
@@ -149,6 +163,14 @@ static func action_note(kind: int, rank: int) -> String:
 		Gun.DEW: return "四次侵蚀 · 扩散至周围敌人" if rank==2 else "四次侵蚀 · 腐蚀期间其他攻击增伤 15%"
 		Gun.SOLAR: return "夹击后在外圈迸发日珥" if rank==2 else "两颗星独立命中 · 初始半径 %.1f 米" % (3.1+rank*0.5)
 		Gun.AEGIS: return "每次拦截 %d 枚敌弹 · 护盾持续 %.2f 秒" % [1+rank,0.48+0.04*rank]
+		Gun.KITE: return "俯冲时掠伤沿途敌人" if rank==2 else "单个敌人可被两只机燕夹击"
+		Gun.FORT: return "双管同时压制两个目标" if rank==2 else "每座炮楼开火 4 次 · 射程 %.1f 米" % (8.5+rank)
+		Gun.MINE: return "引爆后在后方补埋一枚副雷" if rank==2 else "触发半径 %.1f 米 · 1.5 秒后自爆" % (1.6+0.2*rank)
+		Gun.GATE: return "出门时再受一次 55% 伤害" if rank==2 else "传送 6.5 米内小怪 · 两端都有伤害"
+		Gun.CLOCK: return "回溯 40% · 最高追加 140% · 击破转移" if rank==2 else "回溯 %d%% 伤害 · 追加最高 140%%" % (24+8*rank)
+		Gun.DAWN: return "两道轨迹交叉 · 第二道威力 54%" if rank==2 else "0.15 秒后沿锁定线扫过 14 米"
+		Gun.LAMP: return "回收最多 3 组 · 满载会扩散电流" if rank==2 else "回收最多 %d 组 · 每组补射 42%% 威力" % (1+rank)
+		Gun.LOOM: return "收网时额外割伤三角内部敌人" if rank==2 else "最多 3 根飞针 · 同一敌人只切一次"
 	return ""
 
 static func icon_path(kind: int) -> String:

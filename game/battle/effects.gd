@@ -4,6 +4,7 @@ extends Node3D
 const World := preload("world.gd")
 const Kinetic := preload("kinetic_fx.gd")
 const Energy := preload("energy_fx.gd")
+const Device := preload("device_fx.gd")
 const Kit := preload("res://art/kit.gd")
 const MAX_CUBES := 6300
 const MAX_LIGHTS := 1000
@@ -25,7 +26,7 @@ const JADE_BLADE := Color(0.03,0.89,0.52,0.51)
 const BRASS := Color(0.97,0.45,0.043,0.19)
 const INK := Color(0.004,0.018,0.038,0.0)
 const GROUND := Basis(Vector3.RIGHT,Vector3.FORWARD,Vector3.UP)
-enum Profile { HALO, FLASH, RAIL, LIGHT_POOL, BLAST, WHIRL, MUZZLE, CAPACITOR, CRYSTAL, CRESCENT, SLUG, PRESS, EDGE, FIRE, WAVE, LOTUS, SHIELD, SUN }
+enum Profile { HALO, FLASH, RAIL, LIGHT_POOL, BLAST, WHIRL, MUZZLE, CAPACITOR, CRYSTAL, CRESCENT, SLUG, PRESS, EDGE, FIRE, WAVE, LOTUS, SHIELD, SUN, GATE, DIAL, MINE, RETICLE, SILK }
 const TONE := {"laser":LASER, "frost":FROST, "arc":VIOLET, "chain":VIOLET,
 	"gravity":VIOLET, "scatter":HONEY, "blade":LIME, "mortar":FLAME}
 const DURATION := {"laser":0.118, "frost":0.43, "arc":0.18, "chain":0.164,
@@ -234,6 +235,9 @@ func _sparks(p: Vector3, bias: Vector3, n: int, speed: float, c: Color) -> void:
 		_debris(p,v,rng.randf_range(0.046,0.094),c,rng.randf_range(0.127,0.259),17.0,true)
 
 func emit(key: String, a: Vector3, b: Vector3, power: float, rank := 0) -> void:
+	if Device.LIFE.has(key):
+		Device.emit(self,key,a,b,power,rank)
+		return
 	if Energy.LIFE.has(key):
 		Energy.emit(self,key,a,b,power,rank)
 		return
@@ -692,7 +696,7 @@ func _draw_pulse(q: Pulse) -> void:
 		"impact":
 			# Put the spark on the visible hide, not inside the enemy's hull.
 			var at := q.a+face.z*(1.76 if q.a.y>1.4 else 0.588)-q.b*minf(0.59,q.a.y*0.32)
-			var radius := q.power*(1.0-t)*(0.39 if q.a.y>1.4 else 1.0)
+			var radius := q.power*(1.0-t)*(0.39 if q.a.y>1.4 else (0.92 if q.rank else 0.773))
 			var frame := _shot_axes(q.b)
 			_light(at,frame,Vector2(6.22,4.39)*radius,HONEY,1.0-t,Profile.MUZZLE)
 			if q.rank:
@@ -707,7 +711,9 @@ func _draw_pulse(q: Pulse) -> void:
 		"pickup":
 			_pool_light(q.a,1.65+0.91*t,JADE,q.power*(1.0-t))
 		_:
-			if Energy.LIFE.has(q.kind):
+			if Device.LIFE.has(q.kind):
+				Device.draw(self,q,t)
+			elif Energy.LIFE.has(q.kind):
 				Energy.draw(self,q,t)
 			elif Kinetic.LIFE.has(q.kind):
 				Kinetic.draw(self,q,t)
@@ -825,6 +831,7 @@ func draw_frame(w: World, dt: float) -> void:
 		_projectile(o)
 	Kinetic.held(self,w.arsenal.kinetics.active)
 	Energy.held(self,w.arsenal.elements)
+	Device.held(self,w.arsenal.devices)
 	for e in w.enemies:
 		if e.age < 0.48:
 			_ring(e.p + Vector3.UP * 0.041,World.RADIUS[e.kind]*(1.65-e.age),Color(0.98,0.06,0.26,0.4),0.056,12)

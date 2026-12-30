@@ -11,6 +11,10 @@ const CUES := {
 	"dragon":[-16,161], "prism":[-16,124], "thunder":[-18,207], "bolt":[-13,151],
 	"spire":[-15,175], "gong":[-14,234], "dew":[-16,176], "solar":[-16,209],
 	"aegis":[-16,159], "parry":[-15,108], "steam":[-19,242], "sunset":[-16,214],
+	"kite":[-17,151], "dive":[-18,91], "fort":[-14,222], "sentry":[-15,77],
+	"mine":[-15,176], "cash":[-18,194], "gate":[-14,211], "transit":[-17,188],
+	"clock":[-17,246], "rewind":[-16,192], "dawn":[-15,251], "lamp":[-17,192],
+	"lantern":[-18,124], "loom":[-16,234], "pluck":[-17,172],
 	"arrival":[-6,750], "phase":[-7,640], "edict":[-10,190], "call":[-14,460],
 	"lion":[-4,500], "pickup":[-13,85], "click":[-5,40], "choice":[-5,230], "clear":[-5,400]
 }
@@ -26,7 +30,9 @@ const TIMBRES := {
 	"twin":"ratchet","bow":"induction","bank":"ice","ram":"drum",
 	"fuse":"exhaust","cluster":"pump","hook":"ratchet","shear":"blade",
 	"dragon":"exhaust","prism":"focus","thunder":"induction","spire":"ice",
-	"gong":"drum","dew":"void","solar":"exhaust","aegis":"blade"
+	"gong":"drum","dew":"void","solar":"exhaust","aegis":"blade",
+	"kite":"blade","fort":"pump","mine":"ratchet","gate":"void",
+	"clock":"ice","dawn":"induction","lamp":"focus","loom":"blade"
 }
 const LAYERS := {
 	"ratchet":[-17,84],"induction":[-16,140],"exhaust":[-17,195],"pump":[-16,160],
