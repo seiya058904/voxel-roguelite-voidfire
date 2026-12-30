@@ -86,6 +86,9 @@ func select(subject: int, id: int, grade: int) -> void:
 			model = gun
 			yaw = -0.994
 			elevation = 0.49 if id in [3,9,Gun.Gun.BOW,Gun.Gun.HOOK,Gun.Gun.SHEAR] else 0.31
+			if id in [Gun.Gun.AEGIS,Gun.Gun.PRISM]:
+				yaw = -0.536
+				elevation = 0.198
 			if id in [Gun.Gun.BOW,Gun.Gun.SHEAR]:
 				yaw = -0.736
 		Subject.MODULE:

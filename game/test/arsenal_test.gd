@@ -18,6 +18,7 @@ func _initialize() -> void:
 	_patterns()
 	_crossfire()
 	_mechanisms()
+	_energy()
 	_matrix()
 	print("ARSENAL ", "PASS" if errors == 0 else "FAIL", " checks=",checks," errors=",errors)
 	quit(1 if errors else 0)
@@ -190,13 +191,19 @@ func _packets() -> void:
 				Gun.GRAVITY: count = 5
 				Gun.BLADE, Gun.SHEAR: count = 2
 				Gun.TWIN: count = 4 if rank==2 else 3
+				Gun.DRAGON: count = 3
+				Gun.GONG: count = 2 if rank==2 else 1
+				Gun.DEW: count = 4
+				Gun.SOLAR: count = 2
 			_check(impacts.size()==count,"hits per trigger %d rank %d expected %d had %d" % [kind,rank,count,impacts.size()])
-			for value in impacts:
-				_check(is_equal_approx(value,w.gear.damage(gun)),"base preview %d rank %d" % [kind,rank])
+			for index in impacts.size():
+				var multiplier := 0.56 if kind==Gun.GONG and index==1 else 1.0
+				_check(is_equal_approx(impacts[index],w.gear.damage(gun)*multiplier),"base preview %d rank %d" % [kind,rank])
 			_check(is_equal_approx(w.gear.damage_for(kind),e.max_hp-e.hp) and w.gear.dealt.size()==1,
 					"effective loss %d rank %d" % [kind,rank])
 			_check(w.orbs.is_empty() and w.arsenal.pulses.is_empty() and w.arsenal.discs.is_empty()
-					and w.arsenal.kinetics.active.is_empty(), "cleanup %d rank %d" % [kind,rank])
+					and w.arsenal.kinetics.active.is_empty() and w.arsenal.elements.active.is_empty()
+					and w.arsenal.elements.shields.is_empty(), "cleanup %d rank %d" % [kind,rank])
 
 func _patterns() -> void:
 	for rank in 3:
@@ -430,3 +437,113 @@ func _mechanisms() -> void:
 	_fire(restart)
 	restart.start_wave()
 	_check(restart.arsenal.kinetics.active.is_empty(),"wave transition releases tags and mounts")
+
+func _energy() -> void:
+	for rank in 3:
+		var flame := _fixture(Gun.DRAGON,rank)
+		var root_target := _dummy(flame,Vector3.RIGHT*3.2)
+		root_target.frozen = 0.8
+		var stray := _dummy(flame,Vector3(2,0,1.78))
+		var edge := _dummy(flame,Vector3.RIGHT*10.91)
+		_check(flame.arsenal._in_range(flame,Vector3.ZERO,Gun.DRAGON,edge.p,rank)==(rank==2),
+			"rank III auto-aim uses extended breath")
+		_fire(flame)
+		_fire(flame)
+		_advance(flame,32)
+		_check(effects.steam==1 and effects.dragon==2 and effects.coal==(8 if rank==2 else 4)
+				and stray.hp<stray.max_hp and (edge.hp<edge.max_hp)==(rank==2),
+				"one steam cloud across overlapping burns")
+		var gem := _fixture(Gun.PRISM,rank)
+		root_target = _dummy(gem,Vector3.RIGHT*4)
+		for bearing in [0.64,-0.64,0.0]:
+			for meters in [2.3,5.1]:
+				_dummy(gem,root_target.p+Vector3.RIGHT.rotated(Vector3.UP,bearing)*meters)
+		stray = _dummy(gem,Vector3.LEFT*2)
+		_fire(gem)
+		_check(impacts.size()==[3,4,7][rank] and effects.spectrum==[2,3,3][rank] and stray.hp==stray.max_hp,
+				"spectrum distinct rays with independent pierces")
+		for conductor in [0,1]:
+			var storm := _fixture(Gun.THUNDER,rank)
+			_check(storm.gear.allowed(9),"thunder unlocks conductor")
+			storm.gear.modules[9] = conductor
+			root_target = _dummy(storm,Vector3.RIGHT*3)
+			edge = _dummy(storm,Vector3.RIGHT*9.9)
+			var bridge := _dummy(storm,Vector3.RIGHT*8.5)
+			stray = _dummy(storm,Vector3(5,0,1.88))
+			_fire(storm)
+			_advance(storm,10)
+			_check(impacts.is_empty(),"lightning lead time")
+			_advance(storm,10)
+			_check(effects.bolt==1 and root_target.hp<root_target.max_hp and edge.hp<edge.max_hp
+					and bridge.hp<bridge.max_hp and (stray.hp<stray.max_hp)==(conductor==1)
+					and effects.get("chain",0)==int(rank==2),"two poles with arc width")
+			var same := _fixture(Gun.THUNDER,rank)
+			_dummy(same,Vector3.RIGHT*5)
+			_dummy(same,Vector3.RIGHT*5)
+			_fire(same)
+			_advance(same,35)
+			_check(effects.bolt==1 and impacts.size()==2,"coincident storm poles")
+		var ridge := _fixture(Gun.SPIRE,rank)
+		_check(ridge.gear.allowed(8),"ice unlock")
+		root_target = _dummy(ridge,Vector3.RIGHT*5.83)
+		edge = _dummy(ridge,Vector3(11.2,0,2.65))
+		_fire(ridge)
+		_advance(ridge,26)
+		_check(root_target.frozen>0 and (edge.frozen>0)==(rank==2) and impacts.size()==1+int(rank==2)
+				and effects.icepeak==6+rank,"one hit per ice ridge and terminal fan")
+		var bell := _fixture(Gun.GONG,rank)
+		root_target = _dummy(bell,Vector3.RIGHT*(9.0+0.85*rank))
+		root_target.radius = 0.001
+		_check(bell.arsenal._target(bell,Vector3.ZERO,Gun.GONG,false,rank)==root_target,
+				"gong auto-aim reaches its last millimeter")
+		_fire(bell)
+		_advance(bell,25)
+		_check(impacts.is_empty(),"sound front in transit")
+		_advance(bell,1)
+		_check(impacts.size()==(2 if rank==2 else 1),"tick straddling the return visits the rim")
+		var acid := _fixture(Gun.DEW,rank)
+		root_target = _dummy(acid,Vector3.RIGHT*4)
+		_dummy(acid,Vector3.RIGHT*6.18)
+		stray = _dummy(acid,Vector3.RIGHT*8.12)
+		root_target.guard = 1.0
+		acid._hit(root_target,10,Vector3.RIGHT,0,Gun.WHEEL)
+		_fire(acid)
+		acid._hit(root_target,10,Vector3.RIGHT,0,Gun.WHEEL)
+		_check(is_equal_approx(impacts.front(),6.0) and is_equal_approx(impacts.back(),10.0*0.87*1.15)
+				and (stray.etched>0)==(rank==2),"corrosion weakens guard and extends from near contacts")
+		_advance(acid,43)
+		_check(effects.bubble==4,"acid ticks")
+		var stars := _fixture(Gun.SOLAR,rank)
+		root_target = _dummy(stars,Vector3.RIGHT*5)
+		_fire(stars)
+		var orbit = stars.arsenal.elements.active.front()
+		root_target.p += Vector3.BACK*4.5
+		_advance(stars,2)
+		_check(orbit.center.z>0.22 and orbit.center.z<0.251 and orbit.contacts.is_empty() and orbit.second.is_empty(),
+				"limited tracking speed")
+		_advance(stars,52)
+		_check(orbit.contacts.has(root_target) and orbit.second.has(root_target) and impacts.size()==2
+				and effects.sunset==1,"solar bodies remember distinct hits")
+		var guard := _fixture(Gun.AEGIS,rank)
+		_dummy(guard,Vector3.RIGHT*7)
+		_fire(guard)
+		_fire(guard)
+		var dummy := World.Orb.new()
+		dummy.p = Vector3.RIGHT*1.45
+		dummy.goal = guard.enemies.front()
+		guard.orbs.append(dummy)
+		for i in 3+2*rank:
+			var shot := World.Orb.new()
+			shot.hostile = true
+			shot.p = Vector3.RIGHT*3.0
+			shot.v = Vector3.LEFT*18
+			guard.orbs.append(shot)
+		guard._hostiles(DT)
+		_check(guard.orbs.size()==2 and guard.orbs.has(dummy) and effects.parry==2+2*rank
+				and guard.arsenal.elements.shields.is_empty(),"shield never catches friendly shots or pays twice")
+		_fire(guard)
+		_advance(guard,35)
+		_check(guard.arsenal.elements.shields.is_empty(),"unspent charges expire")
+		_fire(guard)
+		guard.start_wave()
+		_check(guard.arsenal.elements.shields.is_empty() and guard.arsenal.firing_rank==0,"clear shield on wave exit")

@@ -4,7 +4,8 @@ extends RefCounted
 # Combat and HUD share fixed gun IDs. Content order is independent of shop layout.
 enum Gun { WHEEL = 0, RAIL = 1, ROCKET = 2, FAN = 3, LASER = 4, ARC = 5, FROST = 6,
 	GRAVITY = 7, MORTAR = 8, BLADE = 9,
-	TWIN = 10, BOW = 11, BANK = 12, RAM = 13, FUSE = 14, CLUSTER = 15, HOOK = 16, SHEAR = 17 }
+	TWIN = 10, BOW = 11, BANK = 12, RAM = 13, FUSE = 14, CLUSTER = 15, HOOK = 16, SHEAR = 17,
+	DRAGON = 18, PRISM = 19, THUNDER = 20, SPIRE = 21, GONG = 22, DEW = 23, SOLAR = 24, AEGIS = 25 }
 # Name, action, cost, damage per primary hit, cooldown, persistent stats key, icon.
 const WEAPONS := {
 	Gun.WHEEL: ["焰轮机炮", "连射动能弹，命中会推开小怪", 23, 4.0, 0.120, &"wheel", "gun0"],
@@ -25,6 +26,14 @@ const WEAPONS := {
 	Gun.CLUSTER: ["蜂巢雷", "中央爆破，飞刺追击外围敌人", 28, 32.0, 1.32, &"cluster", "gun15"],
 	Gun.HOOK: ["回潮锚", "回收锚链，拖拽沿线小怪", 25, 25.0, 0.79, &"hook", "gun16"],
 	Gun.SHEAR: ["螳螂剪", "两刀交叉剪切，中心可受两次伤", 24, 13.0, 0.71, &"shear", "gun17"],
+	Gun.DRAGON: ["赤龙吐息", "点燃前方敌群，遇到冰冻引发汽爆", 26, 6.0, 0.53, &"dragon", "gun18"],
+	Gun.PRISM: ["霓光棱镜", "命中后分光，扫向侧后方的敌人", 25, 17.0, 0.54, &"prism", "gun19"],
+	Gun.THUNDER: ["引雷针", "标记两处目标，落雷连成电网", 28, 27.0, 0.93, &"thunder", "gun20"],
+	Gun.SPIRE: ["霜脊锥", "冰棱沿直线突起，冻结沿途小怪", 25, 22.0, 0.82, &"spire", "gun21"],
+	Gun.GONG: ["响云钟", "声浪环绕自身扩散，推退四周敌人", 26, 20.0, 1.02, &"gong", "gun22"],
+	Gun.DEW: ["蚀露壶", "洒下腐蚀液，削弱护甲并持续伤敌", 27, 7.0, 1.18, &"dew", "gun23"],
+	Gun.SOLAR: ["双日仪", "双星环绕目标旋转，收拢时夹击", 28, 18.0, 1.21, &"solar", "gun24"],
+	Gun.AEGIS: ["白鹤盾", "开火后展开护盾，拦截并反击飞弹", 27, 18.0, 0.83, &"aegis", "gun25"],
 }
 const TONES := {
 	Gun.WHEEL: Color("ffa43e"), Gun.RAIL: Color("42f4b8"), Gun.ROCKET: Color("ff6650"),
@@ -34,6 +43,9 @@ const TONES := {
 	Gun.TWIN: Color("ffd565"), Gun.BOW: Color("ff6d79"), Gun.BANK: Color("4ce4db"),
 	Gun.RAM: Color("ff9840"), Gun.FUSE: Color("ff5244"), Gun.CLUSTER: Color("ffde40"),
 	Gun.HOOK: Color("7ccaff"), Gun.SHEAR: Color("8fffaa"),
+	Gun.DRAGON: Color("ff6631"), Gun.PRISM: Color("ff9bff"), Gun.THUNDER: Color("938aff"),
+	Gun.SPIRE: Color("b7f2ff"), Gun.GONG: Color("ffca68"), Gun.DEW: Color("a1fa5a"),
+	Gun.SOLAR: Color("ff8129"), Gun.AEGIS: Color("77ffed"),
 }
 const EXPLOSIVES := [Gun.ROCKET, Gun.MORTAR, Gun.FUSE, Gun.CLUSTER]
 const MODS := [
@@ -46,7 +58,7 @@ const MODS := [
 	["反推喷口", "移速 +13%，每波恢复 1 点", 19],
 	["回流电容", "每拾取 12 组电池，恢复 1 点", 22],
 	["裂冰锤", "冻结中的敌人受到伤害 +50%", 24],
-	["导电翼", "电弧多跳 2 次，每跳保留 84% 威力", 20],
+	["导电翼", "电弧多跳 2 次、保留 84%，雷网加宽", 20],
 	["复燃芯", "爆炸后追加一次 40% 伤害的余震", 26],
 	["贴身增压", "对 4.5 米内的敌人伤害 +40%", 26],
 ]
@@ -65,6 +77,8 @@ const MUZZLES := {
 	Gun.MORTAR: 0.72, Gun.BLADE: 0.88,
 	Gun.TWIN: 0.89, Gun.BOW: 1.02, Gun.BANK: 0.72, Gun.RAM: 0.84,
 	Gun.FUSE: 0.80, Gun.CLUSTER: 0.79, Gun.HOOK: 1.01, Gun.SHEAR: 0.96,
+	Gun.DRAGON: 0.88, Gun.PRISM: 0.518, Gun.THUNDER: 1.03, Gun.SPIRE: 1.04,
+	Gun.GONG: 0.80, Gun.DEW: 0.96, Gun.SOLAR: 0.61, Gun.AEGIS: 0.47,
 }
 
 class Mount:
@@ -127,6 +141,14 @@ static func action_note(kind: int, rank: int) -> String:
 		Gun.CLUSTER: return "9 枚飞刺 · 继续穿透后方目标" if rank==2 else "最多 %d 枚飞刺 · 每枚造成 59%% 伤害" % (5+2*rank)
 		Gun.HOOK: return "收锚时短暂冻住拖回的小怪" if rank==2 else "收锚命中沿线敌人 · 造成 %d%% 伤害" % (58+8*rank)
 		Gun.SHEAR: return ["射程 8.2 米 · 两刀间隔 0.13 秒","第二刀追踪移动目标","第一刀聚拢小怪，第二刀追击"][rank]
+		Gun.DRAGON: return "射程延长至 11.1 米 · 冰火相遇引爆" if rank==2 else "灼烧 3 次 · 射程 9.5 米"
+		Gun.PRISM: return "三色分光 · 光束可以穿透" if rank==2 else "折射 %d 道彩光 · 每道 67%% 威力" % (2+rank)
+		Gun.THUNDER: return "多一道回雷 · 贯穿两点之间的目标" if rank==2 else "落雷延迟 %.2f 秒 · 电网造成 68%% 伤害" % (0.28-0.05*rank)
+		Gun.SPIRE: return "末端碎冰横向绽放" if rank==2 else "依次刺出 %d 根冰棱 · 同一敌人只受一次伤" % (6+rank)
+		Gun.GONG: return "回声向内折返，造成 56% 伤害" if rank==2 else "音波半径 %.1f 米 · 对近处敌人击退更强" % (9.0+rank*0.85)
+		Gun.DEW: return "四次侵蚀 · 扩散至周围敌人" if rank==2 else "四次侵蚀 · 腐蚀期间其他攻击增伤 15%"
+		Gun.SOLAR: return "夹击后在外圈迸发日珥" if rank==2 else "两颗星独立命中 · 初始半径 %.1f 米" % (3.1+rank*0.5)
+		Gun.AEGIS: return "每次拦截 %d 枚敌弹 · 护盾持续 %.2f 秒" % [1+rank,0.48+0.04*rank]
 	return ""
 
 static func icon_path(kind: int) -> String:
@@ -149,6 +171,9 @@ func record_damage(kind: int, amount: float) -> void:
 
 func impact_bonus(frozen: bool, distance_sq: float) -> float:
 	return 1.0 + 0.5 * modules[8] * int(frozen) + 0.4 * modules[11] * int(distance_sq <= CLOSE_RANGE*CLOSE_RANGE)
+
+func storm_width(preview := -1) -> float:
+	return 1.70 if modules[9]>0 or preview==9 else 0.78
 
 func arc_retention(preview := -1) -> float:
 	return 0.84 if modules[9]>0 or preview==9 else 0.76
@@ -222,9 +247,9 @@ func _install(id: int) -> void:
 		max_hp += 3
 		hp += 3
 
-func has_weapon(kind: int) -> bool:
+func has_weapon(kind: int, min_rank := 0) -> bool:
 	for g in guns:
-		if g.kind == kind:
+		if g.kind == kind and g.rank>=min_rank:
 			return true
 	return false
 
@@ -236,10 +261,10 @@ func requirement(mod: int) -> String:
 		return "已达上限"
 	if (mod == 5 or mod == 10) and not EXPLOSIVES.any(has_weapon):
 		return "需装备爆破武器"
-	if mod == 8 and not has_weapon(Gun.FROST):
-		return "需先装备冰魄炮"
-	if mod == 9 and not has_weapon(Gun.ARC):
-		return "需先装备雷鼓弧"
+	if mod == 8 and not (has_weapon(Gun.FROST) or has_weapon(Gun.SPIRE) or has_weapon(Gun.HOOK,2)):
+		return "需装备冰冻武器"
+	if mod == 9 and not (has_weapon(Gun.ARC) or has_weapon(Gun.THUNDER)):
+		return "需装备雷电武器"
 	return ""
 
 func open_shop() -> void:

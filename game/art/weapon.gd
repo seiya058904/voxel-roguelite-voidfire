@@ -5,6 +5,7 @@ const K := preload("kit.gd")
 const Build := preload("res://battle/build.gd")
 const Gun := Build.Gun
 const Mechanical := preload("kinetic_rigs.gd")
+const Power := preload("energy_rigs.gd")
 const SIDE := Vector3(0, PI / 2, 0)
 const TOP := Vector3(-PI / 2, 0, 0)
 const COAL := Color("1c182a")
@@ -96,7 +97,11 @@ static func _model(kind: int) -> PackedScene:
 		Gun.GRAVITY: _gravity(frame, rig)
 		Gun.MORTAR: _mortar(frame, rig)
 		Gun.BLADE: _blade(frame, rig)
-		_: Mechanical.model(frame,rig,kind)
+		_:
+			if kind>=Gun.DRAGON:
+				Power.model(frame,rig,kind)
+			else:
+				Mechanical.model(frame,rig,kind)
 	_suspension(frame, rig, kind)
 	frame.finish(rig, "Receiver")
 	_upgrades(rig, kind)
@@ -123,7 +128,10 @@ static func _upgrades(rig: Node3D, kind: int) -> void:
 	# Tier II bolts on a saddle. Tier III opens a pair of illuminated vanes.
 	var y: float
 	var z: float
-	if kind>=Gun.TWIN:
+	if kind>=Gun.DRAGON:
+		y = Power.HEIGHT[kind-Gun.DRAGON]
+		z = Power.BACK[kind-Gun.DRAGON]
+	elif kind>=Gun.TWIN:
 		y = Mechanical.HEIGHT[kind-Gun.TWIN]
 		z = Mechanical.BACK[kind-Gun.TWIN]
 	else:
@@ -189,7 +197,10 @@ static func _upgrades(rig: Node3D, kind: int) -> void:
 				lamps.block(pivot,Vector3(0.148,0.694,0.158),JADE,0.039,vane)
 				lens.block(pivot+Vector3.UP*0.063,Vector3(0.106,0.65,0.089),tint,0.025,vane)
 			_:
-				Mechanical.fins(lamps,lens,kind,s,pivot,edge,tint)
+				if kind>=Gun.DRAGON:
+					Power.fins(lamps,lens,kind,s,pivot,edge,tint)
+				else:
+					Mechanical.fins(lamps,lens,kind,s,pivot,edge,tint)
 	gold.finish(rig, "Gilding").visible = false
 	var wings := lamps.finish(rig,"Fins")
 	var illuminated := K.led(tint,2.55)
@@ -215,7 +226,7 @@ static func _suspension(frame: K, rig: Node3D, kind: int) -> void:
 	plume.wheel(Vector3.ZERO, 0.165, 0.068, MINT, TOP)
 	plume.block(Vector3(0, -0.067, 0), Vector3(0.137, 0.102, 0.137), MINT, 0.01)
 	plume.finish(rig, "Induction", Vector3(0, -0.512, z), K.led(MINT, 2.4))
-	if kind not in [Gun.ROCKET,Gun.FROST,Gun.GRAVITY,Gun.MORTAR,Gun.FUSE]:
+	if kind not in [Gun.ROCKET,Gun.FROST,Gun.GRAVITY,Gun.MORTAR,Gun.FUSE,Gun.GONG]:
 		return
 	# Knotted silk charms hang clear of the induction stabilizer.
 	var anchor := Vector3(-0.325,-0.235,-0.56)
@@ -672,7 +683,10 @@ func pose(t: float, kick: float, charge: float) -> void:
 			_action.position.z = 0.299 + hit*0.293
 			_coils.position.z = hit*0.293
 		_:
-			Mechanical.pose(_kind,_action,_opposing,_coils,t,hit,fill,stroke_no)
+			if _kind>=Gun.DRAGON:
+				Power.pose(_kind,_action,_opposing,_coils,t,hit,fill)
+			else:
+				Mechanical.pose(_kind,_action,_opposing,_coils,t,hit,fill,stroke_no)
 
 
 func muzzle() -> Vector3:

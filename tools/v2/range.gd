@@ -3,7 +3,7 @@ extends "review.gd"
 ## layout and stop-frame camera make exact before/after comparisons possible.
 const Gun := World.Build.Gun
 const DT := 1.0/60.0
-const MOMENT := [3,4,13,7,16,19,8,8]
+const MOMENT := [3,4,13,7,16,19,8,8, 8,4,14,13,14,23,19,9]
 
 func _run() -> void:
 	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),true)
@@ -91,9 +91,19 @@ func single(id: int) -> void:
 	field.attach(w)
 	fire(g,focus)
 	var ticks := 6
-	if id>=Gun.TWIN and id<=Gun.SHEAR:
+	if id>=Gun.TWIN and id-Gun.TWIN<MOMENT.size():
 		ticks = MOMENT[id-Gun.TWIN]
-	advance_range(ticks)
+	if id==Gun.AEGIS:
+		var o := World.Orb.new()
+		o.p = w.player+dir*2.71+Vector3.UP*0.716
+		o.v = -dir*8
+		o.hostile = true
+		w.orbs.append(o)
+		advance_range(6)
+		w._hostiles(DT)
+		advance_range(ticks-6)
+	else:
+		advance_range(ticks)
 	field.camera.size = 14.5
 	var center := w.player.lerp(at,0.547)+Vector3.UP*0.63
 	field.camera.look_at_from_position(center+field.EYE,center)

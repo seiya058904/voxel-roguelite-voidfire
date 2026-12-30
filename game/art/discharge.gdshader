@@ -21,12 +21,16 @@ float grain(vec2 p) {
 	return fract((q.x + q.y) * q.z);
 }
 
+#include "energy.gdshaderinc"
+
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float d2 = dot(p, p);
 	vec3 light = COLOR.rgb;
 	float t = profile.y;
-	if (profile.x < 0.5) {
+	if (profile.x>12.5) {
+		light = energy_field(UV,profile.x,t,light);
+	} else if (profile.x < 0.5) {
 		// Subtle halo behind opaque sparks, jets and pickups.
 		light *= exp(-5.2 * d2);
 	} else if (profile.x < 1.5) {

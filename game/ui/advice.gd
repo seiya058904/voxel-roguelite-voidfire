@@ -22,11 +22,19 @@ static func stat(b: Build, id: int, after: bool) -> String:
 		6: return "%.2f m/s" % b.speed(extra)
 		7: return "+%d" % (b.modules[7]+step)
 		8: return "+%d%%" % (50*(b.modules[8]+step))
-		9: return "%d%%" % roundi(b.arc_retention(extra)*100)
+		9:
+			if b.has_weapon(Build.Gun.THUNDER) and not b.has_weapon(Build.Gun.ARC):
+				return "%.2f m" % (b.storm_width(extra)*2.0)
+			return "%d%%" % roundi(b.arc_retention(extra)*100)
 		10: return "%d%%" % (40*(b.modules[10]+step))
 		_: return "+%d%%" % (40*(b.modules[11]+step))
 
 const STATS := ["理论频率","各枪首击之和","拾取半径","生命","暴击率","爆炸半径","移速","每 12 组回复","冻结增伤","每跳保留","余震威力","近身增伤"]
+static func label(b: Build, id: int) -> String:
+	if id==9 and b.has_weapon(Build.Gun.THUNDER) and not b.has_weapon(Build.Gun.ARC):
+		return "雷网宽度"
+	return STATS[id]
+
 static func reason(w: World, id: int) -> String:
 	var b := w.gear
 	if b.hp*2 <= b.max_hp:
@@ -36,10 +44,10 @@ static func reason(w: World, id: int) -> String:
 			return "低生命 · 持续回复"
 	if id in [5,10] and b.allowed(id):
 		return "扩大爆破范围" if id==5 else "爆破追加余震"
-	if id == 8 and b.has_weapon(6):
+	if id == 8 and b.allowed(id):
 		return "冻住后集火"
-	if id == 9 and b.has_weapon(5):
-		return "延长电弧链"
+	if id == 9 and b.allowed(id):
+		return "延长电弧链" if b.has_weapon(5) else "拓宽雷网"
 	if id == 11 and (b.has_weapon(Build.Gun.SHEAR) or b.has_weapon(Build.Gun.RAM)):
 		return "近战连击增伤"
 	if id == 11 and b.has_weapon(3):

@@ -475,7 +475,7 @@ func _upgrade() -> void:
 		_text(info[0],p+Vector2(0,49),41,LIGHT,false,false,6)
 		draw_line(p+Vector2(-166,90),p+Vector2(166,90),Color(rim,0.62),2)
 		_text(info[1],p+Vector2(0,123),23,LIGHT)
-		_text(Advice.STATS[id],p+Vector2(0,164),20,DIM)
+		_text(Advice.label(b,id),p+Vector2(0,164),20,DIM)
 		for k in 2:
 			var pos := p+Vector2(-97+194*k,208)
 			_panel(Rect2(pos-Vector2(75,21),Vector2(150,43)),Color("104541") if k else DARK,EDGE if k else Color("475864"),2)
@@ -560,7 +560,7 @@ func _goods(i: int, r: Rect2) -> void:
 		else:
 			detail = "首击 %.1f     间隔 %.2f 秒" % [base,b.interval(trial)]
 	else:
-		detail = ("%s  %s → %s" % [Advice.STATS[mod],Advice.stat(b,mod,false),Advice.stat(b,mod,true)]) if possible else b.requirement(mod)
+		detail = ("%s  %s → %s" % [Advice.label(b,mod),Advice.stat(b,mod,false),Advice.stat(b,mod,true)]) if possible else b.requirement(mod)
 	_text(detail,p+Vector2(0,132),18 if detail.length()>19 else 20,GOLD if match_index>=0 else JADE)
 	var label := ("购入合成   " if fusion else "购买   ")+str(price)
 	if fusion and b.guns[match_index].rank==1:

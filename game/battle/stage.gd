@@ -211,7 +211,7 @@ func accent(key: String, a: Vector3, b: Vector3, power: float, rank: int) -> voi
 				afterglow.rupture(a,1.95,false,false)
 		"burst":
 			afterglow.rupture(a,power,false,false)
-		"rail","scatter","salvo","mortar","round","twin","bow","ram","cluster","hook","shear":
+		"rail","scatter","salvo","mortar","round","twin","bow","ram","cluster","hook","shear","dragon","thunder","gong","solar","parry":
 			var kick := (a-b).slide(Vector3.UP).normalized()
 			var force := 1.34
 			match key:
@@ -219,6 +219,8 @@ func accent(key: String, a: Vector3, b: Vector3, power: float, rank: int) -> voi
 				"bow","shear": force = 0.44
 				"ram": force = 1.59
 				"hook": force = 0.78
+				"dragon","solar","parry": force = 0.33
+				"gong","thunder": force = 0.51
 			force *= 1.0+rank*0.41
 			panda.impulse(actor.basis.inverse()*kick,0.89+force*1.43)
 			recoil_speed = (recoil_speed+kick*force).limit_length(4.8)

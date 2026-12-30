@@ -49,6 +49,8 @@ class Enemy:
 	var zones := []
 	var guard := 0.0
 	var frozen := 0.0
+	var etched := 0.0
+	var scald := 0.0
 	var lift := 0.0
 	var lift_v := 0.0
 	func center() -> Vector3:
@@ -292,8 +294,10 @@ func _hit(e: Enemy, raw: float, dir: Vector3, force: float, weapon: int) -> void
 		return
 	var crit := rng.randf() < gear.crit_rate()
 	var power := raw * gear.impact_bonus(e.frozen>0,player.distance_squared_to(e.p))
+	if e.etched>0 and weapon!=Build.Gun.DEW:
+		power *= 1.15
 	if e.guard > 0:
-		power *= 0.20 if e.kind == Encounter.FINAL else 0.60
+		power *= 0.20 if Encounter.is_boss(e.kind) else (0.87 if e.etched>0 else 0.60)
 	var amount := minf(Encounter.damage_cap(e),power * (2.0 if crit else 1.0))
 	if amount<=0:
 		return
@@ -385,7 +389,9 @@ func _hostiles(dt: float) -> void:
 		o.p.y = move_toward(o.p.y,0.76,dt*1.5)
 		var end := Vector3(o.p.x,0,o.p.z)
 		var at := prev if prev.is_equal_approx(end) else Geometry3D.get_closest_point_to_segment(player,prev,end)
-		if at.distance_to(player) <= PLAYER_R+Encounter.SHOT_RADIUS:
+		if not arsenal.elements.shields.is_empty() and arsenal.elements.intercept(self,o,at):
+			orbs.remove_at(i)
+		elif at.distance_to(player) <= PLAYER_R+Encounter.SHOT_RADIUS:
 			_hurt(2 if o.big else 1,o.p,o.source)
 			orbs.remove_at(i)
 		elif absf(o.p.x)>LIMIT.x+0.55 or absf(o.p.z)>LIMIT.z+0.55 or o.time>12:
@@ -443,6 +449,8 @@ func step(dt: float, input: Vector3) -> void:
 		_spawn(dt)
 	_separate()
 	for e in enemies:
+		e.etched = maxf(0,e.etched-dt)
+		e.scald = maxf(0,e.scald-dt)
 		if e.lift_v!=0 or e.lift>0:
 			e.lift = maxf(0.0,e.lift+e.lift_v*dt)
 			e.lift_v = e.lift_v-dt*22 if e.lift>0 else 0.0
