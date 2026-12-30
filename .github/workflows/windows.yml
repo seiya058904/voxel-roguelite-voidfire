@@ -48,7 +48,7 @@ jobs:
           } finally {
               $bundle.Dispose()
           }
-      - name: Build Windows x64
+      - name: Build Windows x64 and verify version
         run: ./tools/build_windows.ps1
-      - name: Check combat, economy, effects, input and packaged campaign
+      - name: Check six regions, weapons, economy, effects, input and packaged campaign
         run: ./tools/test_windows.ps1

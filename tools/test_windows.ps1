@@ -1,7 +1,7 @@
 # Verify imported source, an independent copy of the UI, and the extracted Windows zip.
 param(
     [string]$Godot = $env:GODOT_BIN,
-    [string]$Archive = (Join-Path $PSScriptRoot '..\build\Voidfire-1.0.0-Windows-x64.zip'),
+    [string]$Archive = (Join-Path $PSScriptRoot '..\build\Voidfire-2.0.0-Windows-x64.zip'),
     [string]$OutputDir = (Join-Path $PSScriptRoot '..\output\smoke')
 )
 $ErrorActionPreference = 'Stop'
@@ -25,9 +25,14 @@ function Invoke-VoidfireTest([string]$Test,[string[]]$Extra) {
     Write-Output "$Test passed"
     Get-Content -LiteralPath $log -Tail 1 -Encoding UTF8
 }
-foreach ($suite in 'game/test/combat_test','game/test/arsenal_test','game/test/encounter_test','tools/d_fx_test','tools/d_fx_salvo') {
+foreach ($suite in 'game/test/combat_test','game/test/arsenal_test','game/test/encounter_test',
+    'game/test/upgrades_test','game/test/couplings_test','game/test/district_test','game/test/coast_test',
+    'game/test/wardens_test','game/test/regents_test','game/test/timetable_test','game/test/eclipse_test',
+    'tools/d_fx_test','tools/d_fx_salvo','tools/v2/atlas','tools/v2/clockwork','tools/v2/sockets','tools/v2/overheat','tools/v2/gait') {
     Invoke-VoidfireTest $suite @()
 }
+Invoke-VoidfireTest 'tools/v2/impact' @('--','--all')
+Invoke-VoidfireTest 'tools/v2/book' @('--','--mix','--links')
 Invoke-VoidfireTest 'tools/ui_sounds' @('--','--verify')
 Invoke-VoidfireTest 'tools/d_audit' @('--','--replay')
 Invoke-VoidfireTest 'tools/campaign_test' @('--','3')
@@ -35,6 +40,9 @@ Invoke-VoidfireTest 'tools/campaign_test' @('--','3')
 $folder = Join-Path $logs 'Windows x64'
 [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path -LiteralPath $Archive).Path,$folder)
 $exe = Join-Path $folder 'Voidfire.exe'
+$version = (Select-String -LiteralPath "$game/project.godot" -Pattern '^config/version="(.*)"').Matches[0].Groups[1].Value
+if (!$version -or (Get-Item -LiteralPath $exe).VersionInfo.FileVersion -ne "$version.0") { throw 'Archive has a different Windows version.' }
+if ((Get-FileHash -LiteralPath "$folder/游玩说明.txt").Hash -ne (Get-FileHash -LiteralPath "$root/docs/试玩说明.txt").Hash) { throw 'Archive guide is stale.' }
 $log = Join-Path $logs 'packaged-game.log'
 $proc = Start-Process -FilePath $exe -WorkingDirectory $folder -WindowStyle Hidden -Wait -PassThru -ArgumentList ('--headless --audio-driver Dummy --fixed-fps 20 --quit-after 4200 --log-file "'+$log+'" -- --replay --fast')
 $lines = Get-Content -LiteralPath $log -Encoding UTF8
