@@ -166,7 +166,7 @@ func _camera() -> void:
 					count += 1
 					if not safe.has_point(head) or not safe.has_point(feet):
 						outside += 1
-					var hud := [Rect2(26,20,435,115),Rect2(831,22,258,88),Rect2(1662,28,231,68),
+					var hud := [Rect2(26,20,435,115),Rect2(798,14,324,97),Rect2(1662,28,231,68),
 							Rect2(740+roundf(app.ui.lion_offset),128,467,50),
 							Rect2(645+roundf(app.ui.tray_offset),957,630,100)]
 					for box: Rect2 in hud:

@@ -1,0 +1,369 @@
+extends "motion.gd"
+## Draw and hit-test the same surfaces in design coordinates.
+const World := preload("res://battle/world.gd")
+const Build := preload("res://battle/build.gd")
+const Advice := preload("advice.gd")
+const Effects := preload("res://battle/effects.gd")
+const LOGO := preload("voidfire.png")
+var guidance := true
+var prediction_at := -1.0
+var predicted := Vector3.ZERO
+var camera: Camera3D
+var effects: Effects
+var version: String = ProjectSettings.get_setting("application/config/version","")
+var pointed := -1
+var part_detail := -1
+var recent: Array[Dictionary] = []
+var pickup_count := 0
+var pickup_time := 0.0
+var shown_coins := 0
+var previous_hp := 0
+var tray_offset := 0.0
+var lion_offset := 0.0
+signal command(key: String, n: int)
+signal hover
+var keyboard := ""
+var demo := false
+var w: World
+var menu := true
+var pause := false
+var mute := false
+var soft := false
+var tremor := true
+var starting := 0
+var selected := -1
+var fade := 0.0
+var pointer := Vector2(-1,-1)
+var cursor_at := Vector2(-1,-1)
+var preview_slot := -1
+var zones: Array[Dictionary] = []
+var banner := ""
+var banner_time := 0.0
+var mouse_key := ""
+var pressed_key := ""
+var pressed_at := Vector2.ZERO
+var hurt := 0.0
+var wave_blink := 0.0
+var coronation := 0.0
+var sun_phase := 0
+var focus_time := 0.0
+
+const Booth := preload("res://art/exhibit.gd")
+const PAGE := 12
+const CATEGORIES := ["武器","强化","怪物","精英","首领"]
+const GLASS := Rect2(1095,135,744,496)
+var book := false
+var category := 0
+var leaf := 0
+var subject := 0
+var grade := 0
+var browsing: Array[int] = []
+var booth: Booth
+var basis_gear := Build.new(41037)
+var result_page := 0
+var detail_page := 0
+
+func _zone(r: Rect2, action: String, n := 0) -> bool:
+	var id := action+str(n)
+	zones.append({"bounds":r,"key":id,"action":action,"n":n})
+	return r.has_point(pointer) or keyboard==id
+
+func _button(r: Rect2, title: String, action: String, n := 0, primary := false, enabled := true, px := 26) -> void:
+	var lit := enabled and _zone(r,action,n)
+	var down := pressed_key == action+str(n)
+	if lit and room_motion:
+		r.position.y += 3.0 if down else -2.5*focus_time
+	var purchase := action=="buy" or action=="fuse"
+	var is_tab := action in ["shelf","grade"]
+	var tint := LIGHT
+	var cut := minf(20,r.size.y*0.20)
+	if not enabled:
+		_cut(r,Color("0b1625"),cut)
+		_border(r,Color("3e505f"),cut)
+		tint = Color("82979f")
+	elif is_tab:
+		if primary:
+			_enamel(r,Color("193938"),Color("0e282a"),cut)
+			_border(r,JADE,cut,2.0)
+			_glow(Vector2(r.get_center().x,r.end.y),Vector2(120,20),Color(JADE,0.35))
+			_clover(Vector2(r.get_center().x,r.end.y),JADE,0.73)
+		elif lit:
+			_cut(r,Color("172942"),cut)
+			_border(r,SILK,cut)
+		tint = ICE if primary else (SILK if lit else VELLUM)
+	elif primary:
+		var rim := ICE if purchase else SILK
+		var top := Color("9ffbda") if purchase else Color("df4924")
+		var bottom := Color("3cc1a7") if purchase else Color("a31f14")
+		var p := r.get_center()
+		var dy := r.size.y*0.5
+		if lit:
+			top = top.lightened(0.22)
+			bottom = bottom.lightened(0.08)
+		_cut(Rect2(r.position+Vector2(0,5),r.size),Color("000516bb"),cut)
+		_enamel(r.grow(1.0),rim,rim.darkened(0.48),cut)
+		_enamel(r.grow(-2.0),top,bottom,cut-2.0)
+		_border(r.grow(-6.0),Color(rim,0.71 if not purchase else 0.43),cut-5.0,1.4)
+		_glow(p-Vector2(0,dy),Vector2(r.size.x*0.94,19),Color(rim,0.46))
+		if purchase:
+			tint = Color("07221e")
+		elif r.size.x>=248:
+			var s := minf(r.size.y/96,r.size.x/480)
+			_waves(Vector2(r.position.x+19,r.end.y-7),s,Color(SILK,0.36))
+			_waves(r.end-Vector2(19,7),s,Color(SILK,0.20),-1)
+			if room_motion and (lit or action=="start"):
+				_twinkle(p+Vector2(r.size.x*0.31,-dy),9+4*sin(clock*3),LIGHT)
+		if down:
+			_cut(r,Color("3a121539"),cut)
+	else:
+		var rim := JADE if lit else (Color("85a3a8") if action in ["lock","mute","pause"] else Color("c8aa74"))
+		_enamel(r,Color("17474e") if lit else Color("16283d"),Color("0b222c") if lit else Color("091421"),cut)
+		_border(r,rim,cut,2.1 if lit else 1.35)
+		if lit:
+			_glow(Vector2(r.get_center().x,r.end.y),Vector2(r.size.x,23),Color(JADE,0.38))
+			tint = ICE
+	var left_icon := action=="library"
+	if left_icon:
+		_fan_emblem(r.get_center()-Vector2(52,-10),SILK,1.05)
+	var center := r.get_center()+Vector2(20 if left_icon else 0,-1)
+	if enabled and primary and not is_tab and not purchase:
+		_text(title,center+Vector2(0,3),px,Color("6d170f"))
+	_text(title,center,px,tint)
+
+func _title() -> void:
+	var left := Color("061225ff")
+	var mid := Color("091324d9")
+	var clear := Color("0a162600")
+	draw_polygon(PackedVector2Array([Vector2.ZERO,Vector2(496,0),Vector2(546,1080),Vector2(0,1080)]),PackedColorArray([left,mid,mid,left]))
+	draw_polygon(PackedVector2Array([Vector2(496,0),Vector2(1009,0),Vector2(902,1080),Vector2(546,1080)]),PackedColorArray([mid,clear,clear,mid]))
+	var logo := Rect2(58,71+reveal(0),739,266)
+	draw_texture_rect(LOGO,Rect2(logo.position+Vector2(0,9),logo.size),false,Color(0.01,0.02,0.05,0.75))
+	draw_texture_rect(LOGO,logo,false)
+	if room_motion:
+		_twinkle(logo.position+Vector2(182,142),9+sin(clock*2.6)*6,LIGHT)
+	_rule(Vector2(114,371),60,SILK)
+	_text("体素肉鸽",Vector2(245,370),26,SILK,false,false,4)
+	_clover(Vector2(322,371),SILK,0.74)
+	_text("VOXEL  ROGUELITE   /   VOIDFIRE",Vector2(526,370),24,SILK,true,false,4)
+	_rule(Vector2(111,522),589,Color(SILK,0.67))
+	_text("出战武器",Vector2(112,485),30,LIGHT,false,true,4)
+	_text("月面夜市    /    守住 %d 波" % World.DURATION.size(),Vector2(453,485),23,VELLUM,false,true,4)
+	var show := starting
+	for i in 3:
+		var r := Rect2(110+i*203,550,184,151)
+		var on := _zone(r,"start_gun",i)
+		if on:
+			show = i
+			if room_motion:
+				r.position.y -= 5*focus_time
+		_leaf(r,on,starting==i,TONES[i])
+		_weapon(r.get_center()+Vector2(0,5),i,166 if on else 156)
+		_text(str(i+1),r.position+Vector2(22,21),19,ICE if starting==i else SILVER,true)
+	_text(Build.WEAPONS[show][0],Vector2(112,751),28,TONES[show],false,true,4)
+	_diamond(Vector2(253,752),3.8,SILK)
+	var opener := ["连射推敌，适合边走边打","引敌排成一线，蓄力贯穿","优先炸远敌，首轮补近防"]
+	_text(opener[show],Vector2(277,751),24,LIGHT,false,true,5)
+	_button(Rect2(110,812,385,95),"开始战斗   ›","start",0,true,true,36)
+	_button(Rect2(518,812,182,95),"图鉴","library",0,false,true,28)
+	_text("WASD / 方向键移动   ·   自动开火   ·   滚轮缩放   ·   Tab 全景",Vector2(110,982),23,LIGHT,false,true,6)
+	_button(Rect2(1556,44,171,53),"声音  "+("关" if mute else "开"),"mute",0,false,true,22)
+	_button(Rect2(1745,44,128,53),"退出","exit",0,false,true,22)
+	_text("v"+version,Vector2(1829,1021),21,DIM,true,false,4)
+
+func _shelf(group: int) -> void:
+	category = group
+	leaf = 0
+	grade = 0
+	browsing.clear()
+	if group==0:
+		browsing.assign(Build.WEAPONS.keys())
+	elif group==1:
+		browsing.assign(range(Build.MODS.size()))
+	else:
+		for id in Roster.NAMES.size():
+			var section := 4 if Roster.is_boss(id) else (3 if Roster.is_elite(id) else 2)
+			if section==group:
+				browsing.append(id)
+	subject = browsing[0]
+
+func _browse(action: String,n := 0) -> void:
+	var keys := not keyboard.is_empty()
+	match action:
+		"library":
+			book = true
+			_shelf(0)
+			subject = starting
+		"return":
+			book = false
+		"shelf":
+			_shelf(n)
+		"page":
+			leaf = posmod(leaf+n,ceili(browsing.size()/float(PAGE)))
+			subject = browsing[leaf*PAGE]
+		"specimen":
+			subject = n
+		"grade":
+			grade = n
+		"ledger":
+			result_page += n
+		"details":
+			detail_page += n
+			part_detail = -1
+		_:
+			return
+	if keys:
+		match action:
+			"library","page": keyboard = "specimen"+str(subject)
+			"return": keyboard = "library0"
+			"ledger","details": keyboard = ""
+	pressed_key = ""
+	mouse_key = ""
+	zones.clear()
+	command.emit("browse",n)
+	queue_redraw()
+
+func _book_input(event: InputEvent) -> bool:
+	if not menu or not book:
+		return false
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode==KEY_ESCAPE:
+			_browse("return")
+			return true
+		if event.keycode in [KEY_PAGEUP,KEY_PAGEDOWN]:
+			_browse("page",1 if event.keycode==KEY_PAGEDOWN else -1)
+			return true
+		if event.keycode in [KEY_Q,KEY_E] and booth:
+			booth.swivel(Vector2(36 if event.keycode==KEY_E else -36,0))
+			return true
+	elif event is InputEventMouseButton:
+		if event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
+			_browse("return")
+			return true
+		if event.button_index==MOUSE_BUTTON_LEFT and booth:
+			if booth.touch or event.pressed and GLASS.has_point(event.position):
+				pressed_key = ""
+				booth.touch = event.pressed
+				booth.inertial = 0
+				if event.double_click:
+					booth.reset_angle()
+				return true
+		if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_UP] and browsing.size()>PAGE:
+			_browse("page",1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1)
+			return true
+	elif event is InputEventMouseMotion and booth and booth.touch:
+		booth.swivel(event.relative)
+		return true
+	return false
+
+func _advance_booth(dt: float) -> void:
+	var result := w and not menu and w.phase in [World.Phase.LOST,World.Phase.CLEARED]
+	if not (menu and book or result):
+		if booth:
+			booth.retire()
+		return
+	if not booth:
+		booth = Booth.new()
+		add_child(booth)
+	if result:
+		booth.select(Booth.Subject.RESULT,int(w.phase==World.Phase.CLEARED),0)
+	else:
+		booth.select(mini(2,category),subject,grade)
+	booth.animate(dt,room_motion)
+
+func _portrait(r: Rect2) -> void:
+	if booth and booth.model and DisplayServer.get_name()!="headless":
+		draw_texture_rect(booth.get_texture(),r,false)
+
+func _page_keys(p: Vector2,current: int,count: int,action: String) -> void:
+	if count<=1:
+		return
+	_button(Rect2(p-Vector2(176,26),Vector2(64,52)),"‹",action,-1,false,current>0,32)
+	_text("%02d    /    %02d"%[current+1,count],p,24,SILK,true)
+	_button(Rect2(p+Vector2(112,-26),Vector2(64,52)),"›",action,1,false,current+1<count,32)
+
+func _library() -> void:
+	_night()
+	draw_rect(VIEW,Color("061125c6"))
+	_festival()
+	_fan_emblem(Vector2(122,106),SILK,1.72)
+	_text("虚空图鉴",Vector2(184,85),44,SILK,false,true)
+	_text("C O D E X",Vector2(454,90),23,SILVER,true)
+	_rule(Vector2(95,144),1730)
+	_button(Rect2(1616,52,207,60),"返回   Esc","return",0,false,true,24)
+	for i in CATEGORIES.size():
+		var count := browsing.size()
+		var label: String = CATEGORIES[i]+("   %02d"%count if category==i else "")
+		_button(Rect2(96+192*i,184,170,59),label,"shelf",i,category==i,true,24)
+	var gun := category==0
+	var mod := category==1
+	for i in mini(PAGE,browsing.size()-PAGE*leaf):
+		var id := browsing[PAGE*leaf+i]
+		var r := Rect2(97+239*(i%4),281+222*(i/4),216,200)
+		var on := _zone(r,"specimen",id)
+		var hue: Color = TONES[id] if gun else (HUES[id] if mod else GOLD)
+		if on and room_motion:
+			r.position.y -= focus_time*5
+		_leaf(r,on,subject==id,hue)
+		var p := r.get_center()
+		_text("%02d"%(leaf*PAGE+i+1),r.position+Vector2(26,21),16,SILVER,true)
+		if gun:
+			_weapon(p-Vector2(0,16),id,199 if on else 186)
+		else:
+			_icon(PARTS[id] if mod else FOES[id],p-Vector2(0,18),145 if on else 137)
+		var label: String = Build.WEAPONS[id][0] if gun else (Build.MODS[id][0] if mod else Roster.NAMES[id])
+		_text(label,p+Vector2(0,63),23,ICE if id==subject else LIGHT)
+	_page_keys(Vector2(563,987),leaf,ceili(browsing.size()/float(PAGE)),"page")
+	_rule(Vector2(1100,700),719,Color(SILK,0.72))
+	var p := GLASS.get_center()
+	var hue: Color = TONES[subject] if gun else (HUES[subject] if mod else GOLD)
+	_glow(p,Vector2(853,628),Color(hue,0.24))
+	for i in 3:
+		draw_arc(p,197+9*i,-0.42-i*0.2,4.98+0.14*i,96,Color(SILK,0.26 if i==0 else 0.13),2.0,true)
+	var t := clock*0.16 if room_motion else 0.0
+	for v in 6:
+		var at := p+Vector2.RIGHT.rotated(t+TAU*v/6)*206
+		_diamond(at,5.5,SILK,true)
+		_glow(at,Vector2(31,31),Color(SILK,0.35))
+	_glow(p+Vector2(0,215),Vector2(465,44),Color(hue,0.51))
+	_portrait(GLASS)
+	_text("拖动旋转    ·    双击复位    ·    Q / E 转向",Vector2(1461,657),21,VELLUM)
+	var name_text: String
+	var action_text: String
+	var notes: String
+	var stats: Array
+	if gun:
+		var info: Array = Build.WEAPONS[subject]
+		name_text = info[0]
+		action_text = info[1]
+		var trial := Build.Mount.new(subject)
+		trial.rank = grade
+		for j in 3:
+			_button(Rect2(1528+j*103,728,87,50),Build.STARS[j]+" 阶","grade",j,j==grade,true,21)
+		stats = [["单次首击","%.1f"%basis_gear.damage(trial)],["开火间隔","%.2f s"%basis_gear.interval(trial)],["基础售价",str(info[2])]]
+		notes = "两把同阶武器可合成升阶，上限为 Ⅲ 阶"
+	elif mod:
+		var info: Array = Build.MODS[subject]
+		name_text = info[0]
+		action_text = info[1]
+		var limit: int = Build.LIMITS[subject]
+		stats = [["叠加上限",str(limit) if limit else "不限"],["基础售价",str(info[2])],["后续涨价","+%d"%Build.MOD_INCREMENT]]
+		notes = basis_gear.requirement(subject)
+		if notes.is_empty():
+			notes = "升级时可选，也可在商店购买"
+	else:
+		name_text = Roster.NAMES[subject]
+		action_text = Roster.TAGS[subject]
+		notes = Roster.HINTS[subject]
+		stats = [["基础生命",str(int(Roster.LIFE[subject]))],["基础移速","%.2f"%Roster.SPEED[subject]],["电池掉落",str(Roster.DROPS[subject])]]
+		if category==4:
+			for j in 3:
+				_button(Rect2(1510+j*109,728,99,50),Roster.TITLES[j],"grade",j,j==grade,true,21)
+	_text(name_text,Vector2(1104,749),40,SILK,false,true)
+	_text(action_text,Vector2(1106,817),26,LIGHT,false,true)
+	_text(notes,Vector2(1106,866),23,DIM,false,true)
+	for i in stats.size():
+		var at := Vector2(1210+i*247,933)
+		if i>0:
+			draw_line(at-Vector2(124,1),at+Vector2(-124,65),Color(SILK,0.46),1.3)
+		_text(stats[i][0],at,21,VELLUM)
+		_text(stats[i][1],at+Vector2(0,49),34,ICE,stats[i][1]!="不限")

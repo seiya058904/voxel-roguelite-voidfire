@@ -8,19 +8,16 @@ var PARTS: Array[Texture2D] = []
 var FOES: Array[Texture2D] = []
 const FACE := preload("panda.png")
 const INK := Color("08121f")
-const PLATE := Color("0b262f")
-const PANEL := Color("0f2d35")
+const PLATE := Color("101e31")
+const PANEL := Color("122438")
 const GOLD := Color("ffc85a")
 const LIGHT := Color("fff4d6")
-const DIM := Color("a4c6c5")
+const DIM := Color("b6ccdc")
 const JADE := Color("60ffcf")
 const RED := Color("ff554c")
 const TONES := Catalog.TONES
 const VIEW := Rect2(0,0,1920,1080)
 const NIGHT := preload("night.png")
-const PLACARD := preload("placard.png")
-const CASING := preload("casing.png")
-const ACTION := preload("action.png")
 const CLERK := preload("clerk.png")
 const HUES := [Color("ff9526"),Color("fb5787"),Color("fa6159"),Color("58b9ff"),
 	Color("ff4d52"),Color("ff8227"),Color("2fe6fc"),Color("40ffc2"),
@@ -28,7 +25,7 @@ const HUES := [Color("ff9526"),Color("fb5787"),Color("fa6159"),Color("58b9ff"),
 const BRASS := Color("b47830")
 const EDGE := Color("52837c")
 const ICE := Color("bffff1")
-const DARK := Color("06171c")
+const DARK := Color("08101e")
 var font := SystemFont.new()
 var number := SystemFont.new()
 var gleam := GradientTexture2D.new()
@@ -179,22 +176,39 @@ func _wing(at: Vector2, sign_x: float, s := 1.0) -> void:
 	draw_polyline(path,GOLD,3*s)
 
 func _sign(at: Vector2, title: String, size_x := 468.0, px := 59) -> void:
-	var size := Vector2(size_x*1.24,189)
-	var r := Rect2(at-size/2-Vector2(0,4),size)
-	draw_texture_rect(PLACARD,Rect2(r.position+Vector2(0,6),r.size),false,Color(0,0,0,0.58))
-	draw_texture_rect(PLACARD,r,false)
-	_text(title,at+Vector2(0,4),px,Color("9b3e10"),false,false,7)
-	_text(title,at-Vector2(0,2),px,Color("ffe19b"))
-	_glow(at-Vector2(0,47),Vector2(190,12),Color(1,0.95,0.47,0.58))
+	var w := maxf(size_x*0.76,(font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x+98.0))
+	var h := float(px+38)
+	var r := Rect2(at-Vector2(w,h)*0.5,Vector2(w,h))
+	_glow(at,Vector2(w*1.62,h*1.8),Color("051627cf"))
+	_cut(Rect2(r.position+Vector2(0,6),r.size),Color("02091ed4"),23)
+	_enamel(r,Color("1f3543"),Color("091623"),23)
+	_border(r,SILK,23,2.1)
+	_border(r.grow(-6),Color("c28043a9"),18,1.3)
 	for side in [-1,1]:
-		_glow(at+Vector2(side*size.x*0.434,0),Vector2(130,146),Color(1,0.22,0.03,0.27))
+		var pin := at+Vector2(w*0.5*side,0)
+		_glow(pin,Vector2(71,92),Color("fe97394d"))
+		_clover(pin,SILK,1.33)
+		_knot(pin+Vector2(0,h*0.5-1),0.70)
+	_text(title,at+Vector2(0,2),px,Color("673923"))
+	_text(title,at-Vector2(0,2),px,SILK)
+	_glow(at-Vector2(0,h*0.5),Vector2(w*0.8,21),Color("ffe19870"))
 
 func _frame(r: Rect2, hot: bool, focus: bool) -> void:
-	var tone := Color(1.15,1.10,1.12) if hot else (Color.WHITE if focus else Color(0.69,0.79,0.86))
-	draw_texture_rect(CASING,r.grow(9),false,tone)
-	if hot:
-		_glow(Vector2(r.get_center().x,r.position.y+15),Vector2(347,57),Color(1,0.85,0.29,0.72))
-		_glow(Vector2(r.get_center().x,r.end.y-14),Vector2(278,42),Color(1,0.61,0.11,0.59))
+	var tone := JADE if hot else (SILK if focus else Color("b4a078"))
+	var line := Color(tone,0.26 if not (hot or focus) else 0.63)
+	var f := r.grow(-3)
+	_border(f,tone,17,3.0 if hot or focus else 1.65)
+	_border(f.grow(-7),line,14,1.15)
+	_edging(f,tone)
+	for side in [-1,1]:
+		var origin := f.get_center()+Vector2(0,side*f.size.y*0.5)
+		if hot or focus:
+			_glow(origin,Vector2(344,51),Color(tone,0.49))
+			_clover(origin,tone)
+		else:
+			_diamond(origin,4,tone)
+	if hot or focus:
+		_glow(r.get_center()-Vector2(0,r.size.y*0.33),Vector2(r.size.x,r.size.y*0.6),Color(tone,0.087))
 
 func _clerk(at: Vector2, width: float) -> void:
 	var size := Vector2(width,width*0.75)
@@ -203,28 +217,29 @@ func _clerk(at: Vector2, width: float) -> void:
 
 func _night() -> void:
 	draw_texture_rect(NIGHT,VIEW,false)
-	draw_rect(VIEW,Color(0.01,0.02,0.055,0.42))
+	draw_rect(VIEW,Color("020d22a2"))
+	_glow(Vector2(960,128),Vector2(1816,912),Color("20466855"))
+	_edging(VIEW.grow(-25),SILK)
 	for i in 4:
 		var d := Vector2(1 if i%2==0 else -1,1 if i<2 else -1)
-		var origin := VIEW.get_center()-d*Vector2(937,517)
+		var origin := VIEW.get_center()-d*Vector2(935,515)
 		var path := PackedVector2Array()
-		for p in [Vector2(0,120),Vector2(0,0),Vector2(38,0),Vector2(38,19),Vector2(0,19),Vector2(0,38),
-			Vector2(19,38),Vector2(19,0),Vector2(120,0)]:
+		for p in [Vector2(0,130),Vector2(0,15),Vector2(15,0),Vector2(130,0)]:
 			path.append(origin+p*d)
-		draw_polyline(path,Color("734426"),6)
-		draw_polyline(path,GOLD,2)
+		draw_polyline(path,Color(SILK,0.7),2,true)
+		_diamond(path[0],3,SILK)
+		_diamond(path[3],3,SILK)
 
 func _pad(at: Vector2, width: float, c: Color) -> void:
-	var cone := PackedVector2Array([at+Vector2(-width*0.78,-191),at+Vector2(width*0.78,-191),
-		at+Vector2(width*0.41,-4),at+Vector2(-width*0.41,-4)])
-	draw_polygon(cone,PackedColorArray([Color(c,0),Color(c,0),Color(c,0.25),Color(c,0.25)]))
-	var base := Rect2(at-Vector2(width/2,7),Vector2(width,16))
-	_glow(at-Vector2(0,49),Vector2(width*1.72,202),Color(c,0.33))
-	_cut(base,Color("050914"),7)
-	_enamel(base.grow(-2),c.darkened(0.43),c.darkened(0.95),6)
-	_glow(at-Vector2(0,6),Vector2(width*1.34,37),Color(c,0.9))
-	draw_line(at-Vector2(width*0.43,5),at+Vector2(width*0.43,-5),c.lightened(0.55),2)
-	draw_rect(Rect2(at-Vector2(27,1),Vector2(54,5)),c)
+	var center := at-Vector2(0,88)
+	_glow(center,Vector2(width*1.61,249),Color(c,0.21))
+	draw_set_transform(at,0,Vector2(1,0.134))
+	for i in 2:
+		draw_arc(Vector2.ZERO,width*(0.56-i*0.084),0,TAU,51,Color(c,0.52 if i else 0.32),3.5,true)
+	draw_set_transform(Vector2.ZERO)
+	_glow(at,Vector2(width*1.31,23),Color(c,0.65))
+	_diamond(at+Vector2(-0.56*width,0),3.6,SILK)
+	_diamond(at+Vector2(0.56*width,0),3.6,SILK)
 
 func _chip(p: Vector2, z := 1.0) -> void:
 	var size := Vector2(24,29)*z
@@ -253,3 +268,92 @@ func _meter(r: Rect2, fraction: float, hue: Color) -> void:
 		_enamel(part,hue.lightened(0.14),hue.darkened(0.26),3)
 		if part.size.x>9:
 			draw_line(part.position+Vector2(3,1.5),Vector2(part.end.x-3,part.position.y+1.5),hue.lightened(0.5),2)
+
+# Etched ornament is kept off the text line. The central knot is also the
+# persistent selection mark, so selection does not depend on the colour rim.
+const SILK := Color("ffdfa1")
+const LACQUER := Color("0c192c")
+const SILVER := Color("92a6b5")
+const VELLUM := Color("c6d6e5")
+
+func _diamond(at: Vector2, s: float, color: Color, hollow := false) -> void:
+	var p := PackedVector2Array([at+Vector2(0,-s),at+Vector2(s,0),at+Vector2(0,s),at+Vector2(-s,0)])
+	if hollow:
+		p.append(p[0])
+		draw_polyline(p,color,1.8,true)
+	else:
+		draw_colored_polygon(p,color)
+
+func _clover(at: Vector2,tone: Color,s := 1.0) -> void:
+	_diamond(at,s*13,LACQUER)
+	for axis in [Vector2.UP,Vector2.LEFT,Vector2.DOWN,Vector2.RIGHT]:
+		_diamond(at+axis*5.4*s,5.0*s,tone,true)
+	_diamond(at,2.6*s,tone)
+
+func _rule(at: Vector2,length: float,c: Color = SILK) -> void:
+	var a := at+Vector2(length,0)
+	draw_line(at,a,Color(c,c.a*0.61),1.5,true)
+	_diamond(at,3.8,c)
+	_diamond(a,3.8,c)
+
+func _waves(at: Vector2,s: float,tone: Color,dir := 1.0) -> void:
+	# Two nested scallops, drawn from a shared baseline for clipped corners.
+	for j in 2:
+		for k in 4:
+			var r := (12.0+k*6.0)*s
+			var p := at+Vector2((j*51.0+29.0)*s*dir,0)
+			var begin := PI+0.41 if j or dir<0 else PI
+			var end := TAU-0.41 if j or dir>0 else TAU
+			draw_arc(p,r if not j else r*0.68,begin,end,18,tone,1.3,true)
+
+func _border(r: Rect2,color: Color,cut := 12.0,width := 1.8) -> void:
+	var points := _rim(r,cut)
+	points.append(points[0])
+	draw_polyline(points,color,width,true)
+
+func _edging(r: Rect2,c: Color) -> void:
+	for i in 4:
+		var d := Vector2(1 if i%2==0 else -1,1 if i<2 else -1)
+		var a := r.get_center()-r.size*d*0.5
+		var p := PackedVector2Array()
+		for v in [Vector2(5,30),Vector2(5,20),Vector2(12,20),Vector2(12,12),Vector2(20,12),Vector2(20,5),Vector2(30,5)]:
+			p.append(a+v*d)
+		draw_polyline(p,c,1.5,true)
+		_diamond(a+Vector2(9,9)*d,3,c)
+
+func _leaf(r: Rect2,lit: bool,picked: bool,hue: Color) -> void:
+	var tone := JADE if picked else (SILK if lit else Color("78684f"))
+	if picked or lit:
+		_glow(r.get_center(),r.size*1.42,Color(tone,0.21))
+	_enamel(r,Color("142537"),Color("081120"),13)
+	if picked or lit:
+		_enamel(r.grow(-2),Color(tone,0.14),Color(tone,0.05),12)
+		_border(r.grow(-4),Color(tone,0.29),10)
+	_glow(r.get_center(),r.size*0.96,Color(hue,0.21 if lit or picked else 0.11))
+	_border(r,tone,13,3.0 if picked else (2.3 if lit else 1.4))
+	if picked:
+		var p := Vector2(r.get_center().x,r.end.y)
+		_glow(p,Vector2(174,34),Color(tone,0.54))
+		_clover(p,tone)
+	elif lit:
+		_edging(r,tone)
+
+func _coin_moon(at: Vector2,radius: float,color: Color,phase := 0.0) -> void:
+	var p := PackedVector2Array()
+	for i in 25:
+		var a := PI*(float(i)/24-0.5)
+		p.append(at+Vector2(cos(a) * (-1 if phase>0 else 1),sin(a))*radius)
+	for i in range(1,24):
+		var a := PI*(0.5-float(i)/24)
+		p.append(at+Vector2(cos(a)*(-1 if phase>0 else 1)*(absf(phase)*2-1),sin(a))*radius)
+	draw_colored_polygon(p,color)
+
+func _fan_emblem(p: Vector2,tint: Color,s := 1.0) -> void:
+	for i in 9:
+		var a := -1.18+i*0.265
+		var b := a+0.222
+		var x := Vector2.UP.rotated(a)
+		var y := Vector2.UP.rotated(b)
+		draw_colored_polygon(PackedVector2Array([p+x*9*s,p+x*25*s,p+y*25*s,p+y*9*s]),tint)
+		draw_line(p+x*10*s,p,tint,1.1,true)
+	_diamond(p,3.6*s,tint)

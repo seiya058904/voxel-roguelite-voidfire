@@ -54,6 +54,10 @@ class Zone:
 		return at.distance_to(closest) - radius - margin
 
 
+static func is_boss(kind: int) -> bool:
+	return kind == FINAL
+
+
 static func is_elite(kind: int) -> bool:
 	return kind == 3 or kind >= 11
 

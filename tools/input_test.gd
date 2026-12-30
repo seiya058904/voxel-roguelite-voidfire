@@ -1,7 +1,8 @@
 extends SceneTree
 
 # Exercise the real entry scene and UI tree exclusively via InputEvent.
-# Run through run_input_test.ps1. The project copy changes only user://.
+# Legacy runner uses a sandbox copy. The v2 runner redirects APPDATA to a
+# dedicated directory below output/v2, verified before entering the scene.
 # Two named shop-only fixtures run on temporary builds. Neither stock nor
 # currency from those builds can carry into the live campaign or its retry.
 const Pilot := preload("res://battle/pilot.gd")
@@ -184,7 +185,7 @@ func _capture(label: String) -> void:
 		return
 	await RenderingServer.frame_post_draw
 	var pixels := root.get_texture().get_image()
-	var path := ProjectSettings.globalize_path("res://../input-%s.png" % label)
+	var path := ProjectSettings.globalize_path("user://input-%s.png" % label)
 	if pixels.save_png(path)!=OK:
 		_check(false, "screenshot "+label)
 
@@ -560,7 +561,11 @@ func _review() -> void:
 
 func _run() -> void:
 	var data_dir := ProjectSettings.globalize_path("user://").trim_suffix("/")
-	if not _check(data_dir.get_file()=="Voidfire-InputReview-D" and OS.get_user_data_dir().get_file()=="Voidfire-InputReview-D", "test profile isolated"):
+	var old := data_dir.get_file()=="Voidfire-InputReview-D" and OS.get_user_data_dir().get_file()=="Voidfire-InputReview-D"
+	var output := ProjectSettings.globalize_path("res://../output/v2/").simplify_path().trim_suffix("/")+"/"
+	var profile := OS.get_environment("APPDATA").replace("\\","/").simplify_path()
+	var isolated := profile.begins_with(output) and profile.ends_with("/profile") and data_dir==profile+"/Voidfire" and OS.get_user_data_dir()==data_dir
+	if not _check(isolated or old, "test profile isolated"):
 		_finish()
 		return
 	var entry: String = ProjectSettings.get_setting("application/run/main_scene")

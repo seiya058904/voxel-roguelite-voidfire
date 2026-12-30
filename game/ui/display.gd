@@ -1,52 +1,4 @@
-extends "motion.gd"
-## Draw and hit-test the same surfaces in design coordinates.
-const World := preload("res://battle/world.gd")
-const Build := preload("res://battle/build.gd")
-const Advice := preload("advice.gd")
-const Effects := preload("res://battle/effects.gd")
-const LOGO := preload("logo.png")
-var guidance := true
-var prediction_at := -1.0
-var predicted := Vector3.ZERO
-var camera: Camera3D
-var effects: Effects
-var version: String = ProjectSettings.get_setting("application/config/version","")
-var pointed := -1
-var part_detail := -1
-var recent: Array[Dictionary] = []
-var pickup_count := 0
-var pickup_time := 0.0
-var shown_coins := 0
-var previous_hp := 0
-var tray_offset := 0.0
-var lion_offset := 0.0
-signal command(key: String, n: int)
-signal hover
-var keyboard := ""
-var demo := false
-var w: World
-var menu := true
-var pause := false
-var mute := false
-var soft := false
-var tremor := true
-var starting := 0
-var selected := -1
-var fade := 0.0
-var pointer := Vector2(-1,-1)
-var cursor_at := Vector2(-1,-1)
-var preview_slot := -1
-var zones: Array[Dictionary] = []
-var banner := ""
-var banner_time := 0.0
-var mouse_key := ""
-var pressed_key := ""
-var pressed_at := Vector2.ZERO
-var hurt := 0.0
-var wave_blink := 0.0
-var coronation := 0.0
-var sun_phase := 0
-var focus_time := 0.0
+extends "compendium.gd"
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -61,6 +13,8 @@ func _sync_cursor() -> void:
 	cursor_at = get_local_mouse_position()
 
 func _leave_window() -> void:
+	if booth:
+		booth.touch = false
 	cursor_at = Vector2(-100,-100)
 	pressed_key = ""
 
@@ -69,6 +23,9 @@ func notify(value: String, seconds := 1.5) -> void:
 	banner_time = seconds
 
 func changed() -> void:
+	book = false
+	result_page = 0
+	detail_page = 0
 	prediction_at = -1.0
 	coronation = 0.0
 	reset_motion()
@@ -93,6 +50,7 @@ func changed() -> void:
 func _process(dt: float) -> void:
 	clock += dt
 	advance_motion(dt)
+	_advance_booth(dt)
 	fade = minf(1,fade+dt*6)
 	hurt = maxf(0,hurt-dt*2.4)
 	banner_time = maxf(0,banner_time-dt)
@@ -129,6 +87,9 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 func _activate(z: Dictionary) -> void:
+	if z.action in ["library","return","shelf","page","specimen","grade","ledger","details"]:
+		_browse(z.action,z.n)
+		return
 	if z.action=="review":
 		part_detail = z.n
 		return
@@ -170,6 +131,8 @@ func _navigate(event: InputEventKey) -> bool:
 	var axis := Vector2(float(code==KEY_RIGHT)-float(code==KEY_LEFT),float(code==KEY_DOWN)-float(code==KEY_UP))
 	if current<0:
 		var default_action := "start_gun" if menu else ("pause" if pause else ("buy" if w.phase==World.Phase.SHOP else "choice"))
+		if book:
+			default_action = "specimen"
 		for i in zones.size():
 			if zones[i].action==default_action or (default_action=="buy" and zones[i].action=="fuse"):
 				current = i
@@ -200,7 +163,7 @@ func _input(event: InputEvent) -> void:
 			return
 	if event is InputEventKey and event.pressed and not event.echo:
 		pressed_key = ""
-	if event is InputEventKey and _navigate(event):
+	if _book_input(event) or (event is InputEventKey and _navigate(event)):
 		get_viewport().set_input_as_handled()
 		return
 	# Hover, drag and release must use the same viewport coordinates, even with black bars.
@@ -233,91 +196,80 @@ func _input(event: InputEvent) -> void:
 		pressed_key = ""
 
 
-func _zone(r: Rect2, action: String, n := 0) -> bool:
-	var id := action+str(n)
-	zones.append({"bounds":r,"key":id,"action":action,"n":n})
-	return r.has_point(pointer) or keyboard==id
-
-func _button(r: Rect2, title: String, action: String, n := 0, primary := false, enabled := true, px := 26) -> void:
-	var lit := enabled and _zone(r,action,n)
-	if lit and room_motion:
-		r.position.y += 3.0 if pressed_key == action+str(n) else -3.0*focus_time
-	var line := ICE if lit else (Color("fff19b") if primary else EDGE)
-	var bg := (JADE if lit else GOLD) if primary else (Color("155456") if lit else PANEL)
-	if enabled and primary:
-		_glow(r.get_center(),r.size*1.50,Color(GOLD,0.74 if lit else 0.24))
-		var size := r.grow(4 if lit else 1)
-		draw_texture_rect(ACTION,Rect2(size.position+Vector2(0,5),size.size),false,Color(0.01,0.02,0.04,0.68))
-		var tint := Color(1.15,1.19,1.32) if lit else Color.WHITE
-		draw_texture_rect(ACTION,size,false,tint if pressed_key!=action+str(n) else Color(0.94,0.82,0.73))
-		if lit:
-			if room_motion:
-				_twinkle(Vector2(r.position.x+0.14*r.size.x,r.position.y+5),13+4*sin(clock*9),LIGHT)
-			draw_line(Vector2(r.position.x+24,r.end.y+4),r.end+Vector2(-24,4),JADE,4)
-	else:
-		_panel(r,bg if enabled else INK,line if enabled else Color("324651"))
-	_text(title,r.get_center()-Vector2(0,2 if primary and enabled else 0),px,(Color("31180e") if primary else LIGHT) if enabled else Color("768689"))
-
-
 func _health(at: Vector2) -> void:
 	var b := w.gear
-	var frame := Rect2(at,Vector2(115,115))
 	var low := b.hp*3 <= b.max_hp
-	var line := GOLD.lerp(RED,0.74+0.24*sin(clock*8)) if low else GOLD
-	_panel(Rect2(at+Vector2(26,11),Vector2(409,93)),Color("0b3e39"),line,5)
-	_panel(frame,Color("176259"),line,5)
-	_icon(FACE,at+Vector2(57,56),103)
-	_mount(frame,line,37)
+	var line := GOLD.lerp(RED,0.78+0.18*sin(clock*8)) if low else SILK
+	var crest := at+Vector2(56,55)
+	_glow(at+Vector2(190,57),Vector2(687,231),Color("040b1adf"))
+	_cut(Rect2(at+Vector2(49,19),Vector2(382,72)),Color("0410229f"),16)
+	var frame := Rect2(at+Vector2(4,3),Vector2(104,104))
+	_enamel(frame,Color("133342"),Color("081529"),25)
+	_border(frame,line,25,2.25)
+	_icon(FACE,crest,93)
+	_clover(crest+Vector2(0,52),line,0.86)
 	var cells := mini(12,b.max_hp)
-	var part := 285.0/cells
+	var part := 284.0/cells
 	for i in cells:
-		var r := Rect2(at+Vector2(132+part*i,26),Vector2(part-2,35))
-		_cut(r,Color("501c22"),5)
-		r.size.x *= clampf(float(b.hp)/b.max_hp*cells-i,0,1)
-		if r.size.x>0.01:
-			_enamel(r,Color("ff5144"),Color("b6141b"),5)
-			if r.size.x>6:
-				draw_rect(Rect2(r.position+Vector2(3,3),Vector2(r.size.x-6,4)),Color("ffaf77"))
-	_text("%d / %d" % [b.hp,b.max_hp],at+Vector2(275,43),23,LIGHT,true,false,6)
-	_meter(Rect2(at+Vector2(134,73),Vector2(208,13)),float(b.xp)/b.needed,JADE)
-	_text("Lv.%d" % b.level,at+Vector2(382,79),20,LIGHT,true)
+		var r := Rect2(at+Vector2(124+part*i,28),Vector2(part-2,27))
+		var verts := PackedVector2Array([r.position+Vector2(7,0),Vector2(r.end.x+7,r.position.y),r.end,Vector2(r.position.x,r.end.y)])
+		draw_colored_polygon(verts,Color("451a26"))
+		var f := clampf(float(b.hp)/b.max_hp*cells-i,0,1)
+		if f>0.005:
+			verts[1] = verts[0].lerp(verts[1],f)
+			verts[2] = verts[3].lerp(verts[2],f)
+			draw_polygon(verts,PackedColorArray([Color("ff7654"),Color("ff6048"),Color("ca1e26"),Color("bc1720")]))
+			draw_line(verts[0]+Vector2(0,1),verts[1]+Vector2(0,1),Color("ffd296"),2,true)
+	_text("%d / %d" % [b.hp,b.max_hp],at+Vector2(269,41),23,LIGHT,true,false,5)
+	var bar := Rect2(at+Vector2(124,69),Vector2(216,9))
+	_cut(bar,Color("304553"),3)
+	bar.size.x *= clampf(float(b.xp)/b.needed,0,1)
+	if bar.size.x>0.1:
+		_enamel(bar,ICE,JADE.darkened(0.31),3)
+	_text("Lv.%d" % b.level,at+Vector2(381,73),20,ICE,true,false,4)
 
 func _slots(at: Vector2, in_shop: bool, span := 102.0, cooldown := false) -> void:
 	var b := w.gear
-	var tray := Rect2(at-Vector2(span*3+6,span*0.48),Vector2(span*6+12,span*0.96))
 	if cooldown:
-		for side in [-1,1]:
-			_wing(at+Vector2(side*(span*3),-2),side,0.75)
-			_knot(at+Vector2(side*(span*3+27),19),0.73)
-	_panel(tray,Color("123233"),GOLD if cooldown else EDGE)
+		_glow(at,Vector2(span*9,209),Color("030919ab"))
 	for i in 6:
 		var p := at+Vector2((i-2.5)*span,0)
-		var r := Rect2(p-Vector2(span-6,span*0.79)/2,Vector2(span-6,span*0.79))
+		var r := Rect2(p-Vector2(span-8,span*0.79)/2,Vector2(span-8,span*0.79))
 		var full := i < b.guns.size()
 		var on := in_shop and full and (_zone(r,"slot",i) or selected == i)
 		var match_gun := full and in_shop and b.pair(i)>=0
 		var preview := in_shop and i==preview_slot
-		var trim := JADE if on or preview or match_gun else (GOLD if full else Color("304c51"))
-		_panel(r,Color("145552") if on or preview else Color("092929"),trim,3 if full else 1.5)
+		var trim := JADE if on or preview or match_gun else (SILK if full else Color("73838eaa"))
+		_cut(r,Color("0f474e") if on or preview else (Color("081120df") if full or not cooldown else Color("08112087")),10)
+		_border(r,trim,10,2.6 if on else 1.5)
+		if on:
+			_clover(Vector2(p.x,r.end.y),JADE,0.84)
 		if full:
 			var g := b.guns[i]
 			_glow(p,Vector2(span*0.94,span*0.68),Color(TONES[g.kind],0.17))
-			_weapon(p-Vector2(0,3),g.kind,span*0.82)
+			_weapon(p-Vector2(0,5 if cooldown else 1),g.kind,span*0.83)
 			if in_shop or g.rank > 0:
-				_text(["I","II","III"][g.rank],r.position+Vector2(17,16),18,LIGHT,true,false,4)
+				_text(["I","II","III"][g.rank],r.position+Vector2(17,15),18,LIGHT if g.rank<2 else GOLD,true,false,4)
 			if preview:
 				_text("→"+Build.STARS[g.rank+1],r.end-Vector2(28,16),19,JADE,false,false,4)
 			if match_gun:
 				_text("合",Vector2(r.end.x-15,r.position.y+16),16,JADE,false,false,4)
 			if cooldown:
 				var f := clampf(1.0-g.cooldown/b.interval(g),0,1)
-				_meter(Rect2(r.position.x+11,r.end.y-15,r.size.x-22,9),f,JADE)
+				for j in 6:
+					var offset := j-2.5
+					var a := p+Vector2(offset*12,30.0-0.53*offset*offset)
+					var b_pos := a+Vector2(10.0,-offset*0.92)
+					var progress := clampf(f*6-j,0,1)
+					draw_line(a-Vector2(5,0),b_pos-Vector2(5,0),Color("435664"),4.6,true)
+					if progress>0:
+						draw_line(a-Vector2(5,0),a.lerp(b_pos,progress)-Vector2(5,0),JADE,4.6,true)
 		elif preview:
 			var opacity := 0.6+0.14*sin(clock*6) if room_motion else 0.72
 			draw_texture_rect(ICONS[pointed],Rect2(p-Vector2(47,31),Vector2(94,62)),false,Color(1,1,1,opacity))
 			_text("+",r.end-Vector2(17,18),27,JADE,true,false,4)
 		else:
-			_text("+",p,26,Color("537370"),true)
+			_text("+",p,23,Color("829aa5"),true)
 
 func _avoid_player(dt: float) -> void:
 	if not camera:
@@ -398,22 +350,34 @@ func _fight() -> void:
 		_panel(Rect2(p-Vector2(138,36),Vector2(276,72)),PANEL,JADE,2)
 		_icon(PARTS[module_badge],p-Vector2(92,0),74)
 		_text(Build.MODS[module_badge][0]+" ×"+str(w.gear.modules[module_badge]),p+Vector2(31,0),22,ICE)
-	_panel(Rect2(844,22,232,88),Color("0c3835"),GOLD,5)
-	for x in [844,1076]:
-		_panel(Rect2(x-13,37,26,59),Color("a8211c"),GOLD)
-		_knot(Vector2(x,64),0.97)
+	_glow(Vector2(960,37),Vector2(563,245),Color("020719fc"))
+	var origin := Vector2(960,28)
+	for sign_x in [-1,1]:
+		draw_line(origin+Vector2(79*sign_x,0),origin+Vector2(155*sign_x,0),SILK,1.6)
+		_diamond(origin+Vector2(159*sign_x,0),3.0,SILK)
+		for j in 2:
+			_coin_moon(origin+Vector2(sign_x*(30+28*j),0),9.6-j*1.4,Color(SILK,0.88),sign_x*(0.42+0.29*j))
+	_glow(origin,Vector2(65,61),Color("ffc4566d"))
+	draw_circle(origin,13,SILK,true,-1,true)
+	draw_circle(origin,10.6,Color("fff4cf"),false,1.5,true)
 	var count := ceili(w.remaining())
 	if w.wave==World.DURATION.size()-1 or (count==0 and w.boss):
-		_text("终战" if w.wave==World.DURATION.size()-1 else "击败精英",Vector2(960,54),32,GOLD)
+		_text("终战" if w.wave==World.DURATION.size()-1 else "击败精英",Vector2(960,64),32,GOLD,false,false,6)
 	else:
-		_text("%02d:%02d" % [count/60,count%60],Vector2(960,55),45,LIGHT if count>5 else RED,true)
-	_text("第 %d / %d 波" % [w.wave+1,World.DURATION.size()],Vector2(960,93),19,JADE)
-	_panel(Rect2(1662,28,153,68),Color("0c3835"),GOLD,4)
+		_text("%02d:%02d" % [count/60,count%60],Vector2(960,63),42,LIGHT if count>5 else RED,true,false,6)
+	_text("第 %d / %d 波" % [w.wave+1,World.DURATION.size()],Vector2(960,98),19,ICE,false,false,5)
+	_glow(Vector2(1785,54),Vector2(436,174),Color("020719df"))
 	_chip(Vector2(1698,62),1.19)
-	_text(str(w.gear.coins),Vector2(1759,62),33,LIGHT,true)
+	_text(str(w.gear.coins),Vector2(1763,62),33,LIGHT,true,false,5)
+	draw_line(Vector2(1811,42),Vector2(1811,81),SILK,1.5)
+	_diamond(Vector2(1811,61),3.4,SILK)
 	if pickup_time>0.0:
 		_text("+%d"%pickup_count,Vector2(1755,119-13*pickup_time),23,JADE,true,false,5)
-	_button(Rect2(1830,29,63,66),"Ⅱ","pause",0,false,true,25)
+	var lit := _zone(Rect2(1830,29,63,66),"pause")
+	for x in [1852,1869]:
+		var r := Rect2(x-5,46,11,32)
+		_cut(r.grow(2),INK,3)
+		_enamel(r,ICE if lit else LIGHT,JADE if lit else SILK,2)
 	if effects and guidance and effects.streak>=5:
 		var age_s := effects.clock-effects.last_break
 		if age_s<0.49 and (not camera or camera.unproject_position(w.player).distance_to(Vector2(1790,179))>176):
@@ -470,45 +434,6 @@ func _fight() -> void:
 		_text(World.Campaign.NAMES[w.wave]+"    /    第 %d 波"%(w.wave+1),at,35,Color(LIGHT,a),false,false,9)
 	_slots(Vector2(960+roundf(tray_offset),1007),false,103,true)
 
-func _title() -> void:
-	var shade := PackedVector2Array([Vector2.ZERO,Vector2(1150,0),Vector2(1040,1080),Vector2(0,1080)])
-	var left := Color("071021f9")
-	var right := Color("01152800")
-	draw_polygon(shade,PackedColorArray([left,right,right,left]))
-	var logo := Rect2(79,108+reveal(0),726,307)
-	draw_texture_rect(LOGO,Rect2(logo.position+Vector2(0,8),logo.size),false,Color(0.01,0.02,0.05,0.69))
-	draw_texture_rect(LOGO,logo,false)
-	if room_motion:
-		_twinkle(logo.position+Vector2(232,251),12+sin(clock*3)*8,LIGHT)
-	_text("VOXEL  ROGUELITE:  VOIDFIRE",Vector2(427,454),34,GOLD,true,false,6)
-	_panel(Rect2(96,515,641,309),Color("071a27"),EDGE,3)
-	_mount(Rect2(96,515,641,309),BRASS,42)
-	_text("选择初始武器",Vector2(120,568),27,LIGHT,false,true,6)
-	_text("月面夜市    /    守住 %d 波" % World.DURATION.size(),Vector2(443,568),23,DIM,false,true,5)
-	for i in 3:
-		var r := Rect2(120+i*202,607,186,125)
-		var on := _zone(r,"start_gun",i)
-		if on and room_motion:
-			r.position.y -= 4*focus_time
-		_panel(r,Color("155256") if starting==i else PLATE,JADE if on else (GOLD if starting==i else Color("446167")))
-		_glow(r.get_center(),Vector2(166,111),Color(TONES[i],0.26))
-		_weapon(r.get_center(),i,152.0 if on else 141.0)
-		if starting==i: _mount(r,GOLD,35)
-		_text(str(i+1),r.position+Vector2(18,21),20,DIM,true)
-	var show := starting
-	for i in 3:
-		if mouse_key=="start_gun"+str(i):
-			show = i
-	_text(Build.WEAPONS[show][0],Vector2(129,774),27,TONES[show],false,true,4)
-	var opener := ["连射推敌，适合边走边打","引敌排成一线，蓄力贯穿","优先炸远敌，首轮补近防"]
-	_text(opener[show],Vector2(286,774),24,LIGHT,false,true,4)
-	_button(Rect2(120,840,389,88),"开始战斗   ↵","start",0,true,true,34)
-	_button(Rect2(526,840,185,88),"退出","exit")
-	_text("WASD / 方向键移动   ·   自动开火   ·   滚轮缩放   ·   Tab 全景",Vector2(120,989),24,LIGHT,false,true,5)
-	_button(Rect2(1665,38,208,55),"声音  "+("关" if mute else "开"),"mute",0,false,true,22)
-	_text("v"+version,Vector2(1829,1021),21,DIM,true,false,4)
-
-
 func _upgrade() -> void:
 	_night()
 	_festival()
@@ -533,7 +458,7 @@ func _upgrade() -> void:
 		if lit or focus:
 			_cut(r.grow(7),Color(rim,0.24),24)
 			_glow(p-Vector2(0,275),Vector2(550,140),Color(rim,0.66))
-		_enamel(r.grow(-9),hue.darkened(0.83),hue.darkened(0.93),34)
+		_enamel(r.grow(-3),Color("1a2d41").lerp(hue.darkened(0.75),0.42),Color("071124"),17)
 		_frame(r,lit,focus)
 		_glow(p-Vector2(0,113),Vector2(453,349),Color(hue,0.48))
 		_pad(p-Vector2(0,6),232,hue)
@@ -556,7 +481,8 @@ func _upgrade() -> void:
 		_text(str(i+1),p+Vector2(0,277),34,INK,true)
 		if room_motion and (lit or focus):
 			_twinkle(p+Vector2(92,-224),7+sin(clock*5)*4,LIGHT)
-	_panel(Rect2(292,881,1336,145),Color("071e24"),BRASS)
+	_cut(Rect2(292,881,1336,145),LACQUER,18)
+	_border(Rect2(292,881,1336,145),Color("ab905d"),18)
 	_health(Vector2(325,895))
 	_text("已装备",Vector2(888,951),26,LIGHT)
 	_slots(Vector2(1286,952),false,98)
@@ -570,7 +496,7 @@ func _goods(i: int, r: Rect2) -> void:
 	var lit := r.has_point(pointer) or keyboard in ["buy"+str(i),"lock"+str(i),"fuse"+str(i)]
 	if id < 0:
 		_panel(r.grow(-7),Color("09151e"),Color("34484b"))
-		draw_texture_rect(CASING,r.grow(6),false,Color(0.44,0.49,0.48))
+		_border(r.grow(-4),Color("43505b"),16)
 		if stamps[i]>=0:
 			draw_set_transform(p-Vector2(0,56))
 			if stamps[i]<GUN_COUNT:
@@ -598,8 +524,13 @@ func _goods(i: int, r: Rect2) -> void:
 		pointed = id
 		if gun and possible and gap<=0:
 			preview_slot = match_index if fusion else b.guns.size()
-	_enamel(r.grow(-8),Color("0e4345") if lit else Color("0b3032"),Color("07121a"),30)
+	_enamel(r.grow(-3),Color("12363d") if lit else (Color("352821") if b.locked[i] else Color("132237")),Color("071123"),17)
 	_frame(r,lit,b.locked[i] or match_index>=0)
+	for side in [-1,1]:
+		_waves(p+Vector2(184*side,-11),1.2,Color(SILK,0.12),-side)
+	if b.locked[i]:
+		_glow(p-Vector2(98,134),Vector2(236,226),Color("ffc26b54"))
+		_coin_moon(p-Vector2(98,134),60,Color("ffd99645"))
 	_glow(p-Vector2(0,98),Vector2(380,244),Color(hue,0.27))
 	_pad(p-Vector2(0,14),214,hue)
 	var y: float = p.y-91-(sin(clock*2+i)*3+6*(1-fade) if room_motion else 0)
@@ -641,9 +572,8 @@ func _shop() -> void:
 	_festival()
 	var b := w.gear
 	_sign(Vector2(360,100),"夜市补给",437,57)
-	_clerk(Vector2(710,100),187)
-	_enamel(Rect2(621,169,177,12),GOLD,BRASS,5)
-	_glow(Vector2(710,170),Vector2(282,22),Color(1,0.56,0.11,0.82))
+	_clerk(Vector2(692,101),175)
+	_rule(Vector2(611,165),161)
 	_text("第 %d 波完成" % (w.wave+1),Vector2(832,80),32,LIGHT,false,true,6)
 	_text("击破 %d    ·    电池已回收" % w.wave_kills,Vector2(832,120),22,DIM,false,true,4)
 	for mark in World.DURATION.size():
@@ -656,7 +586,8 @@ func _shop() -> void:
 			draw_rect(Rect2(at-Vector2(7,2),Vector2(14,4)),tint)
 		if mark == w.wave+1:
 			draw_circle(at,9+sin(clock*5),LIGHT,false,1.5,true)
-	_panel(Rect2(1255,63,209,84),Color("0d3932"),GOLD,4)
+	_cut(Rect2(1255,63,209,84),INK,15)
+	_border(Rect2(1255,63,209,84),EDGE,15)
 	_chip(Vector2(1307,106),1.54)
 	_text(str(b.coins),Vector2(1392,106),42,JADE,true)
 	var refresh := "刷新  [R]   −%d" % b.reroll_cost
@@ -668,8 +599,9 @@ func _shop() -> void:
 	for i in b.offers.size():
 		var r := Rect2(111+i*430,196,408,533)
 		_goods(i,r)
-	_panel(Rect2(111,763,1698,242),Color("0a2427"),BRASS,4)
-	_mount(Rect2(111,763,1698,242),GOLD,53)
+	_enamel(Rect2(111,763,1698,242),Color("142538"),Color("081425"),18)
+	_border(Rect2(111,763,1698,242),Color("b39a6d"),18)
+	_edging(Rect2(111,763,1698,242),SILK)
 	_text("已装备    %d / 6" % b.guns.size(),Vector2(156,815),29,LIGHT,false,true)
 	_button(Rect2(559,789,269,50),"撤回交易   Ctrl+Z","undo",0,false,not b.undo_state.is_empty(),21)
 	_slots(Vector2(493,916),true,112)
@@ -750,8 +682,9 @@ func _shop() -> void:
 
 func _pause() -> void:
 	var b := w.gear
-	_panel(Rect2(177,138,1566,802),Color("081c27"),BRASS,5)
-	_mount(Rect2(177,138,1566,802),GOLD,67)
+	_enamel(Rect2(177,138,1566,802),Color("12253a"),Color("081327"),21)
+	_border(Rect2(177,138,1566,802),SILK,21)
+	_edging(Rect2(177,138,1566,802),SILK)
 	_sign(Vector2(960,141),"战斗暂停",420,52)
 	_health(Vector2(265,250))
 	_text(World.Campaign.NAMES[w.wave]+"   /   第 %d 波" % (w.wave+1),Vector2(932,276),24,GOLD)
@@ -763,13 +696,16 @@ func _pause() -> void:
 	var review := part_detail
 	var installed: Array[int] = []
 	for id in b.modules.size():
-		if b.modules[id]<=0:
-			continue
+		if b.modules[id]>0:
+			installed.append(id)
+	var pages := ceili(installed.size()/16.0)
+	detail_page = clampi(detail_page,0,maxi(0,pages-1))
+	installed = installed.slice(detail_page*16,detail_page*16+16)
+	for id in installed:
 		var r := Rect2(271+(slot%8)*102,615+(slot/8)*81,94,77)
 		var hovered := _zone(r,"review",id)
 		if hovered or review < 0:
 			review = id
-		installed.append(id)
 		slot += 1
 	# Resolve hover and keyboard focus before drawing any fallback selection.
 	slot = 0
@@ -783,7 +719,10 @@ func _pause() -> void:
 		_text(Build.MODS[review][0]+"   ·   "+Build.MODS[review][1],Vector2(677,815),25,LIGHT)
 	else:
 		_text("拾取电池，升级后选择强化",Vector2(677,684),26,DIM)
-	_text("全枪首击  %.1f    ·    理论频率  %s" % [b.volley(),Advice.stat(b,0,false)],Vector2(677,880),23,DIM)
+	if pages>1:
+		_page_keys(Vector2(456,881),detail_page,pages,"details")
+	var x := 874 if pages>1 else 677
+	_text("首击合计 %.1f    ·    合计 %s" % [b.volley(),Advice.stat(b,0,false)],Vector2(x,880),22,DIM)
 	_button(Rect2(1190,246,450,79),"继续战斗","pause",0,true,true,31)
 	_button(Rect2(1190,349,450,63),"声音     "+("关" if mute else "开"),"mute")
 	_button(Rect2(1190,429,450,63),"画质     "+("流畅" if soft else "精致"),"quality")
@@ -798,51 +737,53 @@ func _ending() -> void:
 	_night()
 	var win := w.phase==World.Phase.CLEARED
 	_festival()
-	if win:
-		_celebration()
 	var b := w.gear
 	var elapsed := floori(w.elapsed)
-	_panel(Rect2(285,166,1350,784),Color("0a2025"),GOLD,6)
-	_mount(Rect2(285,166,1350,784),GOLD,70)
-	_sign(Vector2(960,147),"夜市守住了" if win else "机甲离线",574,62)
-	if win:
-		_clerk(Vector2(479,315),239)
-	else:
-		_icon(FOES[maxi(0,w.last_hit)],Vector2(480,314),164)
-	for i in 3:
-		var x := 768+i*306
-		_text(["击破","战斗时长","等级"][i],Vector2(x,266),24,DIM)
-		_text([str(b.kills),"%02d:%02d"%[elapsed/60,elapsed%60],str(b.level)][i],Vector2(x,331),52,LIGHT,true)
-	draw_line(Vector2(363,412),Vector2(1557,412),BRASS,2)
-	_panel(Rect2(836,389,248,47),PANEL,GOLD)
+	var tone := JADE if win else SILK
 	var total := b.total_damage()
-	_text("有效伤害  %d" % roundi(total),Vector2(960,413),23,GOLD)
 	var active := Build.WEAPONS.keys().filter(func(id): return b.damage_for(id)>0.0)
 	active.sort_custom(func(a,c): return b.damage_for(a)>b.damage_for(c))
+	var bounds := Rect2(752,126,1010,658)
+	_enamel(bounds,Color("0e1d33e9"),Color("081526ee"),23)
+	_border(bounds,Color("b19463"),23)
+	_edging(bounds,SILK)
+	if win:
+		_celebration()
+	_glow(Vector2(440,453),Vector2(716,630),Color(tone,0.21))
+	draw_arc(Vector2(440,449),217,0,TAU,96,Color(tone,0.23),2,true)
+	draw_arc(Vector2(440,449),226,-1.8,3.85,89,Color(tone,0.39),1.6,true)
+	_glow(Vector2(440,668),Vector2(480,58),Color(tone,0.46))
+	_portrait(Rect2(71,196,738,492))
+	_text("守卫成功" if win else "机甲离线",Vector2(440,143),62,SILK,false,false,6)
+	_rule(Vector2(278,209),324,Color(SILK,0.86))
+	var cause: String = "击败蚀日金乌" if win else (Advice.HAZARDS[w.last_hit] if w.last_hit>=0 else World.Campaign.NAMES[w.wave])
+	_text("第 %d 波    ·    "%(w.wave+1)+cause,Vector2(440,729),29,tone,false,false,4)
+	if not win and w.last_hit>=0:
+		_text(Advice.HINTS[w.last_hit],Vector2(440,774),21,LIGHT,false,false,5)
+	for i in 4:
+		var x := 893+i*243
+		_text(["击破","战斗时长","等级","有效伤害"][i],Vector2(x,195),23,VELLUM)
+		_text([str(b.kills),"%02d:%02d"%[elapsed/60,elapsed%60],str(b.level),str(roundi(total))][i],Vector2(x,252),44,LIGHT,true)
+	_rule(Vector2(814,310),888)
 	if active.is_empty():
-		_text("本局尚未命中",Vector2(960,571),27,DIM)
-	var dual := active.size()>5
-	var rows := ceili(active.size()/2.0) if dual else active.size()
-	var gap := minf(85,268.0/maxi(rows,1))
-	for j in active.size():
-		var i: int = active[j]
-		var x := 377 if not dual else 356+int(j/rows)*621
-		var y := 578.0+(j%rows-(rows-1)*0.5)*gap
+		_text("本局尚未命中",Vector2(1257,529),27,DIM)
+	var pages := ceili(active.size()/6.0)
+	result_page = clampi(result_page,0,maxi(0,pages-1))
+	var part := active.slice(6*result_page,6*result_page+6)
+	for j in part.size():
+		var i: int = part[j]
+		var y := 365+j*61
 		var share := b.damage_for(i)/total
-		_weapon(Vector2(x+43,y),i,minf(105.0,gap*1.55))
-		_text(Build.WEAPONS[i][0],Vector2(x+(147 if dual else 191),y),21 if dual else 24)
+		_weapon(Vector2(859,y),i,91.0)
+		_text(Build.WEAPONS[i][0],Vector2(998,y),22,LIGHT)
 		var progress := smoothstep(0.044*j,0.39+0.044*j,age) if room_motion else 1.0
-		_meter(Rect2(x+(210 if dual else 280),y-9,181 if dual else 567,18),share*progress,TONES[i])
-		_text(str(roundi(b.damage_for(i))),Vector2(x+(456 if dual else 971),y),24,LIGHT,true)
-		_text("%.1f%%"%(share*100),Vector2(x+(557 if dual else 1114),y),22,TONES[i],true)
-	if not win:
-		var cause: String = Advice.HAZARDS[w.last_hit]+"   ·   "+Advice.HINTS[w.last_hit] if w.last_hit>=0 else World.Campaign.NAMES[w.wave]
-		_text("第 %d 波   /   " % (w.wave+1) + cause,Vector2(960,749),25,GOLD)
-	else:
-		_text("守住全部 %d 波，蚀日金乌已击败" % World.DURATION.size(),Vector2(960,749),25,JADE)
-	_slots(Vector2(684,854),false,100)
-	_button(Rect2(1046,813,260,80),"再来一局   ↵" if win else "重试本局   ↵","retry",0,true,true,28)
-	_button(Rect2(1331,813,213,80),"返回首页","home")
+		_meter(Rect2(1092,y-7,344,14),share*progress,TONES[i])
+		_text(str(roundi(b.damage_for(i))),Vector2(1521,y),24,LIGHT,true)
+		_text("%.1f%%"%(share*100),Vector2(1652,y),22,TONES[i].lightened(0.25),true)
+	_page_keys(Vector2(1257,733),result_page,pages,"ledger")
+	_slots(Vector2(538,903),false,116)
+	_button(Rect2(1000,856,418,94),"再来一局   ›" if win else "重试本局   ›","retry",0,true,true,33)
+	_button(Rect2(1444,856,309,94),"返回首页","home",0,false,true,29)
 
 func _draw() -> void:
 	zones.clear()
@@ -850,7 +791,10 @@ func _draw() -> void:
 	if not w:
 		return
 	if menu:
-		_title()
+		if book:
+			_library()
+		else:
+			_title()
 	elif pause:
 		draw_rect(VIEW,Color(0.012,0.022,0.055,0.52+0.22*fade))
 		_pause()

@@ -139,6 +139,8 @@ func act(key: String, n := 0) -> void:
 	if key not in ["mute","buy","choice","merge","sell","refresh","fuse","undo","lock"]:
 		sound.cue("click")
 	match key:
+		"browse":
+			return
 		"start_gun":
 			ui.starting = n
 			_home()
@@ -262,6 +264,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	elif code==KEY_M:
 		act("mute")
+	elif ui.menu and ui.book:
+		return
 	elif not ui.menu and w.phase==World.Phase.SHOP and code==KEY_Z and event.ctrl_pressed:
 		act("undo")
 	elif not ui.menu and w.phase==World.Phase.SHOP and code==KEY_R:
@@ -311,6 +315,10 @@ func _process(dt: float) -> void:
 	var active := not ui.pause and w.phase==World.Phase.FIGHT
 	sound.dim = ui.pause or w.phase==World.Phase.CHOICE
 	var frame_delta := minf(dt,0.1) if active and hit_stop<=0 else 0.0
-	field.update(frame_delta)
+	var hide_stage := ui.book if ui.menu else w.phase!=World.Phase.FIGHT
+	if get_viewport().disable_3d!=hide_stage:
+		get_viewport().disable_3d = hide_stage
+	if not hide_stage:
+		field.update(frame_delta)
 	if replay:
 		replay.measure()

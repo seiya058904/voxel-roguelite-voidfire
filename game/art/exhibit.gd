@@ -1,0 +1,186 @@
+extends SubViewport
+## A single, isolated booth. It owns no combat objects, timers or random stream.
+const Gun := preload("weapon.gd")
+const Part := preload("modules.gd")
+const Foe := preload("foe.gd")
+const Panda := preload("panda.gd")
+enum Subject { WEAPON, MODULE, ENEMY, RESULT }
+var lens := Camera3D.new()
+var model: Node3D
+var t := 0.0
+var identity := Vector3i(-1,-1,-1)
+var turn := 0.0
+var pitch := 0.0
+var inertial := 0.0
+var touch := false
+var resting := false
+var yaw := 0.0
+var elevation := 0.0
+var anchor := Vector3.ZERO
+var span := Vector3.ZERO
+var home_size := 0.0
+
+func _init() -> void:
+	size = Vector2i(768,512)
+	transparent_bg = true
+	own_world_3d = true
+	msaa_3d = Viewport.MSAA_4X
+	render_target_update_mode = UPDATE_DISABLED
+	add_child(lens)
+	lens.projection = Camera3D.PROJECTION_ORTHOGONAL
+	lens.far = 44
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color.TRANSPARENT
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("ccdfff")
+	env.ambient_light_energy = 0.48
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 4.1
+	env.ssao_enabled = true
+	env.ssao_radius = 0.24
+	env.ssao_intensity = 2.8
+	env.ssao_light_affect = 0.51
+	lens.environment = env
+
+func _ready() -> void:
+	_light(Vector3(4,7,5),Color("ffe7c1"),1.85,true)
+	_light(Vector3(-7,2,3),Color("ffceda"),0.67)
+	_light(Vector3(-3,5,-6),Color("a3e8ff"),1.38)
+	_light(Vector3(4,1,-5),Color("ffae67"),1.21)
+
+func _light(at: Vector3,tint: Color,power: float,shadow := false) -> void:
+	var light := DirectionalLight3D.new()
+	add_child(light)
+	light.look_at_from_position(at,Vector3.ZERO)
+	light.light_color = tint
+	light.light_energy = power
+	light.shadow_enabled = shadow
+	light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	light.directional_shadow_max_distance = 25
+	light.shadow_normal_bias = 0.23
+	light.shadow_bias = 0.006
+
+func retire() -> void:
+	if not model:
+		return
+	model.queue_free()
+	model = null
+	identity = Vector3i(-1,-1,-1)
+	touch = false
+	render_target_update_mode = UPDATE_DISABLED
+
+func select(subject: int, id: int, grade: int) -> void:
+	if identity == Vector3i(subject,id,grade):
+		return
+	var same := identity.x == subject and identity.y == id
+	retire()
+	identity = Vector3i(subject,id,grade)
+	t = 0.0
+	if not same:
+		reset_angle()
+	match subject:
+		Subject.WEAPON:
+			var gun := Gun.new(id)
+			gun.set_rank(grade)
+			model = gun
+			yaw = -0.994
+			elevation = 0.49 if id in [3,9] else 0.244
+		Subject.MODULE:
+			model = Part.new(id)
+			yaw = -0.41
+			elevation = 0.27
+		Subject.ENEMY:
+			model = Foe.new(id)
+			yaw = -0.374
+			elevation = 0.216
+		Subject.RESULT:
+			model = Panda.new()
+			yaw = 0.273
+			elevation = 0.08
+	add_child(model)
+	_fit()
+	render_target_update_mode = UPDATE_ALWAYS
+
+func _fit() -> void:
+	# The frame must survive rotation and anticipation. Use the whole assembly,
+	# including silk, muzzles and the broadest pair of wings.
+	var bounds := AABB()
+	var first := true
+	var parts := model.find_children("*","MeshInstance3D",true,false)
+	for sample in (4 if model is Gun else 1):
+		if model is Gun:
+			model.pose(sample*0.31,1.0 if sample==1 else 0.0,1.0 if sample==2 else 0.0)
+		for part: MeshInstance3D in parts:
+			if not part.is_visible_in_tree() or not part.mesh:
+				continue
+			var box := part.global_transform * part.get_aabb()
+			bounds = box if first else bounds.merge(box)
+			first = false
+	anchor = bounds.get_center()
+	span = bounds.size
+	home_size = maxf(span.y*1.40,maxf(span.z,span.x)*0.90)
+	if model is Gun:
+		home_size = maxf(home_size,span.y*1.12+0.71*sin(elevation)+0.15)
+		if identity.z==2:
+			anchor.y += 0.084
+			home_size *= 1.088
+	if model is Foe:
+		anchor.y += 0.10
+		home_size = maxf(home_size,span.y+0.68)
+		if model._solar:
+			anchor = Vector3(0,3.46,0)
+			home_size = 8.08
+	if identity.x == Subject.RESULT:
+		home_size = 4.74
+		anchor = Vector3(0,1.97 if identity.y == 1 else 1.52,0)
+	lens.size = home_size
+
+func reset_angle() -> void:
+	pitch = 0
+	turn = 0
+	inertial = 0
+	resting = false
+	touch = false
+
+func swivel(delta: Vector2) -> void:
+	turn += delta.x*0.008
+	inertial = clampf(delta.x*0.34,-2.8,2.8)
+	pitch = clampf(pitch+delta.y*0.004,-0.68,0.68)
+	resting = true
+
+func animate(dt: float, moving: bool) -> void:
+	if not model:
+		return
+	t += dt
+	var play := t if moving else 1.04
+	var idle := 0.0 if resting or touch or not moving else 0.17*sin(t*0.98)
+	if not touch and moving:
+		turn += inertial*dt
+		inertial *= exp(-dt*8.0)
+	model.rotation.y = yaw + turn + idle
+	var theta := elevation+pitch
+	var center := model.basis*anchor
+	if resting:
+		var c := absf(cos(model.rotation.y))
+		var s := absf(sin(model.rotation.y))
+		var vertical := span.y*cos(theta)+(span.x*s+span.z*c)*absf(sin(theta))
+		lens.size = maxf(home_size,maxf(vertical,(span.x*c+span.z*s)/size.aspect())*1.11)
+	else:
+		lens.size = home_size
+	lens.look_at_from_position(center+Vector3(0,sin(theta),cos(theta))*15,center)
+	if model is Gun:
+		var phase := fmod(play,2.26)
+		var kick := 1.0-smoothstep(0.0,0.39,phase) if moving else 0.0
+		model.pose(play,kick,smoothstep(1.30,2.26,phase))
+	elif model is Foe:
+		var cycle := fmod(play,3.61)
+		var wind := smoothstep(1.54,2.4,cycle) if cycle<2.4 else 0.0
+		model.pose(play+1.54,wind,0.0,true,identity.z)
+	elif model is Panda:
+		var lift: float = model.finish_pose(play,identity.y == 1)
+		model.position.y += lift
+		for foot in model.pads:
+			foot.position.y += lift*(1.0/0.682-1.0)
+	else:
+		model.position.y = 0.036*sin(play*2.3)
