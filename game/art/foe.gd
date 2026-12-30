@@ -1,0 +1,88 @@
+extends Node3D
+## Feet at Y=0, local +Z toward the player. Geometry is immutable across spawns.
+
+const Parts := preload("foe_mesh.gd")
+const Motion := preload("foe_motion.gdshader")
+const NAMES := [
+	&"ClockworkMouse", &"SteamBun", &"Saucer", &"Lion", &"Hare", &"Lantern", &"ShearFish",
+	&"Parasol", &"Censer", &"Crab", &"Rattle", &"Fox", &"BellKeeper", &"SolarCrow"
+]
+
+static var meshes: Dictionary[int, ArrayMesh] = {}
+static var enamel: ShaderMaterial
+
+var body := MeshInstance3D.new()
+var _previous := 0.0
+var _released := -10.0
+var _slam := false
+var _surface := Vector4.ZERO
+var _small := true
+var _solar := false
+var _fold := 0.0
+var _held_time := 0.0
+var _last_time := -1.0
+
+
+func _init(kind: int = 0) -> void:
+	_small = not preload("res://battle/encounter.gd").is_elite(kind)
+	_solar = kind==preload("res://battle/encounter.gd").FINAL
+	if not meshes.has(kind):
+		meshes[kind] = Parts.new().build(kind)
+	if not enamel:
+		enamel = ShaderMaterial.new()
+		enamel.shader = Motion
+	body.name = NAMES[kind]
+	body.mesh = meshes[kind]
+	body.material_override = enamel
+	body.extra_cull_margin = 1.85 if kind >= 11 else (0.8 if kind == 3 else 0.4)
+	add_child(body)
+
+
+func reset_pose() -> void:
+	_previous = 0.0
+	_released = -10.0
+	_held_time = 0.0
+	if _fold != 0.0:
+		_fold = 0.0
+		body.set_instance_shader_parameter(&"fold",0.0)
+	# Keep the old parameter cache until pose compares it to the new enemy.
+	pose(0.0,0.0,0.0)
+	_last_time = -1.0
+
+
+func protect_player(player: Vector3,eye: Vector3) -> void:
+	# Fold the halo towards the crow's back when it is between the camera
+	# and the player. The projected distance is independent of camera zoom.
+	var delta := position-player
+	var up := Vector3(0,eye.z,-eye.y).normalized()
+	var across := Vector2(delta.x,delta.dot(up)+2.43)
+	var amount := smoothstep(0.45,1.88,delta.z)*(1.0-smoothstep(1.77,3.76,across.length()))
+	if not is_equal_approx(amount,_fold):
+		_fold = amount
+		body.set_instance_shader_parameter(&"fold",amount)
+
+
+func pose(t: float, windup: float, flash: float, slam := false, tier := 0, guard := 0.0,
+		frozen := 0.0, shed := 0.0) -> void:
+	# Hold ordinary footsteps while immobilised. Locked attacks keep ticking.
+	if _small and frozen > 0.0 and windup == 0.0 and _last_time >= 0.0:
+		_held_time += maxf(0.0,t-_last_time)
+	_last_time = t
+	# The final beat of a telegraph drives the jaw snap, stomp and barrel kick.
+	if t < _released:
+		_released = -10.0
+	if _previous > 0.55 and windup < 0.1:
+		_released = t
+	if _slam != slam:
+		_slam = slam
+		body.set_instance_shader_parameter(&"slam", slam)
+	var phase := float(tier)
+	if _solar and tier>0 and shed<=0.0:
+		phase -= smoothstep(0.23,0.93,guard)
+	var status := Vector4(phase,clampf(guard*4.0,0.0,1.0),clampf(frozen*7.0,0.0,1.0),shed)
+	if _surface != status:
+		_surface = status
+		body.set_instance_shader_parameter(&"status", status)
+	_previous = windup
+	var elapsed := minf(1.0, t - _released)
+	body.set_instance_shader_parameter(&"motion", Vector4(t-_held_time, windup, flash, elapsed))

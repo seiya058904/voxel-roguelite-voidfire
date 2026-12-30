@@ -1,0 +1,300 @@
+extends Node3D
+const World := preload("world.gd")
+const Build := preload("build.gd")
+const Market := preload("res://art/market.gd")
+const Panda := preload("res://art/panda.gd")
+const Weapon := preload("res://art/weapon.gd")
+const Foe := preload("res://art/foe.gd")
+const Effects := preload("effects.gd")
+const EYE := Vector3(0,20,19)
+const DEFAULT_VIEW := 24.6
+const FAR_VIEW := 41.6
+const CLOSE_VIEW := 17.0
+
+var camera := Camera3D.new()
+var market := Market.new()
+var actor := Node3D.new()
+var panda := Panda.new()
+var effects := Effects.new()
+var afterglow := preload("res://art/afterglow.gd").new()
+var recoil := Vector3.ZERO
+var recoil_speed := Vector3.ZERO
+var root := Node3D.new()
+var w: World
+var focus := World.START
+var view := DEFAULT_VIEW
+var run_time := 0.0
+var strength := 1.0
+var menu := true
+var units: Dictionary = {}
+var reserve: Dictionary[int, Array] = {}
+var markers: Dictionary = {}
+var barrels: Dictionary = {}
+var plane := PlaneMesh.new()
+var indicator := ShaderMaterial.new()
+var wobble := 0.0
+var last_step := -1.0
+var last_final := -1.0
+var refresh_scene := true
+var fall: Foe
+var fall_center := Vector3.ZERO
+var lead := Vector3.ZERO
+var pivot_angle := 0.0
+var rack_origin := Vector3.ZERO
+
+func _ready() -> void:
+	market.setup(World.ARENA.x,World.ARENA.y)
+	add_child(market)
+	add_child(camera)
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.far = 150
+	camera.size = view
+	actor.add_child(panda)
+	actor.scale = Vector3.ONE*0.682
+	add_child(actor)
+	add_child(root)
+	add_child(effects)
+	add_child(afterglow)
+	var eye := EYE.normalized()
+	afterglow.eye = Basis(Vector3.RIGHT,eye.cross(Vector3.RIGHT),eye)
+	indicator.shader = preload("res://art/warning.gdshader")
+	plane.size = Vector2.ONE
+	plane.material = indicator
+	Weapon.warmup()
+	for i in World.Encounter.NAMES.size():
+		var model := Foe.new(i)
+		model.visible = false
+		add_child(model)
+		reserve[i] = [model]
+
+func quality(low: bool) -> void:
+	refresh_scene = true
+	effects.low = low
+	market.atmosphere.ssao_enabled = not low
+	get_viewport().msaa_3d = Viewport.MSAA_2X if low else Viewport.MSAA_4X
+	RenderingServer.directional_shadow_atlas_set_size(2048 if low else 4096,true)
+
+func attach(sim: World, showroom := false) -> void:
+	w = sim
+	last_step = -1.0
+	if fall:
+		fall.queue_free()
+		fall = null
+	menu = showroom
+	lead = Vector3.ZERO
+	rack_origin = w.player
+	pivot_angle = 0.0
+	market.sunset(-1,0.0,true)
+	for model in units.values():
+		model.queue_free()
+	for child in root.get_children():
+		child.queue_free()
+	units.clear()
+	markers.clear()
+	barrels.clear()
+	effects.reset()
+	afterglow.clear()
+	recoil = Vector3.ZERO
+	recoil_speed = Vector3.ZERO
+	actor.position = w.player
+	actor.rotation.y = 0.72
+	actor.rotation.z = 0.0
+	panda.wrists[1].rotation.z = 0.0
+	focus = w.player
+	camera.size = view
+	update(0.0)
+
+const Warning := preload("res://art/foe_warning.gd")
+
+# The solar bird projects radial casts. Bank the wings toward the target
+# without turning them edge-on and hiding the detached pieces of its halo.
+func _yaw(e: World.Enemy) -> float:
+	return e.dir.x*0.61 if e.kind == World.Encounter.FINAL else atan2(e.dir.x,e.dir.z)
+
+func _take(kind: int) -> Foe:
+	var model: Foe
+	if reserve[kind].is_empty():
+		model = Foe.new(kind)
+		add_child(model)
+	else:
+		model = reserve[kind].pop_back()
+		model.visible = true
+	return model
+
+func _return_model(model: Foe, kind: int) -> void:
+	# Store only a short burst of each body. No orphan nodes between runs.
+	if reserve[kind].size()>=8 or World.Encounter.is_elite(kind):
+		model.queue_free()
+		return
+	model.visible = false
+	model.reset_pose()
+	reserve[kind].append(model)
+
+func _enemies(dt: float) -> void:
+	for e in units.keys():
+		if e.hp <= 0 or w.ending or w.final_clock>=0:
+			if e.kind == World.Encounter.FINAL and w.final_clock>=0:
+				fall = units[e]
+				fall_center = e.p
+			else:
+				_return_model(units[e],e.kind)
+			units.erase(e)
+			if markers.has(e):
+				markers[e].queue_free()
+				markers.erase(e)
+	if fall:
+		var t := clampf(w.final_clock/0.80,0.0,1.0)
+		fall.position = fall_center + Vector3.UP*(sin(t*PI)*1.31)
+		fall.rotation.y *= exp(-dt*15)
+		fall.scale = Vector3.ONE*maxf(0.005,1.0-smoothstep(0.47,1.0,t))
+		fall.pose(w.elapsed+w.final_clock,t,0.1+t*0.85,false,2,0.4,0.0,t)
+		if t>=1.0:
+			fall.queue_free()
+			fall = null
+	for e in w.enemies:
+		if not units.has(e):
+			var model := _take(e.kind)
+			model.rotation.y = _yaw(e)
+			units[e] = model
+		var model: Foe = units[e]
+		model.position = e.p + Vector3.UP*e.lift
+		model.rotation.y = lerp_angle(model.rotation.y,_yaw(e),1.0-exp(-dt*17.0))
+		var rise := smoothstep(0.00,0.28,e.age)
+		var body_scale := 1.0 if World.Encounter.is_elite(e.kind) else 0.91
+		model.scale = Vector3.ONE * maxf(0.015,body_scale*rise)
+		if e.kind==World.Encounter.FINAL:
+			rise = smoothstep(0.0,0.63,e.age)
+			model.scale = Vector3.ONE*maxf(0.015,rise)
+			model.rotation.z = -e.dir.x*0.092*sin(e.age*2.4)
+			model.position.y += 4.5*(1.0-rise) + 0.16*sin(e.age*3.3)*rise
+			model.protect_player(w.player,EYE)
+		model.pose(e.age,e.wind,e.flash,e.slam,e.tier,e.guard,e.frozen)
+		Warning.sync(root,markers,e,plane)
+
+func _guns() -> void:
+	for g in barrels.keys():
+		if not w.gear.guns.has(g):
+			barrels[g].queue_free()
+			barrels.erase(g)
+	for i in w.gear.guns.size():
+		var g := w.gear.guns[i]
+		if not barrels.has(g):
+			barrels[g] = Weapon.new(g.kind)
+			root.add_child(barrels[g])
+		var gun: Weapon = barrels[g]
+		gun.position = g.pos - g.aim*g.recoil*(0.155+0.024*g.rank)
+		if absf(g.aim.y) < 0.999:
+			gun.basis = Basis.looking_at(g.aim,Vector3.UP,true)
+		gun.scale = Vector3.ONE*(0.92 + g.rank*0.06)
+		gun.set_rank(g.rank)
+		gun.pose(w.elapsed+0.68*i,g.recoil,g.charge)
+	market.reflect_units(w.gear.guns,w.enemies,w.cells)
+
+func accent(key: String, a: Vector3, b: Vector3, power: float, rank: int) -> void:
+	match key:
+		"critical":
+			afterglow.strike(a,b,power)
+		"break":
+			if World.Encounter.is_elite(int(power)):
+				afterglow.rupture(a,0.0,true,int(power)==World.Encounter.FINAL)
+			elif effects.streak>=6 and effects.streak%6==0:
+				afterglow.rupture(a,1.95,false,false)
+		"burst":
+			afterglow.rupture(a,power,false,false)
+		"rail","scatter","salvo","mortar","round":
+			var kick := (a-b).slide(Vector3.UP).normalized()
+			var force := (0.17 if key=="round" else 1.34) * (1.0+rank*0.41)
+			recoil_speed = (recoil_speed+kick*force).limit_length(4.8)
+
+func _camera(dt: float) -> void:
+	var desired := view
+	if w.boss and w.boss.kind == World.Encounter.FINAL and view<FAR_VIEW-0.05:
+		var glide := 1.0-smoothstep(0.84,1.35,w.boss.age)
+		var span := w.boss.p - w.player
+		# Keep both bodies in frame during entry, especially at close zoom.
+		var fit := maxf((absf(span.x)+7.0)*0.67,(absf(span.z)+10.0)*0.92)
+		desired = maxf(desired-1.85*glide,minf(view+4.8,fit))
+		if w.boss.guard>0.0 and w.boss.tier>0:
+			desired -= sin(PI*minf(1.0,w.boss.guard/0.93))*1.0
+	elif w.final_clock>=0 and view<FAR_VIEW-0.05:
+		desired -= 2.65*sin(PI*clampf(w.final_clock/1.15,0.0,1.0))
+	camera.size = lerpf(camera.size,desired,1.0-exp(-dt*9.0))
+	var x_span := maxf(0.5,World.ARENA.x*0.5+4.0-camera.size*8/9)
+	var z_span := maxf(0.5,World.ARENA.y*0.5+5.7-camera.size*EYE.length()/40.0)
+	var pull := Vector3.ZERO
+	if w.boss:
+		pull = (w.boss.p-w.player).limit_length(15.0)*(0.45 if w.boss.kind==World.Encounter.FINAL else 0.16)
+	elif w.final_clock>=0:
+		pull = (fall_center-w.player)*0.45
+	lead = lead.lerp(w.velocity*0.175,1.0-exp(-dt*12.0))
+	var track := actor.position+pull+lead
+	var at := Vector3(clampf(track.x*0.79,-x_span,x_span),0,clampf(track.z*0.85-1.6,-z_span,z_span))
+	if view>=FAR_VIEW-0.05:
+		at = Vector3(0,0,-2.15)
+	focus = focus.lerp(at,1.0-exp(-dt*8.9))
+	var margin := Vector3(camera.size*0.815,0,camera.size*0.574)
+	focus = focus.clamp(w.player-margin,w.player+margin)
+	# Closed-form critically damped recovery. A six-gun broadside nudges
+	# against the actual shot direction, without locking the player's aim.
+	var spring := recoil_speed+recoil*22.0
+	var falloff := exp(-22.0*dt)
+	recoil = (recoil+spring*dt)*falloff
+	recoil_speed = (recoil_speed-spring*(22.0*dt))*falloff
+	var jitter := (Vector3(sin(wobble*112.0),0,cos(wobble*149.0))*effects.shake+recoil)*strength
+	camera.look_at_from_position(focus+EYE+jitter,focus+jitter)
+
+func update(dt: float) -> void:
+	wobble += dt
+	if menu:
+		_showcase(dt)
+		return
+	market.set_process(dt>0)
+	# A held pose, paused menu or hit stop can reuse the complete last batch.
+	# An advanced simulation, the final animation or a quality change invalidates it.
+	if dt<=0 and w.elapsed==last_step and w.final_clock==last_final and not refresh_scene:
+		return
+	refresh_scene = false
+	last_final = w.final_clock
+	if w.final_clock>=0.0:
+		market.sunset(3,w.final_clock)
+	elif w.boss and w.boss.kind==World.Encounter.FINAL:
+		market.sunset(w.boss.tier,dt)
+	var run := clampf(w.velocity.length()/w.gear.speed(),0,1)
+	run_time += dt * lerpf(0.63,1.67*w.gear.speed()/7.125,run)
+	panda.pose(run_time,run,w.hit_flash)
+	# Interpolate from the previous fixed step without changing shots or AI.
+	if last_step != w.elapsed:
+		rack_origin = w.player-w.velocity*clampf(w.elapsed-last_step,0.0,1.0/60.0) if last_step>=0 else w.player
+	if dt>0 or last_step<0:
+		actor.position = rack_origin.lerp(w.player,Engine.get_physics_interpolation_fraction())
+	var target := atan2(w.facing.x,w.facing.z)
+	pivot_angle = lerpf(pivot_angle,clampf(angle_difference(actor.rotation.y,target),-1.0,1.0)*run,1-exp(-dt*17))
+	actor.rotation.y = lerp_angle(actor.rotation.y,target,1.0-exp(-dt*29.0))
+	actor.rotation.z = -pivot_angle*0.145
+	actor.position.y = sin(w.hit_flash*PI)*0.14
+	if last_step != w.elapsed or w.final_clock>=0.0:
+		var step := 0.0 if last_step<0 else w.elapsed-last_step
+		_enemies(dt if w.final_clock>=0 else step)
+		_guns()
+		last_step = w.elapsed
+	effects.draw_frame(w,dt)
+	afterglow.advance(dt,w.player)
+	_camera(dt)
+
+func _showcase(dt: float) -> void:
+	market.set_process(true)
+	w.elapsed += dt
+	# The title diorama is rendered from the same 3D level, character and guns.
+	var aim := Vector3(23.67,1.81,4.0-World.ARENA.y/2)
+	camera.size = 5.89
+	camera.look_at_from_position(aim+Vector3(0,6.2,22),aim)
+	actor.position = Vector3(25.75,0,4.18-World.ARENA.y/2)
+	actor.rotation.y = -0.44+sin(w.elapsed*0.67)*0.17
+	panda.pose(w.elapsed,0.0)
+	panda.wrists[1].rotation.z = 0.0
+	panda.inspect_gun(w.elapsed)
+	var g := w.gear.guns[0]
+	g.pos = actor.position+Vector3(1.75,1.47+0.072*sin(w.elapsed*3.5),0.0)
+	g.aim = Vector3(-0.77,0.15,0.63).normalized()
+	g.charge = sin(w.elapsed*3)*0.35+0.5
+	_guns()

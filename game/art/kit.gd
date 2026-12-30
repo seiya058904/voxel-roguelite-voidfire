@@ -1,0 +1,114 @@
+extends RefCounted
+## Build a single, flat-shaded mesh per articulated part. Coordinates are local
+## to its pivot. Profiles run counterclockwise in XY and extrude along Z.
+
+const WHITE := Color("fff9ee")
+const PEARL := Color("c0cbe3")
+const BLUE := Color("0047e5")
+const INK := Color("191e35")
+const IRON := Color("323752")
+const STEEL := Color("6c7993")
+const ORANGE := Color("ff5b00")
+const RED := Color("da2104")
+const GOLD := Color("ff9e06")
+const CYAN := Color("32ecff")
+const QUARTER := PI / 2.0
+
+static var enamel: StandardMaterial3D
+var surface := SurfaceTool.new()
+
+
+func _init() -> void:
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if not enamel:
+		enamel = StandardMaterial3D.new()
+		enamel.vertex_color_use_as_albedo = true
+		enamel.vertex_color_is_srgb = true
+		enamel.roughness = 0.37
+		enamel.metallic = 0.06
+
+
+static func pivot(parent: Node3D, label: String, at := Vector3.ZERO) -> Node3D:
+	var node := Node3D.new()
+	node.name = label
+	node.position = at
+	parent.add_child(node)
+	return node
+
+
+static func led(color: Color, power: float) -> StandardMaterial3D:
+	var lamp := StandardMaterial3D.new()
+	lamp.albedo_color = color
+	lamp.emission_enabled = true
+	lamp.emission = color
+	lamp.emission_energy_multiplier = power
+	return lamp
+
+
+func finish(parent: Node3D, label: String, at := Vector3.ZERO, material: Material = null) -> MeshInstance3D:
+	var piece := MeshInstance3D.new()
+	piece.name = label
+	piece.position = at
+	surface.index()
+	piece.mesh = surface.commit()
+	piece.material_override = enamel if material == null else material
+	parent.add_child(piece)
+	return piece
+
+
+func block(at: Vector3, size: Vector3, paint: Color, cut := 0.035,
+		rotation := Vector3.ZERO, bevel := 0.014) -> void:
+	var x := size.x * 0.5
+	var y := size.y * 0.5
+	var c := minf(cut, minf(x, y) * 0.9)
+	var points := PackedVector2Array([
+		Vector2(-x + c, -y), Vector2(x - c, -y), Vector2(x, -y + c), Vector2(x, y - c),
+		Vector2(x - c, y), Vector2(-x + c, y), Vector2(-x, y - c), Vector2(-x, -y + c),
+	])
+	profile(at, points, size.z, paint, rotation, minf(bevel, minf(x, y) * 0.6))
+
+
+func wheel(at: Vector3, radius: float, depth: float, paint: Color,
+		rotation := Vector3.ZERO, sides := 8) -> void:
+	var points := PackedVector2Array()
+	for i in sides:
+		var a := TAU * (i + 0.5) / sides
+		points.append(Vector2(cos(a), sin(a)) * radius)
+	profile(at, points, depth, paint, rotation, minf(0.012, radius * 0.1))
+
+
+func profile(at: Vector3, points: PackedVector2Array, depth: float, paint: Color,
+		rotation := Vector3.ZERO, bevel := 0.012) -> void:
+	var half := depth * 0.5
+	var lip := minf(half * 0.65, bevel)
+	var pose := Transform3D(Basis.from_euler(rotation), at)
+	var rings: Array[PackedVector3Array] = []
+	for i in 4:
+		rings.append(PackedVector3Array())
+	for i in points.size():
+		var p := points[i]
+		var prev := (points[i - 1] - p).normalized()
+		var next := (points[(i + 1) % points.size()] - p).normalized()
+		var inner := p + (prev + next) * lip / (1.0 + prev.dot(next))
+		rings[0].append(pose * Vector3(inner.x, inner.y, -half))
+		rings[1].append(pose * Vector3(p.x, p.y, -half + lip))
+		rings[2].append(pose * Vector3(p.x, p.y, half - lip))
+		rings[3].append(pose * Vector3(inner.x, inner.y, half))
+	surface.set_color(paint)
+	for i in range(1, points.size() - 1):
+		_tri(rings[0][0], rings[0][i + 1], rings[0][i])
+		_tri(rings[3][0], rings[3][i], rings[3][i + 1])
+	for level in 3:
+		var a := rings[level]
+		var b := rings[level + 1]
+		for i in points.size():
+			var j := (i + 1) % points.size()
+			_tri(a[i], a[j], b[j])
+			_tri(a[i], b[j], b[i])
+
+
+func _tri(a: Vector3, b: Vector3, c: Vector3) -> void:
+	surface.set_normal((b - a).cross(c - a).normalized())
+	surface.add_vertex(a)
+	surface.add_vertex(c)
+	surface.add_vertex(b)

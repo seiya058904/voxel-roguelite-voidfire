@@ -1,0 +1,446 @@
+extends RefCounted
+## Immutable, ground-space attack geometry is shared by the renderer, escape
+## advice and hit tests. The only moving hazards are dashes and projectiles.
+enum Form { LANE, DISK, SHOT, SUPPORT, BEAM }
+enum Art { IDLE, DASH, VOLLEY, STOMP, BOMB, RAIN, WARD, PINCER, CALL, FORK, BELLS, SEAL, FEATHER, CORONA }
+const ARTS := ["","冲锋","齐射","震地","引爆","墨雨","护甲","合钳","召援","分光","落钟","日印","金羽","日冕"]
+const NAMES := [
+	"发条鼠","冲锋饭团","巡游飞碟","机械醒狮","疾风兔","爆竹灯","飞剪鱼",
+	"墨雨伞","铜甲鼎","锯钳蟹","拨浪鼓","百面狐","悬钟判官","蚀日金乌"
+]
+const TAGS := [
+	"追击","短冲","远射","冲锋 · 震地","包抄","近爆","扇射",
+	"落弹","护甲","夹击","召援","分光 · 弹幕","落钟 · 召援","日印 · 金羽 · 日冕"
+]
+const HINTS := [
+	"绕开鼠群，持续移动","从冲锋带侧面离开","横移避开飞碟的弹道","侧闪冲锋，再远离砸地红圈",
+	"急转弯，甩开包抄的兔子","离开灯笼脚下的引爆圈","在三发扇形弹之间穿行",
+	"变向离开脚下的墨雨圈","先击破为同伴加甲的铜鼎","沿钳口前后移动，避开横切",
+	"优先攻击召唤鼠群的鼓手","穿过扇形弹隙，避开分光线","横向离开落钟印记，留意援军",
+	"离开日印，穿过金羽缺口，避开亮起的日冕"
+]
+const TITLES := ["逐光","分冕","日蚀"]
+const FINAL := 13
+const LIFE := [11.0,26.0,17.0,2950.0,12.0,20.0,19.0,18.0,39.0,32.0,28.0,5300.0,8300.0,18800.0]
+const SPEED := [2.16,1.5,1.9,1.79,3.61,2.9,2.37,1.48,1.64,2.06,1.56,3.73,2.61,3.58]
+const RADIUS := [0.42,0.54,0.51,1.37,0.41,0.49,0.51,0.55,0.63,0.64,0.55,1.33,1.46,1.77]
+const HIT_Y := [0.46,0.61,1.14,1.55,0.50,0.87,0.89,0.91,0.59,0.49,0.75,1.43,1.52,2.02]
+const DROPS := [1,2,2,12,1,1,2,2,3,2,2,16,20,30]
+const SHOT_RADIUS := 0.19
+const THRESHOLDS := [0.68,0.35]
+const PATTERNS := [
+	[Art.SEAL,Art.FEATHER,Art.SEAL,Art.CORONA],
+	[Art.CORONA,Art.SEAL,Art.FEATHER],
+	[Art.FEATHER,Art.CORONA,Art.SEAL,Art.CORONA]
+]
+
+class Zone:
+	var form: int
+	var a: Vector3
+	var b: Vector3
+	var radius: float
+	var velocity := Vector3.ZERO
+
+	func _init(shape: int, start: Vector3, end: Vector3, width: float) -> void:
+		form = shape
+		a = start
+		b = end
+		radius = width
+
+	func clearance(at: Vector3, margin: float) -> float:
+		if form == Form.SHOT or form == Form.SUPPORT:
+			return INF
+		var closest := a if a.is_equal_approx(b) else Geometry3D.get_closest_point_to_segment(at,a,b)
+		return at.distance_to(closest) - radius - margin
+
+
+static func is_elite(kind: int) -> bool:
+	return kind == 3 or kind >= 11
+
+
+static func tell(e) -> String:
+	return ARTS[e.attack] if not e.zones.is_empty() else ""
+
+
+static func damage_cap(e) -> float:
+	if e.kind != FINAL:
+		return e.hp
+	# End each phase on the next break in the attack rhythm. Crossings cannot
+	# cancel a locked telegraph. Clamp effective damage as well as health.
+	if e.tier < THRESHOLDS.size():
+		return maxf(0.0, e.hp - e.max_hp * THRESHOLDS[e.tier])
+	# A release and a lethal hit can share a tick. Keep the first gold feathers
+	# in play through recovery, before the victory sequence clears all orbs.
+	if e.cycle == 0 or (e.cycle == 1 and e.attack != Art.IDLE):
+		return maxf(0.0,e.hp-1.0)
+	return e.hp
+
+
+static func clearance(at: Vector3, e, margin: float) -> float:
+	var gap := INF
+	for z: Zone in e.zones:
+		gap = minf(gap,z.clearance(at,margin))
+	return gap
+
+
+static func _end(a: Vector3, dir: Vector3, reach: float, limit: Vector3) -> Vector3:
+	for axis in [0,2]:
+		if absf(dir[axis]) > 0.0001:
+			reach = minf(reach,(signf(dir[axis])*limit[axis]-a[axis])/dir[axis])
+	return a + dir*maxf(0.0,reach)
+
+
+static func _beam(w,e,a: Vector3,dir: Vector3,length: float,width: float) -> void:
+	var b := _end(a,dir,length,w.LIMIT)
+	if a.distance_squared_to(b) > 0.01:
+		e.zones.append(Zone.new(Form.BEAM,a,b,width))
+
+
+static func _disk(e,p: Vector3,radius: float) -> void:
+	e.zones.append(Zone.new(Form.DISK,p,p,radius))
+
+
+static func _shot(w,e,angle: float,speed: float,length := 10.0) -> void:
+	var dir: Vector3 = e.dir.rotated(Vector3.UP,angle)
+	var z := Zone.new(Form.SHOT,e.p,_end(e.p,dir,length,w.LIMIT),SHOT_RADIUS)
+	if z.a.distance_squared_to(z.b)<0.0036:
+		return
+	z.velocity = dir*speed
+	e.zones.append(z)
+
+
+static func _pattern(w,e) -> int:
+	var d: float = e.p.distance_squared_to(w.player)
+	match e.kind:
+		1: return Art.DASH if d < 6.2*6.2 else Art.IDLE
+		2: return Art.VOLLEY if d < (14.0*14.0 if w.wave > 0 else 10.0*10.0) else Art.IDLE
+		3:
+			if e.cycle % 2 == 0:
+				return Art.DASH if d < 16.4*16.4 else Art.IDLE
+			return Art.STOMP if d <= 4.1*4.1 or e.cd <= -1.3 else Art.IDLE
+		5: return Art.BOMB if d <= 2.7*2.7 else Art.IDLE
+		6: return Art.VOLLEY if d < 12.2*12.2 else Art.IDLE
+		7: return Art.RAIN if d < 13.5*13.5 else Art.IDLE
+		8: return Art.WARD if d < 14.0*14.0 else Art.IDLE
+		9: return Art.PINCER if d < 4.0*4.0 else Art.IDLE
+		10: return Art.CALL if d < 13.0*13.0 else Art.IDLE
+		11:
+			if d < 16.0*16.0:
+				return Art.VOLLEY if e.cycle % 2 == 0 else Art.FORK
+		12:
+			if d < 16.0*16.0:
+				return Art.CALL if e.cycle % 3 == 2 else Art.BELLS
+		FINAL:
+			if d < 18.0*18.0:
+				var row: Array = PATTERNS[e.tier]
+				return row[e.cycle % row.size()]
+	return Art.IDLE
+
+
+static func _windup(w,e,attack: int) -> void:
+	e.state = w.Act.WIND
+	e.attack = attack
+	e.slam = attack == Art.STOMP or attack == Art.BOMB
+	e.wind = 0.0
+	e.zones.clear()
+	e.target = w.player
+	if e.dir.is_zero_approx():
+		e.dir = Vector3.BACK
+	var side: Vector3 = e.dir.rotated(Vector3.UP,PI*0.5)
+	var hot: bool = e.hp < 0.50*e.max_hp
+	match attack:
+		Art.DASH:
+			e.delay = 1.12 if e.kind == 3 else 0.76
+			e.target = _end(e.p,e.dir,15.5 if e.kind == 3 else 7.15,w.LIMIT)
+			e.zones.append(Zone.new(Form.LANE,e.p,e.target,RADIUS[e.kind]))
+			if e.kind == 3 and (hot or w.wave==11):
+				# The release at the landing spot also needs visible directions.
+				for i in 6:
+					var dir: Vector3 = e.dir.rotated(Vector3.UP,TAU*i/6.0)
+					var z := Zone.new(Form.SHOT,e.target,_end(e.target,dir,2.6,w.LIMIT),SHOT_RADIUS)
+					if z.a.distance_squared_to(z.b)<0.0036:
+						continue
+					z.velocity = dir*5.5
+					e.zones.append(z)
+		Art.STOMP:
+			e.delay = 1.12
+			_disk(e,e.p,w.SLAM_RADIUS)
+			var count := 12 if hot else 8
+			for i in count:
+				_shot(w,e,TAU*i/count,5.6,5.45)
+		Art.VOLLEY:
+			if e.kind == 2:
+				e.delay = 0.68
+				_shot(w,e,0.0,7.05,15.0)
+			elif e.kind == 6:
+				e.delay = 0.82
+				for i in [-1,0,1]:
+					_shot(w,e,0.295*i,6.7,8.2)
+			else:
+				e.delay = 0.95 if hot else 1.03
+				var count := 9 if hot else 7
+				var offset := 0.125 if e.cycle % 4 == 0 else -0.125
+				for i in count:
+					# On the rematch the broad fan splits into two combs, with
+					# a deliberate channel on alternating sides of the player.
+					var angle: float = (i-(count-1)*0.5)*0.275+offset
+					if w.wave==13 and (i-count/2)*offset>=0.0:
+						angle += 0.28*signf(offset)
+					_shot(w,e,angle,7.3,7.5)
+		Art.BOMB:
+			e.delay = 0.88
+			_disk(e,e.p,2.57)
+		Art.RAIN:
+			e.delay = 1.02
+			e.target = (w.player+w.velocity*0.31).clamp(-w.LIMIT,w.LIMIT)
+			_disk(e,e.target,1.92)
+		Art.WARD, Art.CALL:
+			e.delay = 0.72 if attack == Art.WARD else 0.93
+			e.zones.append(Zone.new(Form.SUPPORT,e.p,e.p,4.1 if attack == Art.WARD or e.kind == 12 else 2.4))
+		Art.PINCER:
+			e.delay = 0.8
+			e.target = e.p.lerp(w.player,0.92)
+			e.zones.append(Zone.new(Form.BEAM,_end(e.target,-side,3.36,w.LIMIT),_end(e.target,side,3.36,w.LIMIT),0.65))
+		Art.FORK:
+			e.delay = 1.17
+			var arms := 2 if hot else 1
+			for i in range(-arms,arms+1):
+				_beam(w,e,e.p,e.dir.rotated(Vector3.UP,0.49*i),20.0,0.52)
+		Art.BELLS:
+			e.delay = 1.22
+			# Spread predictions along the last observed running line.
+			var axis: Vector3 = w.velocity.normalized() if w.velocity.length_squared() > 0.5 else side
+			for i in range(-1,2):
+				var point := _end(w.player,axis*signi(i),absf(i)*4.5,w.LIMIT)
+				if i == 0 or point.distance_squared_to(w.player) > 4.0:
+					_disk(e,point,2.24 if hot else 1.97)
+		Art.SEAL:
+			e.delay = 1.25-0.08*e.tier
+			e.target = (w.player+w.velocity*0.27).clamp(-w.LIMIT,w.LIMIT)
+			_disk(e,e.target,2.7)
+			if e.tier > 0:
+				for sign_x in [-1,1]:
+					var p := _end(e.target,side*sign_x,5.4,w.LIMIT)
+					if p.distance_squared_to(e.target)>15.0:
+						_disk(e,p,2.05)
+			if e.tier == 2:
+				for sign_z in [-1,1]:
+					var p := _end(e.target,e.dir*sign_z,5.4,w.LIMIT)
+					if p.distance_squared_to(e.target)>15.0:
+						_disk(e,p,2.05)
+		Art.FEATHER:
+			e.delay = 1.18-0.07*e.tier
+			var count: int = 16+4*e.tier
+			var reach := clampf(e.p.distance_to(w.player)+1.2,6.65,14.2)
+			for i in count:
+				# Two diametrically opposite gaps, offset from the player's ray.
+				if (i+2)%int(count/2.0) < 2:
+					continue
+				_shot(w,e,TAU*i/count,5.9+0.48*e.tier,reach)
+		Art.CORONA:
+			e.delay = 1.31-0.07*e.tier
+			if e.tier == 2:
+				for i in 8:
+					_beam(w,e,e.p,e.dir.rotated(Vector3.UP,TAU*i/8),22,0.76)
+			else:
+				# The two flanking beams leave continuous escape corridors.
+				for i in [-1,1]:
+					var p := _end(e.p,side*i,3.8,w.LIMIT)
+					if p.distance_squared_to(e.p)>10.24:
+						_beam(w,e,p,e.dir,23.0,0.74)
+				if e.tier == 1:
+					_beam(w,e,e.p,e.dir,23.0,0.74)
+	# A foreground warning should not detonate on the very same beat as
+	# the crow's seal or corona. Set the delay once, before exposing the tell.
+	if (not is_elite(e.kind) and attack in [Art.DASH,Art.RAIN,Art.BOMB,Art.PINCER]
+			and w.boss and w.boss.kind==FINAL and w.boss.state==w.Act.WIND
+			and w.boss.attack in [Art.SEAL,Art.CORONA]):
+		var impact: float = w.boss.delay*(1.0-w.boss.wind)
+		if absf(impact-e.delay)<0.24:
+			e.delay = impact+0.26
+	e.cycle += 1
+	w.fx.emit("warn",e.p,e.target,e.kind)
+
+static func _fire(w,e,z: Zone) -> void:
+	var orb = w.Orb.new()
+	orb.p = z.a + Vector3.UP*minf(HIT_Y[e.kind],1.17)
+	orb.hostile = true
+	orb.big = is_elite(e.kind)
+	orb.source = e.kind
+	orb.v = z.velocity
+	w.orbs.append(orb)
+
+
+static func _support(w,e,radius: float) -> void:
+	if e.kind != 10:
+		for other in w.enemies:
+			if other == e or is_elite(other.kind) or other.hp <= 0:
+				continue
+			if e.p.distance_squared_to(other.p) <= radius*radius:
+				other.guard = 2.05
+	if e.kind != 8:
+		var count := 4 if e.kind == 12 else 2
+		for i in count:
+			var offset := Vector3.RIGHT.rotated(Vector3.UP,TAU*(i+0.27)/count)*1.92
+			var point: Vector3 = (e.p+offset).clamp(-w.LIMIT,w.LIMIT)
+			if w.player.distance_squared_to(point) >= 3.5*3.5:
+				w.queue_add(4 if e.kind == 12 and i == 0 else 0,point)
+	w.fx.emit("call",e.p,e.p,radius)
+
+
+static func _finish(w,e) -> void:
+	e.state = w.Act.RECOVER
+	match e.kind:
+		1: e.cd = 0.51
+		2: e.cd = 0.28
+		3: e.cd = 0.64
+		5: e.cd = 0.29
+		6,7,8,9,10: e.cd = 0.43
+		11: e.cd = 0.42
+		12: e.cd = 0.57
+		FINAL: e.cd = 0.85 if e.tier==2 and e.cycle==1 else 0.48-0.06*e.tier
+	e.zones.clear()
+
+
+static func _strike(w,e) -> void:
+	# Fixed area tests happen once. A dash uses the swept travel segment.
+	e.wind = 0.0
+	if e.attack == Art.DASH:
+		e.state = w.Act.DASH
+		w.fx.emit("dash",e.p,e.target,e.kind)
+		return
+	if clearance(w.player,e,w.PLAYER_R) <= 0.0:
+		w._hurt(3 if is_elite(e.kind) else 2,e.p,e.kind)
+	var fired := false
+	for z: Zone in e.zones:
+		match z.form:
+			Form.DISK:
+				w.fx.emit("slam",z.a,z.a,z.radius)
+			Form.BEAM:
+				w.fx.emit("edict",z.a,z.b,z.radius)
+			Form.SUPPORT:
+				_support(w,e,z.radius)
+			Form.SHOT:
+				_fire(w,e,z)
+				fired = true
+	if fired:
+		w.fx.emit("zap",e.center(),e.target,e.kind)
+	if e.kind == 5:
+		e.impulse -= e.dir * 7.2
+	_finish(w,e)
+
+
+static func _dash(w,e,dt: float) -> void:
+	var to: Vector3 = e.p.move_toward(e.target,dt*(18.5 if e.kind == 3 else 13.2))
+	var nearest: Vector3 = e.p if e.p.is_equal_approx(to) else Geometry3D.get_closest_point_to_segment(w.player,e.p,to)
+	if w.player.distance_to(nearest) < RADIUS[e.kind]+w.PLAYER_R:
+		w._hurt(3 if e.kind == 3 else 2,e.p,e.kind)
+	e.p = to
+	if e.p.is_equal_approx(e.target):
+		for z: Zone in e.zones:
+			if z.form == Form.SHOT:
+				_fire(w,e,z)
+		_finish(w,e)
+
+
+static func _movement(w,e,dist: float) -> Vector3:
+	var dir: Vector3 = e.dir
+	var speed: float = SPEED[e.kind]*(1.0+minf(0.39,0.028*w.wave))
+	var strafe := 0.0
+	match e.kind:
+		2:
+			strafe = 0.48
+			dir *= clampf((dist-5.7)*0.75,-0.52,1.0)
+		3:
+			if e.cycle%2 == 1 and dist > 4.1:
+				speed += 3.2
+		4:
+			# Flankers lead fast movement, closing directly for the last metre.
+			var lead: Vector3 = w.velocity*clampf((dist-1.1)*0.135,0.0,0.92)
+			dir = e.p.direction_to(w.player+lead)
+			speed += 0.67*absf(sin(e.age*7.7))
+		6,11:
+			strafe = (-1.0 if e.cycle%2 else 1.0)*0.71
+			dir *= clampf((dist-6.7)*0.66,-0.76,1.0)
+		7,10,12:
+			dir *= clampf((dist-8.2)*0.57,-0.47,1.0)
+		9:
+			strafe = 0.59*cos(e.age*2.75)
+		FINAL:
+			strafe = 0.44*sin(e.age*1.7)
+			speed += e.tier*0.59
+			dir *= clampf((dist-6.2)*0.71,-0.87,1.0)
+	if strafe != 0.0:
+		dir += e.dir.rotated(Vector3.UP,PI*0.5)*strafe
+	return dir*speed
+
+
+static func _walk(w,e,dt: float) -> void:
+	e.dir = e.p.direction_to(w.player)
+	var d: float = e.p.distance_to(w.player)
+	var delta := _movement(w,e,d)
+	if e.frozen > 0.0:
+		delta *= 0.54
+	e.p = (e.p+(delta+e.impulse)*dt).clamp(-w.LIMIT,w.LIMIT)
+	e.impulse = e.impulse.move_toward(Vector3.ZERO,14.0*dt)
+	if e.cd <= 0 and e.kind != 0 and e.kind != 4:
+		var attack := _pattern(w,e)
+		if attack != Art.IDLE:
+			_windup(w,e,attack)
+			return
+	var reach: float = RADIUS[e.kind]+w.PLAYER_R
+	# Passing under the crow while its wings fold is a viable escape.
+	# Every source of damage from this boss must have a committed tell.
+	if e.kind != 2 and e.kind != 5 and e.kind != FINAL and e.p.distance_squared_to(w.player) < reach*reach:
+		w._hurt(2 if is_elite(e.kind) else 1,e.p,e.kind)
+
+
+static func ai(w,e,dt: float) -> void:
+	e.age += dt
+	e.flash = maxf(0,e.flash-8.0*dt)
+	e.guard = maxf(0,e.guard-dt)
+	e.frozen = maxf(0,e.frozen-dt)
+	if e.kind == FINAL:
+		if e.age <= 1.18:
+			e.guard = 1.18 - e.age
+			e.dir = e.p.direction_to(w.player)
+			return
+		if damage_cap(e) <= 0.001:
+			if e.tier == 2 or e.cycle == 0 or e.state == w.Act.WIND:
+				e.guard = maxf(e.guard,0.21)
+			else:
+				e.tier += 1
+				e.cycle = 0
+				e.state = w.Act.RECOVER
+				e.guard = 0.93
+				e.cd = e.guard
+				w.fx.emit("phase",e.p,e.p,e.tier)
+				return
+	if e.frozen > 0 and e.state == w.Act.WALK and not is_elite(e.kind):
+		e.p = e.p.clamp(-w.LIMIT,w.LIMIT)
+		return
+	e.cd -= dt
+	if e.state == w.Act.WALK:
+		_walk(w,e,dt)
+	elif e.state == w.Act.WIND:
+		e.wind = minf(1.0,e.wind+dt/e.delay)
+		if e.wind >= 1.0:
+			_strike(w,e)
+	elif e.state == w.Act.DASH:
+		_dash(w,e,dt)
+	elif e.cd <= 0:
+		e.state = w.Act.WALK
+		e.attack = Art.IDLE
+		match e.kind:
+			1: e.cd = 1.38
+			2: e.cd = 1.49
+			3: e.cd = 0.35 if e.hp < 0.5*e.max_hp else 0.63
+			5: e.cd = 1.08
+			6: e.cd = 2.23
+			7: e.cd = 2.17
+			8: e.cd = 2.95
+			9: e.cd = 1.04
+			10: e.cd = 3.6
+			11: e.cd = 0.52
+			12: e.cd = 0.68
+			FINAL: e.cd = 0.47-0.09*e.tier

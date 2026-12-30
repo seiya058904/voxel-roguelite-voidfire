@@ -1,0 +1,20 @@
+# Local reviews, evidence work files and private audio continuations
+/output/
+/build/
+# Earlier art studies, archives and workstation-specific reports remain local.
+/docs/concepts/
+/docs/evidence/
+/docs/phase-c/
+/docs/research/
+/docs/工程与扩展.md
+/docs/阶段B验收.txt
+/docs/阶段C验收.txt
+/docs/美术与素材.md
+/docs/实机对照.html
+/docs/研发任务书.md
+/tools/look_lab/
+/tools/render_lab/
+/.playwright-cli/
+**/.godot/
+**/__pycache__/
+*.pyc

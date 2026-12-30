@@ -1,0 +1,381 @@
+extends RefCounted
+## Item collection, gear slots and all transactions. Views never change stats directly.
+
+# Combat and HUD share fixed gun IDs. Content order is independent of shop layout.
+enum Gun { WHEEL = 0, RAIL = 1, ROCKET = 2, FAN = 3, LASER = 4, ARC = 5, FROST = 6,
+	GRAVITY = 7, MORTAR = 8, BLADE = 9 }
+# Name, action, cost, damage per primary hit, cooldown, persistent stats key, icon.
+const WEAPONS := {
+	Gun.WHEEL: ["焰轮机炮", "连射动能弹，命中会推开小怪", 23, 4.0, 0.120, &"wheel", "gun0"],
+	Gun.RAIL: ["翠玉贯轨", "蓄能后贯穿整条射线上的敌人", 25, 28.0, 0.83, &"rail", "gun1"],
+	Gun.ROCKET: ["爆竹飞弹", "追踪远处目标，炸开一片敌群", 27, 26.0, 1.18, &"rocket", "gun2"],
+	Gun.FAN: ["金翎铳", "扇形齐射，击退扇面内所有敌人", 23, 16.5, 0.54, &"fan", "gun3"],
+	Gun.LASER: ["曙光束", "持续照射同一目标，最高增伤 80%", 26, 3.0, 0.10, &"laser", "gun4"],
+	Gun.ARC: ["雷鼓弧", "电弧逐跳衰减，追击邻近敌人", 27, 12.0, 0.57, &"arc", "gun5"],
+	Gun.FROST: ["冰魄炮", "成片冻结小怪，压制重型敌人", 24, 12.0, 0.79, &"frost", "gun6"],
+	Gun.GRAVITY: ["星涡仪", "引力井拉拢小怪，连续伤害 5 次", 28, 5.0, 1.85, &"gravity", "gun7"],
+	Gun.MORTAR: ["熔炉炮", "锁定落点，延迟大范围爆破", 27, 42.0, 1.37, &"mortar", "gun8"],
+	Gun.BLADE: ["月牙轮", "旋刃穿敌折返，来回各伤害一次", 26, 19.0, 0.92, &"blade", "gun9"],
+}
+const TONES := {
+	Gun.WHEEL: Color("ffa43e"), Gun.RAIL: Color("42f4b8"), Gun.ROCKET: Color("ff6650"),
+	Gun.FAN: Color("ffe154"), Gun.LASER: Color("ff76b3"), Gun.ARC: Color("b9a4ff"),
+	Gun.FROST: Color("62eaff"), Gun.GRAVITY: Color("ce74ff"),
+	Gun.MORTAR: Color("ff912d"), Gun.BLADE: Color("9cf47a"),
+}
+const MODS := [
+	["超频线圈", "全武器射速 +15%", 22],
+	["聚光棱镜", "全武器伤害 +18%", 23],
+	["磁吸背包", "拾取半径 +2 米，移速 +6%", 16],
+	["陶瓷装甲", "生命上限 +3，恢复 3 点", 19],
+	["鹰眼镜片", "双倍暴击概率 +12%", 20],
+	["聚变火芯", "飞弹和榴弹半径 +35%，伤害 +8%", 19],
+	["反推喷口", "移速 +13%，每波恢复 1 点", 19],
+	["回流电容", "每拾取 12 组电池，恢复 1 点", 22],
+	["裂冰锤", "冻结中的敌人受到伤害 +50%", 24],
+	["导电翼", "电弧多跳 2 次，每跳保留 84% 威力", 20],
+	["复燃芯", "爆炸后追加一次 40% 伤害的余震", 26],
+	["贴身增压", "对 4.5 米内的敌人伤害 +40%", 26],
+]
+const LIMITS := [5,5,2,0,5,2,2,1,1,1,1,1]
+const MOD_INCREMENT := 6
+const BASE_SPEED := 7.125
+const CLOSE_RANGE := 4.5
+const GUN_SLOTS := 3
+const MOD_SLOT := GUN_SLOTS
+const STARS := ["Ⅰ","Ⅱ","Ⅲ"]
+const CAPACITY := 6
+const MAX_RANK := 2
+const MUZZLES := {
+	Gun.WHEEL: 0.822, Gun.RAIL: 0.833, Gun.ROCKET: 0.831, Gun.FAN: 0.82,
+	Gun.LASER: 0.93, Gun.ARC: 0.87, Gun.FROST: 0.80, Gun.GRAVITY: 0.85,
+	Gun.MORTAR: 0.72, Gun.BLADE: 0.88,
+}
+
+class Mount:
+	var kind: int
+	var rank := 0
+	var cooldown := 0.0
+	var recoil := 0.0
+	var charge := 0.0
+	var pos := Vector3.ZERO
+	var aim := Vector3.RIGHT
+	var focus_id := 0
+	var heat := 0.0
+	var cover := false
+	func _init(id: int) -> void:
+		kind = id
+
+var rng := RandomNumberGenerator.new()
+var guns: Array[Mount] = []
+var modules := PackedInt32Array()
+var offers: Array[int] = []
+var locked: Array[bool] = []
+var choices: Array[int] = []
+var coins := 0
+var xp := 0
+var level := 1
+var kills := 0
+var needed := 7
+var hp := 12
+var max_hp := 12
+var picked := 0
+var reroll_cost := 3
+var mod_buys := 0
+var undo_state := {}
+var dealt: Dictionary[StringName, float] = {}
+var base_speed := BASE_SPEED
+
+func _init(value: int, start: int = 0) -> void:
+	rng.seed = value
+	modules.resize(MODS.size())
+	guns.append(Mount.new(start))
+
+static func icon_path(kind: int) -> String:
+	return "res://ui/%s.png" % WEAPONS[kind][6]
+
+static func muzzle(kind: int, rank: int) -> float:
+	return MUZZLES[kind]*(0.92 + rank*0.06)
+
+func damage_for(kind: int) -> float:
+	return dealt.get(WEAPONS[kind][5],0.0)
+
+func total_damage() -> float:
+	var total := 0.0
+	for amount in dealt.values():
+		total += amount
+	return total
+
+func record_damage(kind: int, amount: float) -> void:
+	dealt[WEAPONS[kind][5]] = damage_for(kind) + amount
+
+func impact_bonus(frozen: bool, distance_sq: float) -> float:
+	return 1.0 + 0.5 * modules[8] * int(frozen) + 0.4 * modules[11] * int(distance_sq <= CLOSE_RANGE*CLOSE_RANGE)
+
+func arc_retention(preview := -1) -> float:
+	return 0.84 if modules[9]>0 or preview==9 else 0.76
+
+func damage(g: Mount, preview := -1) -> float:
+	var explosive := g.kind == Gun.ROCKET or g.kind == Gun.MORTAR
+	var bonus := 0.18 * (modules[1]+int(preview==1)) + (0.08 * (modules[5]+int(preview==5)) if explosive else 0.0)
+	return WEAPONS[g.kind][3] * pow(1.82, g.rank) * (1.0 + bonus)
+
+# One hit from every mount, before crits, overkill or extra targets.
+func volley(extra_module := -1, incoming := -1, replace_slot := -1) -> float:
+	var total := 0.0
+	for i in guns.size():
+		if i != replace_slot:
+			total += damage(guns[i],extra_module)
+	if incoming>=0:
+		var trial := Mount.new(incoming)
+		trial.rank = guns[replace_slot].rank+1 if replace_slot>=0 else 0
+		total += damage(trial,extra_module)
+	return total
+
+func interval(g: Mount, preview := -1) -> float:
+	return maxf(1.0/60.0, WEAPONS[g.kind][4] / (1.0 + 0.15 * (modules[0]+int(preview==0)) + 0.06 * g.rank))
+
+func speed(preview := -1) -> float:
+	return base_speed * (1.0 + 0.06 * (modules[2]+int(preview==2)) + 0.13 * (modules[6]+int(preview==6)))
+
+func pickup_radius(preview := -1) -> float:
+	return 3.30 + 2*(modules[2]+int(preview==2))
+
+func blast_scale(preview := -1) -> float:
+	return 1.0 + 0.35 * (modules[5]+int(preview==5))
+
+func blast_radius(preview := -1, rank := 0) -> float:
+	return (2.06+0.19*rank) * blast_scale(preview)
+
+func crit_rate(preview := -1) -> float:
+	return 0.07 + 0.12*(modules[4]+int(preview==4))
+
+func collect(amount: int) -> void:
+	coins += amount
+	xp += amount
+	picked += 1
+	if picked % 12 == 0:
+		hp = mini(max_hp, hp + modules[7])
+
+func roll_choices() -> void:
+	choices.clear()
+	var pool: Array[int] = []
+	for i in MODS.size():
+		if not allowed(i):
+			continue
+		pool.append(i)
+	while choices.size() < 3 and not pool.is_empty():
+		choices.append(pool.pop_at(rng.randi_range(0, pool.size()-1)))
+
+func choose(index: int) -> bool:
+	if index < 0 or index >= choices.size() or xp < needed or not allowed(choices[index]):
+		return false
+	_install(choices[index])
+	choices.clear()
+	level += 1
+	xp -= needed
+	# Space out late-game selections as pickups accelerate with six guns.
+	needed += 6 + floori(maxi(0,level-2)*0.5)
+	return true
+
+func _install(id: int) -> void:
+	modules[id] += 1
+	if id == 3:
+		max_hp += 3
+		hp += 3
+
+func has_weapon(kind: int) -> bool:
+	for g in guns:
+		if g.kind == kind:
+			return true
+	return false
+
+func allowed(mod: int) -> bool:
+	return requirement(mod).is_empty()
+
+func requirement(mod: int) -> String:
+	if mod < 0 or mod >= MODS.size() or (LIMITS[mod] > 0 and modules[mod] >= LIMITS[mod]):
+		return "已达上限"
+	if (mod == 5 or mod == 10) and not (has_weapon(Gun.ROCKET) or has_weapon(Gun.MORTAR)):
+		return "需装备飞弹或熔炉炮"
+	if mod == 8 and not has_weapon(Gun.FROST):
+		return "需先装备冰魄炮"
+	if mod == 9 and not has_weapon(Gun.ARC):
+		return "需先装备雷鼓弧"
+	return ""
+
+func open_shop() -> void:
+	undo_state.clear()
+	hp = mini(hp + 3 + modules[6], max_hp)
+	var first := offers.is_empty()
+	coins += 12 if first else 8
+	reroll_cost = 3
+	if first:
+		offers.resize(GUN_SLOTS+1)
+		offers.fill(-1)
+		locked.resize(offers.size())
+	_restock(first)
+
+func _restock(first := false) -> void:
+	# New rolls exclude the prior shelf, including locks. On the first visit teach
+	# merging, then occasionally bias one slot toward unfinished sets.
+	var bag := WEAPONS.keys()
+	var free: Array[int] = []
+	for i in GUN_SLOTS:
+		bag.erase(offers[i])
+		if not locked[i]:
+			free.append(i)
+	if not free.is_empty() and (first or rng.randf() < 0.60):
+		var pairs: Array[int] = []
+		for g in guns:
+			if g.rank < MAX_RANK and bag.has(g.kind) and not pairs.has(g.kind):
+				pairs.append(g.kind)
+		if not pairs.is_empty():
+			var pick := pairs[rng.randi_range(0,pairs.size()-1)]
+			offers[free.pop_at(rng.randi_range(0,free.size()-1))] = pick
+			bag.erase(pick)
+	for i in free:
+		offers[i] = bag.pop_at(rng.randi_range(0,bag.size()-1))
+	if not locked[MOD_SLOT]:
+		var options := _module_options()
+		if not options.is_empty():
+			offers[MOD_SLOT] = options[rng.randi_range(0,options.size()-1)]
+
+func _module_options() -> Array[int]:
+	var options: Array[int] = []
+	for i in MODS.size():
+		if allowed(i) and offers[MOD_SLOT] != i + WEAPONS.size():
+			options.append(i + WEAPONS.size())
+	return options
+
+func can_reroll() -> bool:
+	if offers.size() != GUN_SLOTS+1 or coins < reroll_cost:
+		return false
+	for i in GUN_SLOTS:
+		if not locked[i]:
+			return true
+	return not locked[MOD_SLOT] and not _module_options().is_empty()
+
+func reroll() -> bool:
+	if not can_reroll():
+		return false
+	undo_state.clear()
+	coins -= reroll_cost
+	reroll_cost += 2
+	_restock()
+	return true
+
+func price(id: int) -> int:
+	return WEAPONS[id][2] if id < WEAPONS.size() else MODS[id-WEAPONS.size()][2]+mod_buys*MOD_INCREMENT
+
+# A full rack can commission the missing equal-rank partner directly. The
+# unit price remains stable for refunds and for a partial rack's next slot.
+func offer_price(id: int) -> int:
+	var target := match_base(id)
+	return price(id) * (1 << guns[target].rank) if target>=0 else price(id)
+
+func buy(index: int) -> bool:
+	if index < 0 or index >= offers.size():
+		return false
+	var id := offers[index]
+	if id < 0:
+		return false
+	var cost := price(id)
+	if coins < cost:
+		return false
+	if id < WEAPONS.size():
+		if guns.size() == CAPACITY:
+			return false
+		_remember()
+		guns.append(Mount.new(id))
+	else:
+		if not allowed(id-WEAPONS.size()):
+			return false
+		_remember()
+		_install(id - WEAPONS.size())
+		mod_buys += 1
+	coins -= cost
+	offers[index] = -1
+	locked[index] = false
+	return true
+
+func match_base(id: int) -> int:
+	var second := -1
+	for i in guns.size():
+		if guns[i].kind != id:
+			continue
+		if guns[i].rank == 0:
+			return i
+		if guns.size()==CAPACITY and guns[i].rank==1 and second<0:
+			second = i
+	return second
+
+func fuse(index: int) -> bool:
+	# Explicit purchase into a matching mount. Never create a seventh mount.
+	if index < 0 or index >= offers.size():
+		return false
+	var id := offers[index]
+	var target := match_base(id)
+	if target < 0:
+		return false
+	var cost := offer_price(id)
+	if coins < cost:
+		return false
+	_remember()
+	guns[target].rank += 1
+	coins -= cost
+	offers[index] = -1
+	locked[index] = false
+	return true
+
+func _remember() -> void:
+	var ranks := []
+	for gun in guns:
+		ranks.append(gun.rank)
+	undo_state = {"hp":hp, "max_hp":max_hp, "guns":guns.duplicate(), "ranks":ranks, "mod_buys":mod_buys,
+		"modules":modules.duplicate(), "coins":coins, "offers":offers.duplicate(), "locked":locked.duplicate()}
+
+func undo() -> bool:
+	if undo_state.is_empty():
+		return false
+	for i in offers.size():
+		if offers[i] != undo_state.offers[i]:
+			locked[i] = undo_state.locked[i]
+	offers = undo_state.offers
+	guns = undo_state.guns
+	for i in guns.size():
+		guns[i].rank = undo_state.ranks[i]
+	modules = undo_state.modules
+	mod_buys = undo_state.mod_buys
+	hp = undo_state.hp
+	max_hp = undo_state.max_hp
+	coins = undo_state.coins
+	undo_state.clear()
+	return true
+
+func pair(index: int) -> int:
+	if index >= 0 and index < guns.size() and guns[index].rank < MAX_RANK:
+		for i in guns.size():
+			if i != index and guns[index].kind == guns[i].kind and guns[index].rank == guns[i].rank:
+				return i
+	return -1
+
+func merge(index: int) -> bool:
+	var match_index := pair(index)
+	if match_index < 0:
+		return false
+	_remember()
+	guns[index].rank += 1
+	guns.remove_at(match_index)
+	return true
+
+func refund(index: int) -> int:
+	return roundi(price(guns[index].kind) * 0.55 * (1 << guns[index].rank))
+
+func sell(index: int) -> bool:
+	if guns.size() <= 1 or index < 0 or index >= guns.size():
+		return false
+	_remember()
+	coins += refund(index)
+	guns.remove_at(index)
+	return true

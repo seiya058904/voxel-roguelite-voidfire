@@ -1,0 +1,50 @@
+extends Node3D
+## A single marker per attack. Build its locked footprint only on windup,
+## including each individual volley heading and the two rounded caps of a dash.
+const World := preload("res://battle/world.gd")
+const Encounter := preload("res://battle/encounter.gd")
+var parts: Array[MeshInstance3D] = []
+
+static func sync(parent: Node3D,markers: Dictionary,e: World.Enemy,plane: PlaneMesh) -> void:
+	var moving := e.state == World.Act.DASH
+	if e.state != World.Act.WIND and not moving:
+		if markers.has(e):
+			markers[e].queue_free()
+			markers.erase(e)
+		return
+	if not markers.has(e):
+		var node := new()
+		parent.add_child(node)
+		for z: Encounter.Zone in e.zones:
+			node._add_zone(z,plane)
+		markers[e] = node
+	if moving:
+		# The hot lion can release a volley from the landing point. Keep
+		# those headings visible during travel and shorten only the dash.
+		var lane: MeshInstance3D = markers[e].parts[0]
+		var length := e.p.distance_to(e.target)
+		lane.position = e.p.lerp(e.target,0.5)+Vector3.UP*0.045
+		lane.scale.z = length+lane.scale.x
+		lane.set_instance_shader_parameter(&"extent",length/lane.scale.x)
+		lane.set_instance_shader_parameter(&"repeats",maxf(2.0,length*0.76))
+	for part: MeshInstance3D in markers[e].parts:
+		part.set_instance_shader_parameter(&"charge",1.0 if moving else e.wind)
+
+
+func _add_zone(z: Encounter.Zone,plane: PlaneMesh) -> void:
+	var vector := z.b-z.a
+	var length := vector.length()
+	if z.form == Encounter.Form.SHOT and length < 0.06:
+		return
+	var m := MeshInstance3D.new()
+	m.mesh = plane
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+	parts.append(m)
+	m.position = z.a.lerp(z.b,0.5) + Vector3.UP*0.045
+	m.rotation.y = atan2(vector.x,vector.z) if length > 0.0001 else 0.0
+	var width := 2.0*z.radius
+	m.scale = Vector3(width,1.0,length+width)
+	m.set_instance_shader_parameter(&"form",z.form)
+	m.set_instance_shader_parameter(&"extent",length/width)
+	m.set_instance_shader_parameter(&"repeats",maxf(2.0,length*0.76))

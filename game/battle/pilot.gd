@@ -1,0 +1,56 @@
+extends RefCounted
+## Scripted controller for repeatable campaign checks and film capture only.
+const World := preload("world.gd")
+const Build := World.Build
+
+static func steer(w: World) -> Vector3:
+	var theta := w.time * 0.58
+	var mark := Vector3(cos(theta)*10.6,0,sin(theta)*7.8)
+	if w.boss and w.time>World.DURATION[w.wave]-5.0:
+		mark = w.boss.p+Vector3(cos(theta),0,sin(theta))*5.3
+	var direction := w.player.direction_to(mark)
+	for e in w.enemies:
+		var from := e.p
+		if e.state == World.Act.WIND:
+			for z in e.zones:
+				if z.clearance(w.player,World.PLAYER_R)<0.6:
+					var point: Vector3 = z.a if z.a.is_equal_approx(z.b) else Geometry3D.get_closest_point_to_segment(w.player,z.a,z.b)
+					direction += point.direction_to(w.player)*2.2
+		var clearance: float = w.player.distance_to(from)-World.PLAYER_R-World.RADIUS[e.kind]
+		if clearance < 1.38:
+			direction += from.direction_to(w.player)*(1.38-clearance)
+	for o in w.orbs:
+		if o.hostile:
+			var from := Vector3(o.p.x,0,o.p.z)+o.v*0.14
+			if from.distance_squared_to(w.player)<1.6:
+				direction += from.direction_to(w.player)
+	return direction.normalized()
+
+static func choice(b: Build) -> int:
+	var order := [7,6,3,0,1] if b.hp<6 else [7,1,4,0,11,8,10,9,6,3]
+	for id in order:
+		var i := b.choices.find(id)
+		if i>=0:
+			return i
+	return 0
+
+static func purchase(b: Build, route := 0) -> Array:
+	var priority: Array = [[4,5,1,6,8,0,7,9,2,3],[0,3,9,7,1,5,6,4,8,2],[2,7,8,6,9,3,5,4,1,0]][route]
+	var full := b.guns.size() >= Build.CAPACITY
+	for id in priority:
+		var index := b.offers.find(id)
+		if index>=0 and b.coins>=b.offer_price(id):
+			if not full:
+				return ["buy",index]
+			if b.match_base(id)>=0:
+				return ["fuse",index]
+	if full:
+		var mod := b.offers[Build.MOD_SLOT]
+		if mod>=0 and b.coins>=b.price(mod) and b.allowed(mod-Build.WEAPONS.size()):
+			return ["buy",Build.MOD_SLOT]
+		for i in b.guns.size():
+			if b.pair(i)>=0 and b.guns[i].rank>0 and b.coins>=28:
+				return ["merge",i]
+	if b.reroll_cost<=9 and b.coins>=b.reroll_cost+25:
+		return ["refresh",0]
+	return ["next",0]

@@ -1,0 +1,464 @@
+extends RefCounted
+## Fixed-step combat simulation. All gameplay positions are on the XZ plane.
+const Build := preload("build.gd")
+enum Phase { FIGHT, CHOICE, SHOP, CLEARED, LOST }
+enum Act { WALK, WIND, DASH, RECOVER }
+const Arsenal := preload("arsenal.gd")
+const Encounter := preload("encounter.gd")
+const Campaign := preload("campaign.gd")
+const ARENA := Vector2(64,42)
+const LIMIT := Vector3(ARENA.x*0.5-0.55,0,ARENA.y*0.5-0.55)
+const START := Vector3(0,0,-8.5)
+const REACH := 14.2
+const DURATION := Campaign.DURATION
+const INTERVAL := Campaign.INTERVAL
+const LIFE := Encounter.LIFE
+const RADIUS := Encounter.RADIUS
+const SPEED := Encounter.SPEED
+const HIT_Y := Encounter.HIT_Y
+const PLAYER_R := 0.42
+const ACCELERATION := 78.0
+const SLAM_RADIUS := 3.45
+const MAX_CROWD := 420
+const GRID_WIDTH := 40
+const CELL_SIZE := 2.0
+
+signal fx(key: String, a: Vector3, b: Vector3, value: float)
+signal screen
+
+class Enemy:
+	var kind: int
+	var radius: float
+	var hp: float
+	var max_hp: float
+	var p: Vector3
+	var dir: Vector3
+	var impulse := Vector3.ZERO
+	var age := 0.0
+	var cd := 0.5
+	var state := Act.WALK
+	var delay := 0.0
+	var wind := 0.0
+	var flash := 0.0
+	var target := Vector3.ZERO
+	var cycle := 0
+	var slam := false
+	var attack := 0
+	var tier := 0
+	var zones := []
+	var guard := 0.0
+	var frozen := 0.0
+	var lift := 0.0
+	var lift_v := 0.0
+	func center() -> Vector3:
+		return p + Vector3.UP * (HIT_Y[kind] + lift)
+
+class Orb:
+	var p: Vector3
+	var v: Vector3
+	var goal: Enemy
+	var time := 0.0
+	var damage := 0.0
+	var radius := 0.0
+	var hostile := false
+	var big := false
+	var cover := false
+	var source := 2
+
+class Cell:
+	var p: Vector3
+	var amount: int
+	var age := 0.0
+
+var arsenal := Arsenal.new()
+var pending: Array[Vector3] = []
+var holes := PackedInt32Array()
+var links := PackedInt32Array()
+var payout := 0
+var last_boss := -1
+var final_clock := -1.0
+var hit_flash := 0.0
+var gear: Build
+var rng := RandomNumberGenerator.new()
+var seed_value: int
+var enemies: Array[Enemy] = []
+var orbs: Array[Orb] = []
+var cells: Array[Cell] = []
+var boss: Enemy
+var phase := Phase.FIGHT
+var wave := 0
+var time := 0.0
+var elapsed := 0.0
+var timer := 0.0
+var player := Vector3.ZERO
+var velocity := Vector3.ZERO
+var facing := Vector3(0.6,0,0.8)
+var invincible := 0.0
+var streak := 0
+var boss_seen := false
+var ending := false
+var spawn_lane := 0
+var last_hit := -1
+var wave_kills := 0
+
+func _init(value: int, start_gun: int = 0) -> void:
+	holes.resize(GRID_WIDTH*30)
+	links.resize(MAX_CROWD)
+	seed_value = value
+	rng.seed = value
+	gear = Build.new(value ^ 0x75A, start_gun)
+
+func remaining() -> float:
+	return maxf(0,DURATION[wave]-time)
+
+func set_phase(mode: int) -> void:
+	phase = mode
+	screen.emit()
+
+func start_wave() -> void:
+	gear.undo_state.clear()
+	wave_kills = 0
+	arsenal.reset()
+	pending.clear()
+	payout = 0
+	streak = 0
+	boss_seen = false
+	last_boss = -1
+	hit_flash = 0.0
+	final_clock = -1.0
+	time = 0
+	timer = 0
+	ending = false
+	invincible = 1.1
+	boss = null
+	player = START
+	velocity = Vector3.ZERO
+	facing = Vector3(0.6,0,0.8)
+	enemies.clear()
+	cells.clear()
+	orbs.clear()
+	var mounted := {}
+	for i in gear.guns.size():
+		var g := gear.guns[i]
+		g.cover = g.rank>0 and mounted.has(g.kind) and g.kind in [Build.Gun.WHEEL,Build.Gun.ROCKET,Build.Gun.MORTAR]
+		mounted[g.kind] = true
+		g.pos = anchor(i)
+		g.aim = Vector3(g.pos.x,0,g.pos.z).normalized()
+		g.cooldown = 0.1 + 0.05*i
+		g.charge = 0
+		g.recoil = 0
+		g.focus_id = 0
+		g.heat = 0
+	for i in 8 + wave * 2:
+		var point := border(i%4)
+		var team: Array = Campaign.PACKS[wave]
+		var kind: int = 0 if i < 6 or wave==0 else team[i%team.size()]
+		summon(kind,player.lerp(point,0.70+0.06*(i%4)))
+
+	set_phase(Phase.FIGHT)
+
+func next_wave() -> void:
+	if phase == Phase.SHOP and wave < DURATION.size()-1:
+		wave += 1
+		start_wave()
+
+func level_up(index: int) -> void:
+	if phase == Phase.CHOICE and gear.choose(index):
+		resume()
+
+func resume() -> void:
+	if gear.xp >= gear.needed:
+		gear.roll_choices()
+		set_phase(Phase.CHOICE)
+	elif ending:
+		gear.open_shop()
+		set_phase(Phase.SHOP)
+	else:
+		set_phase(Phase.FIGHT)
+
+func _clear_wave() -> void:
+	ending = true
+	arsenal.reset()
+	pending.clear()
+	orbs.clear()
+	enemies.clear()
+	for c in cells:
+		gear.collect(c.amount)
+	cells.clear()
+	if wave == DURATION.size()-1:
+		set_phase(Phase.CLEARED)
+	else:
+		resume()
+
+func border(side: int, intercept := false) -> Vector3:
+	# Deploy around the player. Rotate blocked spawns inward at corners.
+	var heading := atan2(velocity.z,velocity.x) if intercept else side*PI/2
+	for attempt in 8:
+		var a := heading+attempt*PI/2 + rng.randf_range(-0.74,0.74)
+		var distance := rng.randf_range(11.6,14.6) if intercept else rng.randf_range(13.8,18.2)
+		var p := player + Vector3(cos(a),0,sin(a))*distance
+		p = p.clamp(-LIMIT,LIMIT)
+		if p.distance_squared_to(player) > 108.0:
+			return p
+	return player + (Vector3.RIGHT if player.x < 0 else Vector3.LEFT)*14
+
+func summon(kind: int, p: Vector3) -> Enemy:
+	var e := Enemy.new()
+	e.kind = kind
+	e.radius = RADIUS[kind]
+	e.p = p
+	e.dir = p.direction_to(player)
+	e.hp = LIFE[kind] * Campaign.LIFE_SCALE[wave]
+	e.cd = rng.randf_range(0.55,1.2)
+	if kind == 2 and wave >= 1:
+		e.cd = rng.randf_range(0.23,0.56)
+	enemies.append(e)
+	if Encounter.is_elite(kind):
+		if Campaign.CHAMPION[wave] == kind:
+			e.hp = Campaign.CHAMPION_HP[wave]
+		else:
+			e.hp = LIFE[kind]
+		e.cd = 0.38
+		boss = e
+		boss_seen = true
+		last_boss = kind
+		fx.emit("arrival" if kind == Encounter.FINAL else "lion",p,p,kind)
+	e.max_hp = e.hp
+	return e
+
+func queue_add(kind: int, point: Vector3) -> void:
+	if enemies.size()+pending.size() < _capacity():
+		pending.append(Vector3(point.x,kind,point.z))
+
+func _capacity() -> int:
+	return MAX_CROWD - int(not boss_seen and Campaign.CHAMPION[wave]>=0)
+
+func _spawn(dt: float) -> void:
+	var chief: int = Campaign.CHAMPION[wave]
+	if chief >= 0 and not boss_seen and time >= Campaign.arrive(wave):
+		var p := player + Vector3(-10.6 if player.x > 0 else 10.6,0,-4 if player.z > 0 else 4)
+		summon(chief,p)
+	timer -= dt
+	var capacity := _capacity()
+	if timer > 0 or enemies.size()>=capacity:
+		return
+	var progress: float = time/DURATION[wave]
+	timer = INTERVAL[wave] * lerpf(1.14,0.78,progress)
+	if wave>=3 and chief<0:
+		# Two pushes per non-elite wave, with a return to the regular spawn
+		# cadence in between. Leave the introductory waves unchanged.
+		if fmod(time,13.0)>=7.5:
+			timer *= 0.68
+	if wave == 14 and boss and boss.tier==2:
+		timer *= 1.32
+	var pack: Array = Campaign.PACKS[wave]
+	var kind: int = pack[rng.randi_range(0,pack.size()-1)]
+	if wave==0 and time<7:
+		kind = 0
+	if streak % 4 == 0:
+		spawn_lane = rng.randi_range(0,3)
+	# Three groups press one edge. Once the rack is filling, let the fourth
+	# approach the running line instead of always falling in behind the player.
+	var intercept := wave>=3 and streak%4==3 and velocity.length_squared()>4.0
+	var at := border(spawn_lane if streak%4<3 else (spawn_lane+2)%4,intercept)
+	var side := player.direction_to(at).cross(Vector3.UP)
+	for i in mini(Campaign.pack_size(wave,streak),capacity-enemies.size()):
+		var offset := side*float((i+1)/2)*(1.12 if i%2 else -1.12)
+		var flank := 4 if wave>=6 and i==3 else 0
+		if i==4:
+			flank = Campaign.ESCORT[wave]
+		summon(kind if i==0 else flank,(at+offset).clamp(-LIMIT,LIMIT))
+	streak += 1
+
+func _hurt(n: int, p: Vector3, source: int) -> void:
+	if invincible > 0.0 or gear.hp <= 0:
+		return
+	last_hit = source
+	gear.hp = maxi(0,gear.hp-n)
+	invincible = 0.85
+	hit_flash = 1.0
+	velocity += Vector3(p.x,0,p.z).direction_to(player) * 4
+	fx.emit("hurt",player,p,n)
+
+func _hit(e: Enemy, raw: float, dir: Vector3, force: float, weapon: int) -> void:
+	if e.hp <= 0:
+		return
+	var crit := rng.randf() < gear.crit_rate()
+	var power := raw * gear.impact_bonus(e.frozen>0,player.distance_squared_to(e.p))
+	if e.guard > 0:
+		power *= 0.20 if e.kind == Encounter.FINAL else 0.60
+	var amount := minf(Encounter.damage_cap(e),power * (2.0 if crit else 1.0))
+	if amount<=0:
+		return
+	gear.record_damage(weapon,amount)
+	e.hp -= amount
+	e.flash = 1.0
+	if not Encounter.is_elite(e.kind) and e.state == Act.WALK:
+		e.impulse = (e.impulse+dir*force).limit_length(8.0)
+		if force>3.3:
+			e.lift_v = maxf(e.lift_v,force*0.86)
+	fx.emit("critical" if crit else "hit",e.center(),dir,amount)
+	if e.hp <= 0:
+		gear.kills += 1
+		wave_kills += 1
+		_reward(e)
+		fx.emit("break",e.center(),dir,e.kind)
+		if e == boss:
+			boss = null
+			if e.kind == Encounter.FINAL:
+				final_clock = 0
+
+func _reward(e: Enemy) -> void:
+	# Tokens refill with the wave clock. Banked rewards catch up on later kills.
+	var budget: int = Campaign.PAYOUT[wave]
+	var due := mini(budget,2+floori(budget*time/DURATION[wave]))-payout
+	var amount := mini(due,Encounter.DROPS[e.kind])
+	if Encounter.is_elite(e.kind):
+		amount = maxi(0,amount)+6
+	if amount <= 0:
+		return
+	payout += mini(maxi(0,due),Encounter.DROPS[e.kind])
+	var c := Cell.new()
+	c.amount = amount
+	c.p = e.p
+	cells.append(c)
+
+func _overlap(a: Enemy,b: Enemy,reach: float) -> void:
+	var v := b.p-a.p
+	var d2 := v.length_squared()
+	var shift := (v.normalized() if d2>0.00001 else Vector3.RIGHT)*(reach-sqrt(d2))*0.45
+	if a.state == Act.WALK:
+		a.p -= shift
+	if b.state == Act.WALK:
+		b.p += shift
+
+func _separate() -> void:
+	# Register only earlier enemies. One extra pass handles the larger elite.
+	holes.fill(-1)
+	var chief: Enemy
+	for i in enemies.size():
+		var e := enemies[i]
+		if Encounter.is_elite(e.kind):
+			chief = e
+			continue
+		var slot := (int((e.p.z+24)/CELL_SIZE)+2)*GRID_WIDTH + int((e.p.x+34)/CELL_SIZE)+2
+		# Traverse the same 3x3 neighbours in insertion order without allocating
+		# a three-element array for each enemy on each physics tick.
+		for row in range(slot-GRID_WIDTH,slot+GRID_WIDTH+1,GRID_WIDTH):
+			for k in range(row-1,row+2):
+				var j := holes[k]
+				while j>=0:
+					var earlier := enemies[j]
+					var reach := earlier.radius+e.radius
+					if e.p.distance_squared_to(earlier.p)<reach*reach:
+						_overlap(earlier,e,reach)
+					j = links[j]
+		links[i] = holes[slot]
+		holes[slot] = i
+	if chief:
+		for other in enemies:
+			var reach := chief.radius+other.radius
+			if chief != other and chief.p.distance_squared_to(other.p)<reach*reach:
+				_overlap(chief,other,reach)
+
+func anchor(i: int) -> Vector3:
+	var count := gear.guns.size()
+	var a := TAU*i/count + (0.46 if count < 3 else 0.0) + sin(elapsed*1.25)*0.11
+	var spread := count >= 5
+	return player + Vector3(cos(a)*(2.52 if spread else 2.1),1.08+sin(3.6*elapsed+2.0*i)*0.102,sin(a)*(2.82 if spread else 2.16))
+
+func _hostiles(dt: float) -> void:
+	for i in range(orbs.size()-1,-1,-1):
+		var o := orbs[i]
+		if not o.hostile:
+			continue
+		var prev := Vector3(o.p.x,0,o.p.z)
+		o.time += dt
+		o.p += o.v*dt
+		o.p.y = move_toward(o.p.y,0.76,dt*1.5)
+		var end := Vector3(o.p.x,0,o.p.z)
+		var at := prev if prev.is_equal_approx(end) else Geometry3D.get_closest_point_to_segment(player,prev,end)
+		if at.distance_to(player) <= PLAYER_R+Encounter.SHOT_RADIUS:
+			_hurt(2 if o.big else 1,o.p,o.source)
+			orbs.remove_at(i)
+		elif absf(o.p.x)>LIMIT.x+0.55 or absf(o.p.z)>LIMIT.z+0.55 or o.time>12:
+			orbs.remove_at(i)
+
+func _pickups(dt: float) -> void:
+	var reach := gear.pickup_radius()
+	for i in range(cells.size()-1,-1,-1):
+		var c := cells[i]
+		c.age += dt
+		var distance := c.p.distance_to(player)
+		if distance>=reach and c.age<=4.2:
+			continue
+		# Tether stragglers faster on the long return from the other end of
+		# the arena. Capture on the crossing tick, even while running away.
+		var travel := dt*clampf(18.0+distance*1.45,19.2,42.0)
+		if distance>0.62+travel:
+			c.p = c.p.move_toward(player,travel)
+			continue
+		cells.remove_at(i)
+		gear.collect(c.amount)
+		fx.emit("pickup",player,c.p,c.amount)
+
+static func steer(current: Vector3, input: Vector3, speed: float, dt: float) -> Vector3:
+	var force := 95.0 if input.is_zero_approx() else (120.0 if input.dot(current)<0 else ACCELERATION)
+	# Preserve the stock response time after stacking movement upgrades.
+	return current.move_toward(input.limit_length()*speed,dt*force*maxf(1.0,speed/Build.BASE_SPEED))
+
+static func wall_slide(at: Vector3, motion: Vector3) -> Vector3:
+	if absf(at.x)>=LIMIT.x and motion.x*at.x>0:
+		motion.x = 0
+	if absf(at.z)>=LIMIT.z and motion.z*at.z>0:
+		motion.z = 0
+	return motion
+
+func step(dt: float, input: Vector3) -> void:
+	if phase != Phase.FIGHT:
+		return
+	if final_clock>=0:
+		final_clock += dt
+		if final_clock >= 1.15:
+			_clear_wave()
+		return
+	time += dt
+	elapsed += dt
+	invincible -= dt
+	hit_flash = maxf(0,hit_flash-dt*4.0)
+	velocity = steer(velocity,input,gear.speed(),dt)
+	velocity.y = 0
+	player = (player+velocity*dt).clamp(-LIMIT,LIMIT)
+	velocity = wall_slide(player,velocity)
+	if input.length_squared()>0.02:
+		facing = input.normalized()
+	if remaining()>0:
+		_spawn(dt)
+	_separate()
+	for e in enemies:
+		if e.lift_v!=0 or e.lift>0:
+			e.lift = maxf(0.0,e.lift+e.lift_v*dt)
+			e.lift_v = e.lift_v-dt*22 if e.lift>0 else 0.0
+		Encounter.ai(self,e,dt)
+	for point in pending:
+		summon(int(point.y),Vector3(point.x,0,point.z))
+	pending.clear()
+	if gear.hp>0:
+		arsenal.step(self,dt)
+	if final_clock>=0:
+		orbs.clear()
+		enemies.clear()
+		arsenal.reset()
+		return
+	_hostiles(dt)
+	if gear.hp>0:
+		_pickups(dt)
+	for i in range(enemies.size()-1,-1,-1):
+		if enemies[i].hp<=0:
+			enemies.remove_at(i)
+	if gear.hp<=0:
+		set_phase(Phase.LOST)
+	elif remaining()<=0 and boss==null:
+		_clear_wave()
+	elif gear.xp>=gear.needed:
+		resume()
