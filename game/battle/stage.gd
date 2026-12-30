@@ -1,4 +1,5 @@
 extends Node3D
+const Warning := preload("res://art/foe_warning.gd")
 const World := preload("world.gd")
 const Build := preload("build.gd")
 const Market := preload("res://art/market.gd")
@@ -29,6 +30,7 @@ var menu := true
 var units: Dictionary = {}
 var reserve: Dictionary[int, Array] = {}
 var markers: Dictionary = {}
+var warning_bank := Warning.Bank.new()
 var barrels: Dictionary = {}
 var plane := PlaneMesh.new()
 var indicator := ShaderMaterial.new()
@@ -61,6 +63,7 @@ func _ready() -> void:
 	indicator.shader = preload("res://art/warning.gdshader")
 	plane.size = Vector2.ONE
 	plane.material = indicator
+	Warning.preheat(self,warning_bank,plane)
 	Weapon.warmup()
 	for i in World.Encounter.NAMES.size():
 		var model := Foe.new(i)
@@ -96,7 +99,8 @@ func attach(sim: World, showroom := false) -> void:
 	for child in root.get_children():
 		child.queue_free()
 	units.clear()
-	markers.clear()
+	for enemy in markers.keys():
+		Warning.retire(markers,enemy,warning_bank)
 	barrels.clear()
 	effects.reset()
 	afterglow.clear()
@@ -110,7 +114,6 @@ func attach(sim: World, showroom := false) -> void:
 	camera.size = view
 	update(0.0)
 
-const Warning := preload("res://art/foe_warning.gd")
 
 # The solar bird projects radial casts. Bank the wings toward the target
 # without turning them edge-on and hiding the detached pieces of its halo.
@@ -145,9 +148,7 @@ func _enemies(dt: float) -> void:
 			else:
 				_return_model(units[e],e.kind)
 			units.erase(e)
-			if markers.has(e):
-				markers[e].queue_free()
-				markers.erase(e)
+			Warning.retire(markers,e,warning_bank)
 	if fall:
 		var t := clampf(w.final_clock/0.80,0.0,1.0)
 		fall.position = fall_center + Vector3.UP*(sin(t*PI)*1.31)
@@ -175,7 +176,7 @@ func _enemies(dt: float) -> void:
 			model.position.y += 4.5*(1.0-rise) + 0.16*sin(e.age*3.3)*rise
 			model.protect_player(w.player,EYE)
 		model.pose(e.age,e.wind,e.flash,e.slam,e.tier,e.guard,e.frozen)
-		Warning.sync(root,markers,e,plane)
+		Warning.sync(self,markers,e,plane,warning_bank)
 
 func _guns() -> void:
 	for g in barrels.keys():

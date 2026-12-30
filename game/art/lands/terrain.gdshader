@@ -42,6 +42,37 @@ float flower(vec2 p,float aa) {
 	return band(petal,0.059,aa)+band(bud,0.035,aa)+band(r-0.59,0.068,aa);
 }
 
+float racetrack(vec2 p,vec2 h,float radius) {
+	vec2 q = abs(p)-h;
+	return min(max(q.x,q.y),0.0)+length(max(q,vec2(0)))-radius;
+}
+
+float blossom(vec2 p,float aa) {
+	float r = length(p);
+	float a = abs(mod(atan(p.x,-p.y+0.0001)+PI/5.0,TAU/5.0)-PI/5.0);
+	vec2 v = vec2(r*cos(a)-1.49,r*sin(a));
+	float d = length(v*vec2(0.59,1.18))-0.74;
+	d += 0.29*max(0.0,1.0-v.y*2.97)*smoothstep(0.41,1.19,v.x);
+	float sel = (1.0-smoothstep(-aa,aa,d))*smoothstep(0.24,0.3,r);
+	sel *= 1.0-0.73*band(v.y,0.035,aa)*(1.0-smoothstep(0.8,1.69,r));
+	return sel;
+}
+
+float asterism(vec2 p,float aa) {
+	const vec2 chain[7] = vec2[7](vec2(-2.3,4.3),vec2(-1.3,1.66),vec2(1.88,1.33),vec2(3.1,-0.91),vec2(0.86,-3.64),vec2(-3.04,-2.37),vec2(-2.34,0.46));
+	float stroke = 0.0;
+	for (int i=0;i<7;i++) {
+		vec2 a = chain[i];
+		vec2 b = chain[i==6?3:i+1];
+		vec2 v = b-a;
+		vec2 d = p-a;
+		float u = clamp(dot(d,v)/dot(v,v),0.0,1.0);
+		float spark = (1.0-smoothstep(0.096-aa,0.114+aa,length(d)))+band(abs(d.x)+abs(d.y)-0.204,0.029,aa);
+		stroke += band(length(d-v*u),0.018,aa)*0.55+spark;
+	}
+	return min(1.34,stroke);
+}
+
 float flake(vec2 p,float aa) {
 	float r = length(p);
 	float a = abs(mod(atan(p.y,p.x+0.0001)+PI/6.0,PI/3.0)-PI/6.0);
@@ -177,6 +208,64 @@ void fragment() {
 		bevel = 0.0;
 		metal = 0.12;
 		rough = 0.31+powder*0.36;
+	} else if (district==4) {
+		color = mix(vec3(0.022,0.027,0.057),vec3(0.057,0.058,0.094),0.11+plate*0.38+n*0.54);
+		vec3 sakura = vec3(0.51,0.149,0.223);
+		float orbit = racetrack(q,vec2(1.98,0.46),3.27);
+		float track = racetrack(q,vec2(14.41,2.79),2.71);
+		float outer = racetrack(q,vec2(bounds.x-3.99,bounds.y-3.7),2.06);
+		color += sakura*(band(orbit,0.057,aa)+band(track,0.042,aa)*0.47);
+		color += sakura*band(outer,0.107,aa)*0.82;
+		color += gold*(band(orbit-0.34,0.038,aa)+band(outer+0.42,0.035,aa));
+		color += gold*band(q.y,0.045,aa)*step(5.4,q.x);
+		float station = mod(q.x-0.03,5.0);
+		color += gold*mark(vec2(abs(station-2.5)-0.23,q.y),vec2(0.067,0.29),aa)*step(5.4,q.x);
+		if (q.x<4.0 && q.y<4.0) {
+			color += sakura*blossom(p,aa)*0.61;
+			color += gold*band(length(q),0.153,aa);
+		}
+		vec2 bar = vec2(abs(q.x-12.0)-0.24,q.y-14.71);
+		float stamp = mark(bar,vec2(0.079,0.67),aa)+mark(q-vec2(12.0,14.71),vec2(1.31,0.049),aa);
+		color += gold*min(1.0,stamp);
+		float queue = exp(-abs(q.y-11.3)*1.78);
+		color += vec3(0.093,0.073,0.071)*band(q.y-10.71,0.124,aa)*step(0.38,fract(q.x*1.14))*step(q.x,17.5);
+		float rain = stone_noise(p*vec2(1.23,0.068)+n*0.318);
+		bounce = (side*0.52+queue*0.26+lamp*0.43)*mix(vec3(0.034,0.227,0.35),vec3(0.671,0.113,0.21),rain);
+		bounce += vec3(0.371,0.143,0.026)*lamp;
+		metal = 0.22;
+		rough = 0.38-0.23*moisture;
+	} else if (district==5) {
+		color = mix(vec3(0.012,0.016,0.041),vec3(0.041,0.031,0.079),0.39*n+0.27*plate);
+		color += vec3(0.011,0.009,0.016)*fine;
+		gold = vec3(0.39,0.184,0.044);
+		float r = length(p);
+		float ellipse = length(p*vec2(0.69,1.0));
+		float d = length(q-vec2(25.04,14.46));
+		float lines = rays(p,8.0,6.33,8.69,0.033,aa)+rays(p,48.0,5.88,6.42,0.043,aa);
+		lines += band(r-6.06,0.027,aa)+band(ellipse-10.02,0.036,aa)+band(ellipse-12.63,0.043,aa);
+		lines += band(outside-1.41,0.084,aa)+band(outside-1.81,0.032,aa);
+		lines += band(min(q.x,q.y),0.044,aa)*smoothstep(12.36,12.51,ellipse);
+		lines += band(abs(q.x-24.0)+q.y-1.63,0.114,aa);
+		if (d<4.67) {
+			vec2 arm = q-vec2(25.04,14.46);
+			lines += band(d-2.84,0.064,aa)+band(d-3.19,0.077,aa)+rays(arm,24.0,2.52,3.03,0.079,aa);
+			lines += band(d-1.17,0.118,aa)+rays(arm,4.0,0.4,2.64,0.09,aa);
+			lines += rays(arm,8.0,3.0,4.39,0.057,aa);
+			float dial = atan(arm.y,arm.x+0.0001);
+			bounce += vec3(0.22,0.066,0.007)*band(d-2.38,0.127,aa)*pow(max(0.0,sin(dial*2.0-clock)),3.0);
+		}
+		if (q.x>16.9 && q.x<27.0 && q.y>1.52 && q.y<12.6) {
+			vec2 chain = q-vec2(22.07,6.28);
+			if (p.x*p.y<0.0) { chain.x = -chain.x; }
+			float constellation = asterism(chain,aa);
+			lines += constellation;
+			bounce += vec3(0.28,0.147,0.041)*constellation*constellation;
+		}
+		color += gold*min(1.0,lines)*0.54;
+		bounce += vec3(0.137,0.038,0.29)*(0.42*exp(-cut*0.86)+0.62*side+0.52*lamp);
+		gap = mix(0.55,1.0,gap);
+		rough = 0.48-0.19*moisture;
+		metal = 0.32;
 	}
 	if (cut<0.36) {
 		color = mix(color, gold*(0.22+0.53*wear),1.0-smoothstep(0.19,0.23,cut));

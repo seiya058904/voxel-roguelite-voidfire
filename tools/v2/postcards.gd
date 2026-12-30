@@ -5,7 +5,9 @@ const POSES := [
 	[Vector3(25.13,2.13,-11.46),Vector3(25.71,1.6,-20.94),52.0,2.81],
 	[Vector3(8.36,2.19,-10.12),Vector3(10.13,2.0,-22.62),56.0,1.37],
 	[Vector3(17.32,5.69,-13.6),Vector3(13.42,1.41,-23.49),61.0,2.24],
-	[Vector3(23.21,2.98,-8.61),Vector3(24.79,1.65,-25.1),57.0,1.26]
+	[Vector3(23.21,2.98,-8.61),Vector3(24.79,1.65,-25.1),57.0,1.26],
+	[Vector3(33.06,1.81,-13.41),Vector3(24.89,1.04,-24.2),49.0,3.18],
+	[Vector3(25.24,1.72,-13.84),Vector3(25.33,1.71,-24.0),36.0,2.31]
 ]
 func _run() -> void:
 	app = Sample.new()
@@ -52,8 +54,8 @@ func _run() -> void:
 			return
 		var card := im.get_region(Rect2i(720,0,480,1080))
 		var key := str(World.Stations.KEYS[site])
-		var path := "res://ui/maps/" if "--save" in args else "user://"
-		var err := card.save_webp(path+key+".webp",true,0.946)
+		var path := "res://ui/maps/" if "--save" in args else destination
+		var err := card.save_webp(path.path_join(key+".webp"),true,0.946)
 		if err!=OK: rc = 1
 		print(key," ",err)
 	quit(rc)

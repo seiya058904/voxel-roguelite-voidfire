@@ -10,6 +10,7 @@ class Sample extends "res://main.gd":
 var app: Main
 var args := OS.get_cmdline_user_args()
 var rc := 0
+var destination := OS.get_environment("VOIDFIRE_REVIEW") if OS.has_environment("VOIDFIRE_REVIEW") else "user://"
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -25,7 +26,7 @@ func shot(label: String, wait := 5) -> void:
 	if DisplayServer.get_name()=="headless":
 		return
 	var im := root.get_texture().get_image()
-	var error := im.save_png("user://"+label+".png") if "--png" in args else im.save_webp("user://"+label+".webp",true,0.92)
+	var error := im.save_png(destination.path_join(label+".png")) if "--png" in args else im.save_webp(destination.path_join(label+".webp"),true,0.92)
 	if error != OK or im.get_size()!=Vector2i(1920,1080):
 		rc = 1
 	var view := root.get_viewport_rid()

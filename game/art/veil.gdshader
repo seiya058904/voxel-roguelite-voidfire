@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled;
 uniform float clock;
+uniform vec3 ray_tint;
+uniform float intensity = 1.0;
 
 void fragment() {
 	vec2 q = UV;
@@ -12,6 +14,6 @@ void fragment() {
 	light *= 0.83 + 0.049*sin(clock*0.94+x*157.0)+0.061*cos(clock*0.73+x*341.0);
 	float grain = fract(sin(dot(floor(q*vec2(1400.0,600.0)),vec2(12.9898,78.233)))*43758.5453);
 	float mist = exp(-abs(q.y-0.76+0.019*sin(clock*0.76+q.x*21.0))*10.3)*(0.69+0.31*sin(q.x*17.2+0.52*clock));
-	ALBEDO = vec3(0.043,0.29,0.42)*light*source + vec3(0.072,0.097,0.132)*mist;
-	ALPHA = side*(0.93+grain*0.07);
+	ALBEDO = ray_tint*light*source + vec3(0.072,0.097,0.132)*mist;
+	ALPHA = intensity*side*(0.93+grain*0.07);
 }

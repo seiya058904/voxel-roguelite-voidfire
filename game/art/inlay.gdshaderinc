@@ -41,7 +41,7 @@ float aperture(vec2 p) {
 	}
 	if (district==3) { return 50.0; }
 	if (district==4) {
-		return cut_box(vec2(p.x,abs(p.y)-8.6),vec2(bounds.x-1.96,1.42),0.36);
+		return cut_box(vec2(p.x,abs(p.y)-8.6),vec2(bounds.x*0.56,1.49),0.36);
 	}
 	if (district==5) {
 		return min(length(p)-5.32,abs(length(p*vec2(0.69,1.0))-11.3)-0.82);

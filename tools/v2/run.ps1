@@ -8,6 +8,7 @@ param(
     [string]$Package,
     [ValidateRange(10, 60)][int]$Cap = 60,
     [int]$Timeout = 180,
+    [switch]$Fresh,
     [switch]$Software
 )
 $ErrorActionPreference = 'Stop'
@@ -38,12 +39,19 @@ $arguments = ($parameters | ForEach-Object {
 }) -join ' '
 $before = Get-Date
 $oldProfile = $env:APPDATA
+$oldTarget = $env:VOIDFIRE_REVIEW
+# Scene photographs can share the isolated development shader cache. Profiling
+# and release executables always start with an independent profile.
+$shared = (!$Fresh -and !$Package -and $Script -like 'tools/v2/*.gd' -and $Script -notmatch 'tour|perf|burn|bench')
+$profile = if ($shared) { "$work/review-cache" } else { "$dir/profile" }
 $timer = [Diagnostics.Stopwatch]::StartNew()
 try {
-    $env:APPDATA = [IO.Directory]::CreateDirectory("$dir/profile").FullName
+    $env:APPDATA = [IO.Directory]::CreateDirectory($profile).FullName
+    $env:VOIDFIRE_REVIEW = [IO.Directory]::CreateDirectory("$dir/profile/Voidfire").FullName
     $proc = Start-Process -FilePath $exe.FullName -ArgumentList $arguments -WorkingDirectory $exe.DirectoryName -WindowStyle Hidden -PassThru
 } finally {
     $env:APPDATA = $oldProfile
+    $env:VOIDFIRE_REVIEW = $oldTarget
 }
 Write-Host "$Label  PID $($proc.Id)  $($exe.Name)  D3D12  $Cap FPS"
 $data = [System.Collections.Generic.List[object]]::new()

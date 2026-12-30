@@ -4,7 +4,8 @@ const World := preload("res://battle/world.gd")
 const Build := preload("res://battle/build.gd")
 const Advice := preload("advice.gd")
 const Effects := preload("res://battle/effects.gd")
-const CARDS := [preload("maps/moon.webp"),preload("maps/forge.webp"),preload("maps/lotus.webp"),preload("maps/polar.webp")]
+const CARDS := [preload("maps/moon.webp"),preload("maps/forge.webp"),preload("maps/lotus.webp"),preload("maps/polar.webp"),
+	preload("maps/rail.webp"),preload("maps/rift.webp")]
 const LOGO := preload("voidfire.png")
 var guidance := true
 var prediction_at := -1.0

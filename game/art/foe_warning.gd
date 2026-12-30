@@ -4,19 +4,47 @@ extends Node3D
 const World := preload("res://battle/world.gd")
 const Encounter := preload("res://battle/encounter.gd")
 var parts: Array[MeshInstance3D] = []
+var pieces: Array[MeshInstance3D] = []
 
-static func sync(parent: Node3D,markers: Dictionary,e: World.Enemy,plane: PlaneMesh) -> void:
+# Keep inactive assemblies attached, with visibility disabled at the root.
+# One ordinary marker and a volley share a single plane and shader.
+class Bank:
+	var idle: Array[Node3D] = []
+	const LIMIT := 24
+
+static func preheat(parent: Node3D,bank: Bank,plane: PlaneMesh) -> void:
+	var node := new()
+	node.visible = false
+	parent.add_child(node)
+	node._piece(plane)
+	bank.idle.append(node)
+
+static func retire(markers: Dictionary,e: World.Enemy,bank: Bank = null) -> void:
+	if not markers.has(e):
+		return
+	var node: Node3D = markers[e]
+	markers.erase(e)
+	node.visible = false
+	if bank and bank.idle.size()<Bank.LIMIT:
+		bank.idle.append(node)
+	else:
+		node.queue_free()
+
+static func sync(parent: Node3D,markers: Dictionary,e: World.Enemy,plane: PlaneMesh,bank: Bank = null) -> void:
 	var moving := e.state == World.Act.DASH
 	if e.state != World.Act.WIND and not moving:
-		if markers.has(e):
-			markers[e].queue_free()
-			markers.erase(e)
+		retire(markers,e,bank)
 		return
 	if not markers.has(e):
-		var node := new()
-		parent.add_child(node)
+		var node = bank.idle.pop_back() if bank and not bank.idle.is_empty() else new()
+		if not node.get_parent():
+			parent.add_child(node)
+		node.parts.clear()
 		for z: Encounter.Zone in e.zones:
 			node._add_zone(z,plane)
+		for j in range(node.parts.size(),node.pieces.size()):
+			node.pieces[j].visible = false
+		node.visible = true
 		markers[e] = node
 	if moving:
 		# The hot lion can release a volley from the landing point. Keep
@@ -31,16 +59,24 @@ static func sync(parent: Node3D,markers: Dictionary,e: World.Enemy,plane: PlaneM
 		part.set_instance_shader_parameter(&"charge",1.0 if moving else e.wind)
 
 
+func _piece(plane: PlaneMesh) -> MeshInstance3D:
+	if parts.size()>=pieces.size():
+		var shape := MeshInstance3D.new()
+		shape.mesh = plane
+		shape.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(shape)
+		pieces.append(shape)
+	var part := pieces[parts.size()]
+	part.visible = true
+	parts.append(part)
+	return part
+
 func _add_zone(z: Encounter.Zone,plane: PlaneMesh) -> void:
 	var vector := z.b-z.a
 	var length := vector.length()
 	if z.form == Encounter.Form.SHOT and length < 0.06:
 		return
-	var m := MeshInstance3D.new()
-	m.mesh = plane
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(m)
-	parts.append(m)
+	var m := _piece(plane)
 	m.position = z.a.lerp(z.b,0.5) + Vector3.UP*0.045
 	m.rotation.y = atan2(vector.x,vector.z) if length > 0.0001 else 0.0
 	var width := 2.0*z.radius

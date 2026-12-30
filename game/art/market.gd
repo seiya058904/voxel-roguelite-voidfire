@@ -35,7 +35,8 @@ var sky := ShaderMaterial.new()
 var ocean := ShaderMaterial.new()
 const Stations := preload("res://battle/stations.gd")
 const Region := preload("lands/region.gd")
-const LANDS := [null,preload("lands/forge.gd"),preload("lands/lotus.gd"),preload("lands/polar.gd")]
+const LANDS := [null,preload("lands/forge.gd"),preload("lands/lotus.gd"),preload("lands/polar.gd"),
+	preload("lands/rail.gd"),preload("lands/rift.gd")]
 var lunar := Node3D.new()
 var station := 0
 var district: Region
@@ -112,6 +113,8 @@ func covered(value: bool) -> void:
 
 func display(show: bool) -> void:
 	festival.display(show)
+	festival.veil.set_shader_parameter(&"ray_tint",Stations.SHAFTS[station])
+	festival.veil.set_shader_parameter(&"intensity",Stations.DUST[station])
 	festival.backdrop.visible = station==0
 	festival.petals_near.visible = station==0
 	festival.wind.visible = station==0 and not show
