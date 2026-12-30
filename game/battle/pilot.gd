@@ -35,7 +35,11 @@ static func choice(b: Build) -> int:
 	return 0
 
 static func purchase(b: Build, route := 0) -> Array:
-	var priority: Array = [[4,5,1,6,8,0,7,9,2,3],[0,3,9,7,1,5,6,4,8,2],[2,7,8,6,9,3,5,4,1,0]][route]
+	var priority: Array = [
+		[4,5,12,1,6,11,8,0,7,9,10,14,2,16,15,17,3,13],
+		[0,17,3,9,13,16,7,1,10,5,12,6,4,8,2,14,15,11],
+		[2,7,15,8,6,14,9,3,11,5,4,1,0,10,12,13,16,17]
+	][route]
 	var full := b.guns.size() >= Build.CAPACITY
 	for id in priority:
 		var index := b.offers.find(id)

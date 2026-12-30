@@ -194,6 +194,7 @@ func _guns() -> void:
 			gun.basis = Basis.looking_at(g.aim,Vector3.UP,true)
 		gun.scale = Vector3.ONE*(0.92 + g.rank*0.06)
 		gun.set_rank(g.rank)
+		gun.stroke_no = g.stroke
 		gun.pose(w.elapsed+0.68*i,g.recoil,g.charge)
 	market.reflect_units(w.gear.guns,w.enemies,w.cells)
 
@@ -210,9 +211,15 @@ func accent(key: String, a: Vector3, b: Vector3, power: float, rank: int) -> voi
 				afterglow.rupture(a,1.95,false,false)
 		"burst":
 			afterglow.rupture(a,power,false,false)
-		"rail","scatter","salvo","mortar","round":
+		"rail","scatter","salvo","mortar","round","twin","bow","ram","cluster","hook","shear":
 			var kick := (a-b).slide(Vector3.UP).normalized()
-			var force := (0.17 if key=="round" else 1.34) * (1.0+rank*0.41)
+			var force := 1.34
+			match key:
+				"round","twin": force = 0.17
+				"bow","shear": force = 0.44
+				"ram": force = 1.59
+				"hook": force = 0.78
+			force *= 1.0+rank*0.41
 			panda.impulse(actor.basis.inverse()*kick,0.89+force*1.43)
 			recoil_speed = (recoil_speed+kick*force).limit_length(4.8)
 

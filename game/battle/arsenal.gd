@@ -4,6 +4,8 @@ extends RefCounted
 const Build := preload("build.gd")
 const Gun := Build.Gun
 const FAN_REACH := 10.8
+const Kinetics := preload("kinetics.gd")
+var kinetics := Kinetics.new()
 
 class Pulse:
 	var kind: int
@@ -32,6 +34,7 @@ var firing_rank := 0
 
 func reset() -> void:
 	pulses.clear()
+	kinetics.reset()
 	discs.clear()
 	sights.resize(Build.CAPACITY)
 	sights.fill(null)
@@ -44,11 +47,12 @@ func step(w, dt: float) -> void:
 	_fields(w,dt)
 	_discs(w,dt)
 	_missiles(w,dt)
+	kinetics.step(w,dt)
 	var gear: Build = w.gear
 	for i in gear.guns.size():
 		var g := gear.guns[i]
 		g.pos = g.pos.lerp(w.anchor(i),1.0-exp(-dt*19.0))
-		g.recoil = maxf(0,g.recoil-dt*(11.0 if g.kind in [Gun.WHEEL,Gun.LASER] else 5.4))
+		g.recoil = maxf(0,g.recoil-dt*(11.0 if g.kind in [Gun.WHEEL,Gun.LASER,Gun.TWIN] else 5.4))
 		g.cooldown = maxf(0,g.cooldown)-dt
 		refresh[i] -= dt
 		var e = sights[i]
@@ -79,22 +83,31 @@ func step(w, dt: float) -> void:
 			_shoot(w,gear,g,e)
 
 func _in_range(w, origin: Vector3, kind: int, p: Vector3) -> bool:
-	if kind == Gun.FAN:
-		return p.distance_squared_to(Vector3(origin.x,0,origin.z)) <= FAN_REACH*FAN_REACH
+	var reach := _local_reach(kind)
+	if reach>0:
+		return p.distance_squared_to(Vector3(origin.x,0,origin.z)) <= reach*reach
 	return p.distance_squared_to(w.player) <= w.REACH*w.REACH
+
+static func _local_reach(kind: int) -> float:
+	match kind:
+		Gun.FAN: return FAN_REACH
+		Gun.RAM: return Kinetics.PRESS
+		Gun.SHEAR: return Kinetics.SPAN
+	return 0.0
 
 func _target(w, origin: Vector3, kind: int, cover := false) -> RefCounted:
 	var candidate: RefCounted
 	var best := -INF
 	var player: Vector3 = w.player
 	var reach_sq: float = w.REACH*w.REACH
+	var reach := _local_reach(kind)
 	origin.y = 0
 	for e in w.enemies:
 		if e.hp <= 0 or e.age < 0.16:
 			continue
 		var d2 := player.distance_squared_to(e.p)
 		var near := origin.distance_squared_to(e.p)
-		var outside := near > FAN_REACH*FAN_REACH if kind == Gun.FAN else d2 > reach_sq
+		var outside := near > reach*reach if reach>0 else d2 > reach_sq
 		if outside:
 			continue
 		var weight := -d2*0.65-near*0.35
@@ -102,14 +115,16 @@ func _target(w, origin: Vector3, kind: int, cover := false) -> RefCounted:
 			Gun.WHEEL:
 				if cover:
 					weight = -near*0.87-d2*0.13
-			Gun.ROCKET, Gun.MORTAR, Gun.GRAVITY:
+			Gun.ROCKET, Gun.MORTAR, Gun.GRAVITY, Gun.FUSE, Gun.CLUSTER:
 				# The lead launcher keeps its long-range lock. Upgraded copies
 				# guard their own side instead of all chasing the same body.
 				if cover:
 					weight = -near*0.78-d2*0.22+0.35*minf(38,e.hp)
 				else:
 					weight = -absf(d2-48.0) + 1.2*minf(38,e.hp) - near*0.08
-			Gun.RAIL, Gun.BLADE:
+			Gun.HOOK:
+				weight = -absf(d2-82.0)-near*0.07+minf(28.0,e.hp)
+			Gun.RAIL, Gun.BLADE, Gun.BOW:
 				weight += minf(e.hp,38.0)*0.65
 			Gun.LASER:
 				weight += minf(e.hp,145.0)
@@ -192,6 +207,8 @@ func _shoot(w, gear: Build, g: Build.Mount, e) -> void:
 			disc.rank = g.rank
 			discs.append(disc)
 			w.fx.emit("blade",tip,disc.end,g.rank)
+		_:
+			kinetics.shoot(w,g,e,tip,force,power)
 	firing_rank = 0
 
 func _chain(w, a: Vector3, enemy, power: float, rank: int, jumps: int) -> void:

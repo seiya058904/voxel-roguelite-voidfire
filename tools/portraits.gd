@@ -52,6 +52,20 @@ func _shoot() -> void:
 	_sun(Vector3(-7, 2, 3), Color("ffcad5"), 0.69)
 	_sun(Vector3(-3, 5, -6), Color("9cceff"), 1.14)
 	_sun(Vector3(4, 1, -5), Color("ffb477"), 1.16)
+	var args := OS.get_cmdline_user_args()
+	var first := int(args[args.find("--from")+1]) if args.has("--from") else -1
+	var last := int(args[args.find("--to")+1]) if args.has("--to") else Weapon.Build.WEAPONS.size()-1
+	if first<0 and not await _hero():
+		return
+	studio.size = GUN_SIZE
+	for i in Weapon.Build.WEAPONS:
+		if i<first or i>last:
+			continue
+		if not await _weapon(i):
+			return
+	quit()
+
+func _hero() -> bool:
 	var panda := Panda.new()
 	studio.add_child(panda)
 	panda.pose(0, 0)
@@ -59,30 +73,36 @@ func _shoot() -> void:
 	lens.size = 2.216
 	lens.look_at_from_position(Vector3(-0.065, 3.036, 10), Vector3(-0.065, 2.496, 0))
 	if not await _save("panda"):
-		return
+		return false
 	panda.queue_free()
-	studio.size = GUN_SIZE
-	for i in Weapon.Build.WEAPONS:
-		var gun := Weapon.new(i)
-		studio.add_child(gun)
-		gun.pose(0.575, 0.0, 0.735)
-		gun.rotation.y = 1.045 if i != 0 else 0.966
-		var rise := 1.92
-		if i == Weapon.Gun.FAN:
-			gun.rotation.y = 0.74
-			rise = 4.65
-		elif i == Weapon.Gun.BLADE:
-			gun.rotation.y = 1.19
-			rise = 6.4
-		elif i == Weapon.Gun.GRAVITY:
-			gun.rotation.y = 0.91
-		lens.look_at_from_position(Vector3(0, rise, 10), Vector3.ZERO)
-		_fit(gun)
-		if not await _save(Weapon.Build.icon_path(i).get_file().get_basename()):
-			return
-		gun.queue_free()
-	quit()
+	return true
 
+func _weapon(i: int) -> bool:
+	var gun := Weapon.new(i)
+	studio.add_child(gun)
+	gun.pose(0.575, 0.0, 0.735)
+	gun.rotation.y = 1.045 if i != 0 else 0.966
+	var rise := 1.92
+	if i == Weapon.Gun.FAN:
+		gun.rotation.y = 0.74
+		rise = 4.65
+	elif i == Weapon.Gun.BLADE:
+		gun.rotation.y = 1.19
+		rise = 6.4
+	elif i == Weapon.Gun.GRAVITY:
+		gun.rotation.y = 0.91
+	elif i in [Weapon.Gun.BOW,Weapon.Gun.HOOK,Weapon.Gun.SHEAR]:
+		gun.rotation.y = 0.806 if i!=Weapon.Gun.HOOK else 1.015
+		rise = 6.94
+	elif i>=Weapon.Gun.TWIN:
+		gun.rotation.y = 0.918
+		rise = 4.42
+	lens.look_at_from_position(Vector3(0, rise, 10), Vector3.ZERO)
+	_fit(gun)
+	if not await _save(Weapon.Build.icon_path(i).get_file().get_basename()):
+		return false
+	gun.queue_free()
+	return true
 
 func _sun(at: Vector3, tint: Color, energy: float, shadows := false) -> void:
 	var sun := DirectionalLight3D.new()

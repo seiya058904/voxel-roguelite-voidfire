@@ -3,7 +3,8 @@ extends RefCounted
 
 # Combat and HUD share fixed gun IDs. Content order is independent of shop layout.
 enum Gun { WHEEL = 0, RAIL = 1, ROCKET = 2, FAN = 3, LASER = 4, ARC = 5, FROST = 6,
-	GRAVITY = 7, MORTAR = 8, BLADE = 9 }
+	GRAVITY = 7, MORTAR = 8, BLADE = 9,
+	TWIN = 10, BOW = 11, BANK = 12, RAM = 13, FUSE = 14, CLUSTER = 15, HOOK = 16, SHEAR = 17 }
 # Name, action, cost, damage per primary hit, cooldown, persistent stats key, icon.
 const WEAPONS := {
 	Gun.WHEEL: ["焰轮机炮", "连射动能弹，命中会推开小怪", 23, 4.0, 0.120, &"wheel", "gun0"],
@@ -16,20 +17,32 @@ const WEAPONS := {
 	Gun.GRAVITY: ["星涡仪", "引力井拉拢小怪，连续伤害 5 次", 28, 5.0, 1.85, &"gravity", "gun7"],
 	Gun.MORTAR: ["熔炉炮", "锁定落点，延迟大范围爆破", 27, 42.0, 1.37, &"mortar", "gun8"],
 	Gun.BLADE: ["月牙轮", "旋刃穿敌折返，来回各伤害一次", 26, 19.0, 0.92, &"blade", "gun9"],
+	Gun.TWIN: ["双响铳", "双管轮流点射，击破后转向新目标", 23, 7.4, 0.68, &"twin", "gun10"],
+	Gun.BOW: ["朱弦弩", "穿透越多，后方敌人受伤越重", 25, 24.0, 0.82, &"bow", "gun11"],
+	Gun.BANK: ["跳星弹", "在邻近敌人之间来回弹射", 24, 15.0, 0.70, &"bank", "gun12"],
+	Gun.RAM: ["震山锤", "轰退近处敌群，迎面冲锋威力更强", 26, 35.0, 0.99, &"ram", "gun13"],
+	Gun.FUSE: ["连环爆竹", "黏住目标，倒计时或击破时连爆", 26, 27.0, 0.97, &"fuse", "gun14"],
+	Gun.CLUSTER: ["蜂巢雷", "中央爆破，飞刺追击外围敌人", 28, 32.0, 1.32, &"cluster", "gun15"],
+	Gun.HOOK: ["回潮锚", "回收锚链，拖拽沿线小怪", 25, 25.0, 0.79, &"hook", "gun16"],
+	Gun.SHEAR: ["螳螂剪", "两刀交叉剪切，中心可受两次伤", 24, 13.0, 0.71, &"shear", "gun17"],
 }
 const TONES := {
 	Gun.WHEEL: Color("ffa43e"), Gun.RAIL: Color("42f4b8"), Gun.ROCKET: Color("ff6650"),
 	Gun.FAN: Color("ffe154"), Gun.LASER: Color("ff76b3"), Gun.ARC: Color("b9a4ff"),
 	Gun.FROST: Color("62eaff"), Gun.GRAVITY: Color("ce74ff"),
 	Gun.MORTAR: Color("ff912d"), Gun.BLADE: Color("9cf47a"),
+	Gun.TWIN: Color("ffd565"), Gun.BOW: Color("ff6d79"), Gun.BANK: Color("4ce4db"),
+	Gun.RAM: Color("ff9840"), Gun.FUSE: Color("ff5244"), Gun.CLUSTER: Color("ffde40"),
+	Gun.HOOK: Color("7ccaff"), Gun.SHEAR: Color("8fffaa"),
 }
+const EXPLOSIVES := [Gun.ROCKET, Gun.MORTAR, Gun.FUSE, Gun.CLUSTER]
 const MODS := [
 	["超频线圈", "全武器射速 +15%", 22],
 	["聚光棱镜", "全武器伤害 +18%", 23],
 	["磁吸背包", "拾取半径 +2 米，移速 +6%", 16],
 	["陶瓷装甲", "生命上限 +3，恢复 3 点", 19],
 	["鹰眼镜片", "双倍暴击概率 +12%", 20],
-	["聚变火芯", "飞弹和榴弹半径 +35%，伤害 +8%", 19],
+	["聚变火芯", "爆炸半径 +35%，爆破武器伤害 +8%", 19],
 	["反推喷口", "移速 +13%，每波恢复 1 点", 19],
 	["回流电容", "每拾取 12 组电池，恢复 1 点", 22],
 	["裂冰锤", "冻结中的敌人受到伤害 +50%", 24],
@@ -50,6 +63,8 @@ const MUZZLES := {
 	Gun.WHEEL: 0.822, Gun.RAIL: 0.833, Gun.ROCKET: 0.831, Gun.FAN: 0.82,
 	Gun.LASER: 0.93, Gun.ARC: 0.87, Gun.FROST: 0.80, Gun.GRAVITY: 0.85,
 	Gun.MORTAR: 0.72, Gun.BLADE: 0.88,
+	Gun.TWIN: 0.89, Gun.BOW: 1.02, Gun.BANK: 0.72, Gun.RAM: 0.84,
+	Gun.FUSE: 0.80, Gun.CLUSTER: 0.79, Gun.HOOK: 1.01, Gun.SHEAR: 0.96,
 }
 
 class Mount:
@@ -63,6 +78,7 @@ class Mount:
 	var focus_id := 0
 	var heat := 0.0
 	var cover := false
+	var stroke := 0
 	func _init(id: int) -> void:
 		kind = id
 
@@ -91,6 +107,28 @@ func _init(value: int, start: int = 0) -> void:
 	modules.resize(MODS.size())
 	guns.append(Mount.new(start))
 
+static func action_note(kind: int, rank: int) -> String:
+	match kind:
+		Gun.WHEEL: return "持续推退 · 击退力度随阶级提升"
+		Gun.RAIL: return "贯穿 17 米 · 光轨宽度 %.2f 米" % (0.28+rank*0.18)
+		Gun.ROCKET: return "命中爆炸 · 基础半径 %.2f 米" % (2.06+0.19*rank)
+		Gun.FAN: return "扫射 %d° · 射程 10.8 米" % (52+10*rank)
+		Gun.LASER: return "连续命中约 %d 次达到满功率" % (1+ceili(1.0/(0.10+0.02*rank)))
+		Gun.ARC: return "首击后最多再跳 %d 次 · 逐跳保留 76%% 威力" % (3+rank)
+		Gun.FROST: return "半径 %.2f 米 · 冻结 %.2f 秒" % [2.28+0.14*rank,0.39+0.07*rank]
+		Gun.GRAVITY: return "吸附半径 %.2f 米 · 每 0.2 秒脉冲一次" % (3.3+0.24*rank)
+		Gun.MORTAR: return "落点半径 2.85 米 · %.2f 秒后爆炸" % (0.46-0.04*rank)
+		Gun.BLADE: return "飞出 16 米再折返 · 移动可改变回程"
+		Gun.TWIN: return "四连发 · 交替补射" if rank==2 else "三连发 · 弹间隔 %d 毫秒" % (71-7*rank)
+		Gun.BOW: return "穿过 5 个目标 · 穿透后分裂追击" if rank==2 else "穿过 %d 个目标 · 每次穿透增伤 34%%" % (3+rank)
+		Gun.BANK: return "最多命中 %d 次 · 每跳保留 %d%% 威力" % [3+rank,94 if rank==2 else 84]
+		Gun.RAM: return "锤击向两侧扩散 · 前冲最高增伤 48%" if rank==2 else "射程 7.4 米 · 前冲最高增伤 48%"
+		Gun.FUSE: return "双重引信 · 附近另一只目标也会被点燃" if rank==2 else "引信 0.54 秒 · 引燃附近其他爆竹"
+		Gun.CLUSTER: return "9 枚飞刺 · 继续穿透后方目标" if rank==2 else "最多 %d 枚飞刺 · 每枚造成 59%% 伤害" % (5+2*rank)
+		Gun.HOOK: return "收锚时短暂冻住拖回的小怪" if rank==2 else "收锚命中沿线敌人 · 造成 %d%% 伤害" % (58+8*rank)
+		Gun.SHEAR: return ["射程 8.2 米 · 两刀间隔 0.13 秒","第二刀追踪移动目标","第一刀聚拢小怪，第二刀追击"][rank]
+	return ""
+
 static func icon_path(kind: int) -> String:
 	return "res://ui/%s.png" % WEAPONS[kind][6]
 
@@ -116,7 +154,7 @@ func arc_retention(preview := -1) -> float:
 	return 0.84 if modules[9]>0 or preview==9 else 0.76
 
 func damage(g: Mount, preview := -1) -> float:
-	var explosive := g.kind == Gun.ROCKET or g.kind == Gun.MORTAR
+	var explosive := g.kind in EXPLOSIVES
 	var bonus := 0.18 * (modules[1]+int(preview==1)) + (0.08 * (modules[5]+int(preview==5)) if explosive else 0.0)
 	return WEAPONS[g.kind][3] * pow(1.82, g.rank) * (1.0 + bonus)
 
@@ -196,8 +234,8 @@ func allowed(mod: int) -> bool:
 func requirement(mod: int) -> String:
 	if mod < 0 or mod >= MODS.size() or (LIMITS[mod] > 0 and modules[mod] >= LIMITS[mod]):
 		return "已达上限"
-	if (mod == 5 or mod == 10) and not (has_weapon(Gun.ROCKET) or has_weapon(Gun.MORTAR)):
-		return "需装备飞弹或熔炉炮"
+	if (mod == 5 or mod == 10) and not EXPLOSIVES.any(has_weapon):
+		return "需装备爆破武器"
 	if mod == 8 and not has_weapon(Gun.FROST):
 		return "需先装备冰魄炮"
 	if mod == 9 and not has_weapon(Gun.ARC):

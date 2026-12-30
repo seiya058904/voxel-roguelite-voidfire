@@ -17,6 +17,7 @@ func _initialize() -> void:
 	_packets()
 	_patterns()
 	_crossfire()
+	_mechanisms()
 	_matrix()
 	print("ARSENAL ", "PASS" if errors == 0 else "FAIL", " checks=",checks," errors=",errors)
 	quit(1 if errors else 0)
@@ -178,18 +179,24 @@ func _packets() -> void:
 	for kind in Build.WEAPONS:
 		for rank in 3:
 			var w := _fixture(kind,rank)
+			var note := Build.action_note(kind,rank)
+			_check(not note.is_empty() and note.length()<=30,"rank note %d"%kind)
 			var e := _dummy(w,Vector3.BACK*5)
 			var gun := w.gear.guns[0]
 			_fire(w)
 			_advance(w,120)
-			var count := 5 if kind == Gun.GRAVITY else (2 if kind == Gun.BLADE else 1)
+			var count := 1
+			match kind:
+				Gun.GRAVITY: count = 5
+				Gun.BLADE, Gun.SHEAR: count = 2
+				Gun.TWIN: count = 4 if rank==2 else 3
 			_check(impacts.size()==count,"hits per trigger %d rank %d expected %d had %d" % [kind,rank,count,impacts.size()])
 			for value in impacts:
 				_check(is_equal_approx(value,w.gear.damage(gun)),"base preview %d rank %d" % [kind,rank])
 			_check(is_equal_approx(w.gear.damage_for(kind),e.max_hp-e.hp) and w.gear.dealt.size()==1,
 					"effective loss %d rank %d" % [kind,rank])
-			_check(w.orbs.is_empty() and w.arsenal.pulses.is_empty() and w.arsenal.discs.is_empty(),
-					"cleanup %d rank %d" % [kind,rank])
+			_check(w.orbs.is_empty() and w.arsenal.pulses.is_empty() and w.arsenal.discs.is_empty()
+					and w.arsenal.kinetics.active.is_empty(), "cleanup %d rank %d" % [kind,rank])
 
 func _patterns() -> void:
 	for rank in 3:
@@ -327,3 +334,99 @@ func _matrix() -> void:
 		_check(rows[0]>0 and rows[2]>rows[1] and rows[1]>rows[0] and rows[5]>rows[4] and rows[4]>rows[3],
 				"rank improves output %d" % kind)
 		print("FIXED_DPS ",Build.WEAPONS[kind][5]," single_I_II_III / cluster_I_II_III ",rows)
+
+func _mechanisms() -> void:
+	for rank in 3:
+		var twin := _fixture(Gun.TWIN,rank)
+		var first := _dummy(twin,Vector3.RIGHT*5)
+		first.hp = 1
+		var second := _dummy(twin,Vector3.FORWARD*6)
+		_fire(twin)
+		_check(first.hp==0 and second.hp==second.max_hp,"burst has separate trigger times")
+		_advance(twin,16)
+		_check(second.hp<second.max_hp and effects.twin==(4 if rank==2 else 3),"burst retargets")
+		var bow := _fixture(Gun.BOW,rank)
+		for j in [4,5,3,6,2,10]:
+			_dummy(bow,Vector3.RIGHT*j)
+		var stray := _dummy(bow,Vector3(6,0,1.3))
+		_fire(bow)
+		_check(effects.plume==2+rank and (stray.hp<stray.max_hp)==(rank==2),"pierce and splinter")
+		_check(is_equal_approx(impacts[1],impacts[0]*1.34) and bow.enemies[5].hp==bow.enemies[5].max_hp,
+				"near-to-far pierce regardless of insertion order")
+		var bank := _fixture(Gun.BANK,rank)
+		first = _dummy(bank,Vector3.RIGHT*6)
+		second = _dummy(bank,Vector3.RIGHT*10)
+		_fire(bank)
+		_advance(bank,2)
+		_check(impacts.is_empty(),"ball flight time")
+		_advance(bank,96)
+		_check(impacts.size()==3+rank and effects.ricochet==2+rank and first.hp<second.hp,
+				"repeated hits alternate with attenuation")
+		var ram := _fixture(Gun.RAM,rank)
+		first = _dummy(ram,Vector3.RIGHT*5)
+		stray = _dummy(ram,Vector3(5,0,3.4))
+		ram.velocity = Vector3.RIGHT*Build.BASE_SPEED
+		_fire(ram)
+		_check(is_equal_approx(impacts.front(),ram.gear.damage(ram.gear.guns[0])*1.48)
+				and first.impulse.x>7.9 and (stray.hp<stray.max_hp)==(rank==2),"ram speed and edge wave")
+		_check(not ram.arsenal._in_range(ram,Vector3.ZERO,Gun.RAM,Vector3.RIGHT*8)
+				and not ram.arsenal._in_range(ram,Vector3.ZERO,Gun.SHEAR,Vector3.RIGHT*9),"short reach")
+		var fuse := _fixture(Gun.FUSE,rank)
+		first = _dummy(fuse,Vector3.RIGHT*5)
+		second = _dummy(fuse,Vector3.RIGHT*12)
+		_fire(fuse)
+		first.p = second.p
+		_advance(fuse,11)
+		_check(impacts.is_empty() and fuse.arsenal.kinetics.active[0].point==first.center(),"tag follows")
+		first.hp = 0
+		_advance(fuse,1)
+		_check(effects.festival==1 and second.hp<second.max_hp,"tag triggers on early kill")
+		for kind in [Gun.FUSE,Gun.CLUSTER]:
+			var carrier := _fixture(kind,rank)
+			_check(carrier.gear.allowed(5) and carrier.gear.allowed(10),"new explosive synergies")
+			_dummy(carrier,Vector3.RIGHT*5)
+			carrier.gear.modules[10] = 1
+			_fire(carrier)
+			_advance(carrier,90)
+			_check(impacts.size()==2 and is_equal_approx(impacts[1],impacts[0]*0.4),"one delayed echo")
+		var cluster := _fixture(Gun.CLUSTER,rank)
+		first = _dummy(cluster,Vector3.RIGHT*5)
+		for j in 11:
+			_dummy(cluster,first.p+Vector3.RIGHT.rotated(Vector3.UP,TAU*j/11)*4.21)
+		_fire(cluster)
+		_advance(cluster,36)
+		_check(impacts.size()==6+rank*2 and effects.spall==5+rank*2,"distinct outer targets")
+		var hook := _fixture(Gun.HOOK,rank)
+		first = _dummy(hook,Vector3.RIGHT*10)
+		second = _dummy(hook,Vector3.RIGHT*7)
+		var locked := _dummy(hook,Vector3.RIGHT*8)
+		locked.state = World.Act.WIND
+		var heavy := hook.summon(3,Vector3.RIGHT*6)
+		heavy.age = 2
+		_fire(hook)
+		_advance(hook,4)
+		_check(first.p.x==10,"hook latches before pulling")
+		_advance(hook,40)
+		_check(first.p.x>=3.39 and first.p.x<4 and second.p.x>=3.39 and second.p.x<4
+				and (second.frozen>0)==(rank==2),"stand-off after reel")
+		_check(locked.p.x==8 and heavy.p.x==6 and impacts.size()==4,"windups and elites stay put")
+		var shear := _fixture(Gun.SHEAR,rank)
+		first = _dummy(shear,Vector3.RIGHT*6)
+		second = _dummy(shear,first.p+Vector3.RIGHT.rotated(Vector3.UP,0.89)*1.9)
+		_fire(shear)
+		var after := second.hp
+		_advance(shear,24)
+		_check(after<second.max_hp and second.hp==after and effects.cut==2 and impacts.size()==3,
+				"crossing cuts only double-hit their intersection")
+		_check(shear.arsenal.firing_rank==0,"delayed stages release rank context")
+	var chain := _fixture(Gun.FUSE,2)
+	_dummy(chain,Vector3.RIGHT*5)
+	_dummy(chain,Vector3.RIGHT*8.9)
+	_fire(chain)
+	_advance(chain,38)
+	_check(effects.festival==2 and chain.arsenal.kinetics.active.is_empty(),"a second tag ignites early")
+	var restart := _fixture(Gun.FUSE)
+	_dummy(restart,Vector3.RIGHT*5)
+	_fire(restart)
+	restart.start_wave()
+	_check(restart.arsenal.kinetics.active.is_empty(),"wave transition releases tags and mounts")

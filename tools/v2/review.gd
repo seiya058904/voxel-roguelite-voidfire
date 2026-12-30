@@ -23,7 +23,7 @@ func _frame(count := 4) -> void:
 
 func shot(label: String, wait := 5) -> void:
 	await _frame(wait)
-	if DisplayServer.get_name()=="headless":
+	if DisplayServer.get_name()=="headless" or "--no-shots" in args:
 		return
 	var im := root.get_texture().get_image()
 	var error := im.save_png(destination.path_join(label+".png")) if "--png" in args else im.save_webp(destination.path_join(label+".webp"),true,0.92)

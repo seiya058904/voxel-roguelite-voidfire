@@ -81,7 +81,7 @@ func _check_reuse() -> void:
 	fx.reset()
 	_check(fx.disc_heads.is_empty(),"saw carried into the next run")
 	fx.free()
-	print("D_SALVO 10 guns x 3 ranks, 20, 30, 60, 120 Hz and pool reset ", "FAILED" if failed else "OK")
+	print("D_SALVO ",World.Build.WEAPONS.size()," guns x 3 ranks, 20, 30, 60, 120 Hz and pool reset ", "FAILED" if failed else "OK")
 
 func _initialize() -> void:
 	_run.call_deferred()

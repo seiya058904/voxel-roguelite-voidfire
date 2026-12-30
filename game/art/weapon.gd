@@ -4,6 +4,7 @@ extends Node3D
 const K := preload("kit.gd")
 const Build := preload("res://battle/build.gd")
 const Gun := Build.Gun
+const Mechanical := preload("kinetic_rigs.gd")
 const SIDE := Vector3(0, PI / 2, 0)
 const TOP := Vector3(-PI / 2, 0, 0)
 const COAL := Color("1c182a")
@@ -27,7 +28,10 @@ const ACTIONS := {
 }
 
 static var _models: Dictionary[int, PackedScene] = {}
+static var _alloy: ShaderMaterial
 var _kind: int
+var stroke_no := 0
+var _opposing: Node3D
 var _tip := 0.0
 var _action: Node3D
 var _jet: Node3D
@@ -48,7 +52,8 @@ func _init(kind: int = 0) -> void:
 	var rig := _model(kind).instantiate()
 	add_child(rig)
 	_jet = rig.get_node("Induction")
-	_action = rig.get_node(ACTIONS[kind])
+	_action = rig.get_node(ACTIONS.get(kind,^"Servo"))
+	_opposing = rig.get_node_or_null("Return")
 	_trim = rig.get_node("Gilding")
 	_fins = rig.get_node("Fins")
 	_vane_light = (_fins.get_node("VaneLight") as MeshInstance3D).material_override
@@ -91,11 +96,17 @@ static func _model(kind: int) -> PackedScene:
 		Gun.GRAVITY: _gravity(frame, rig)
 		Gun.MORTAR: _mortar(frame, rig)
 		Gun.BLADE: _blade(frame, rig)
+		_: Mechanical.model(frame,rig,kind)
 	_suspension(frame, rig, kind)
 	frame.finish(rig, "Receiver")
 	_upgrades(rig, kind)
-	for part in rig.find_children("*", "MeshInstance3D", true, false):
+	if not _alloy:
+		_alloy = ShaderMaterial.new()
+		_alloy.shader = preload("tool_steel.gdshader")
+	for part: MeshInstance3D in rig.find_children("*", "MeshInstance3D", true, false):
 		part.owner = rig
+		if part.material_override==K.enamel:
+			part.material_override = _alloy
 	var model := PackedScene.new()
 	var error := model.pack(rig)
 	rig.free()
@@ -110,8 +121,14 @@ static func _upgrades(rig: Node3D, kind: int) -> void:
 	var lens := K.new()
 	var tint: Color = Build.TONES[kind]
 	# Tier II bolts on a saddle. Tier III opens a pair of illuminated vanes.
-	var y: float = [0.35,0.35,0.45,0.26,0.28,0.38,0.34,0.29,0.43,0.25][kind]
-	var z: float = [-0.26,-0.32,-0.32,-0.45,-0.39,-0.41,-0.45,-0.49,-0.36,-0.44][kind]
+	var y: float
+	var z: float
+	if kind>=Gun.TWIN:
+		y = Mechanical.HEIGHT[kind-Gun.TWIN]
+		z = Mechanical.BACK[kind-Gun.TWIN]
+	else:
+		y = [0.35,0.35,0.45,0.26,0.28,0.38,0.34,0.29,0.43,0.25][kind]
+		z = [-0.26,-0.32,-0.32,-0.45,-0.39,-0.41,-0.45,-0.49,-0.36,-0.44][kind]
 	var rake := 0.37 + 0.17*(kind%3)
 	for s in [-1, 1]:
 		gold.block(Vector3(s*0.284,y-0.112,z),Vector3(0.116,0.275,0.285),BRASS,0.021)
@@ -171,6 +188,8 @@ static func _upgrades(rig: Node3D, kind: int) -> void:
 				var vane := Vector3(-1.28,s*0.46,-s*0.12)
 				lamps.block(pivot,Vector3(0.148,0.694,0.158),JADE,0.039,vane)
 				lens.block(pivot+Vector3.UP*0.063,Vector3(0.106,0.65,0.089),tint,0.025,vane)
+			_:
+				Mechanical.fins(lamps,lens,kind,s,pivot,edge,tint)
 	gold.finish(rig, "Gilding").visible = false
 	var wings := lamps.finish(rig,"Fins")
 	var illuminated := K.led(tint,2.55)
@@ -196,12 +215,14 @@ static func _suspension(frame: K, rig: Node3D, kind: int) -> void:
 	plume.wheel(Vector3.ZERO, 0.165, 0.068, MINT, TOP)
 	plume.block(Vector3(0, -0.067, 0), Vector3(0.137, 0.102, 0.137), MINT, 0.01)
 	plume.finish(rig, "Induction", Vector3(0, -0.512, z), K.led(MINT, 2.4))
-	if kind not in [Gun.ROCKET,Gun.FROST,Gun.GRAVITY,Gun.MORTAR]:
+	if kind not in [Gun.ROCKET,Gun.FROST,Gun.GRAVITY,Gun.MORTAR,Gun.FUSE]:
 		return
 	# Knotted silk charms hang clear of the induction stabilizer.
 	var anchor := Vector3(-0.325,-0.235,-0.56)
 	if kind == Gun.MORTAR:
 		anchor = Vector3(-0.368,-0.275,-0.233)
+	elif kind == Gun.FUSE:
+		anchor = Vector3(-0.387,-0.241,-0.526)
 	elif kind == Gun.FROST:
 		anchor = Vector3(-0.275,-0.17,-0.536)
 	elif kind == Gun.GRAVITY:
@@ -650,6 +671,8 @@ func pose(t: float, kick: float, charge: float) -> void:
 			_action.scale = Vector3.ONE*(1.0-0.64*hit)
 			_action.position.z = 0.299 + hit*0.293
 			_coils.position.z = hit*0.293
+		_:
+			Mechanical.pose(_kind,_action,_opposing,_coils,t,hit,fill,stroke_no)
 
 
 func muzzle() -> Vector3:

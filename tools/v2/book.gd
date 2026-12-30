@@ -95,6 +95,10 @@ func _run() -> void:
 						await click("grade",rank)
 						await _frame(3)
 						silhouette("grade %d/%d/%d"%[rank,section,item])
+			if section==0 and "--detail%d"%item in args:
+				await click("grade",2)
+				await shot("piece%d"%item,15)
+				await click("grade",0)
 			count += 1
 	check(count==World.Build.WEAPONS.size()+World.Build.MODS.size()+World.Encounter.NAMES.size(),"all items reachable")
 	await tap(KEY_ESCAPE)

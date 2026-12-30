@@ -44,9 +44,23 @@ func _run() -> void:
 	app.rng.seed = 41037
 	var sites: Array[int] = []
 	var duration := 12.0
+	var rack := PackedInt32Array()
+	var wave := 12
 	for arg in args:
 		if arg.is_valid_int(): sites.append(int(arg))
 		if arg.begins_with("--duration="): duration = float(arg.get_slice("=",1))
+		if arg.begins_with("--wave="): wave = int(arg.get_slice("=",1))-1
+		if arg.begins_with("--rack="):
+			for part in arg.get_slice("=",1).split(","):
+				if not part.is_valid_int() or not World.Build.WEAPONS.has(int(part)):
+					push_error("Unregistered weapon "+part)
+					quit(1)
+					return
+				rack.append(int(part))
+	if rack.size()>World.Build.CAPACITY or wave<0 or wave>=World.DURATION.size():
+		push_error("Invalid rack or stage number")
+		quit(1)
+		return
 	if sites.is_empty(): sites.assign(range(app.field.market.LANDS.size()))
 	await _frame(31)
 	for site in sites:
@@ -59,6 +73,18 @@ func _run() -> void:
 		var tick := Time.get_ticks_usec()
 		app.act("start")
 		var world := app.w
+		if not rack.is_empty():
+			# Deliberately specified late-game fixture. Level and modules start
+			# at default values, all subsequent choices use normal pilot logic.
+			world.gear.guns.clear()
+			for kind in rack:
+				var g := World.Build.Mount.new(kind)
+				g.rank = World.Build.MAX_RANK
+				world.gear.guns.append(g)
+			world.wave = wave
+			world.start_wave()
+			app.field.attach(world)
+			print("FIXTURE wave=",wave+1," rank=III rack=",rack," seed=",world.seed_value)
 		while world.time<duration:
 			await process_frame
 			var now := Time.get_ticks_usec()
@@ -76,6 +102,8 @@ func _run() -> void:
 				rc = 1
 				break
 		_report(key,rows)
+		if not rack.is_empty():
+			print("EFFECTIVE ",world.gear.dealt)
 		app.act("home")
 	print("TOUR ", "PASS" if rc==0 else "FAIL")
 	quit(rc)

@@ -103,7 +103,7 @@ void fragment() {
 			light *= band*2.92 + curl*1.32*sweep+0.51*exp(-41.0*(r-tip)*(r-tip));
 			light += vec3(0.62,1.38,0.91)*band*sweep;
 			light *= smoothstep(0.0,0.21,sweep)*(1.0-smoothstep(0.88,1.0,sweep));
-		} else {
+		} else if (profile.x < 10.5) {
 			// Hot tip, amber jacket and a long tapered propellant trail.
 			float y = abs(p.y);
 			float u = UV.x;
@@ -114,6 +114,32 @@ void fragment() {
 			float flare = exp(-6.4*(p.x-0.49)*(p.x-0.49)-5.6*y*y);
 			light *= 1.46*flare+body*1.92+tail*wake*1.47;
 			light += vec3(2.37,1.47,0.31)*body*(1.0-smoothstep(0.024,0.113+aa,y));
+		} else if (profile.x < 11.5) {
+			// Hammer pressure fan. The bright front edge crosses a scored wake.
+			float u = UV.x;
+			float w = 0.24 + u * 0.74;
+			float y = abs(p.y) / w;
+			float aa = max(0.012,fwidth(y)*0.52);
+			float fill = 1.0-smoothstep(0.955-aa,0.955+aa,y);
+			float striation = grain(vec2(u*4.22-t*3.0,p.y/w*17.6));
+			float hit = abs(u*1.08-0.981-y*0.064);
+			float crest = exp(-230.0*hit*hit);
+			float slit = 1.0-smoothstep(0.0,aa+0.025,hit);
+			float slash = 1.0-smoothstep(0.009,0.094+aa,abs(y-0.872));
+			light = vec3(1.0,0.254,0.018) * (crest*1.7+slash*1.33+u*(0.416+0.69*striation));
+			light = (light+vec3(1.86,1.37,0.521)*slit)*fill*smoothstep(0.0,0.19,u);
+		} else {
+			// One honed edge with a thin green afterimage instead of overlaid ice.
+			float u = UV.x;
+			float width = 0.82*(1.0-p.x*p.x);
+			float curve = p.y+0.34*(1.0-p.x*p.x);
+			float aa = max(0.01,0.63*fwidth(curve));
+			float depth = curve/max(width,0.01);
+			float face = smoothstep(-0.18-aa,-0.14+aa,depth)*(1.0-smoothstep(0.76,1.0,depth));
+			float blade = 1.0-smoothstep(0.037,0.097+aa,abs(curve));
+			float flare = 1.0-smoothstep(0.0,0.084+aa,abs(curve-0.69*width));
+			light = vec3(0.022,1.0,0.22)*(face*(1.0-0.47*depth)+0.41*flare+0.45*exp(-6.7*curve*curve));
+			light = (light+vec3(1.11,2.17,1.06)*blade)*smoothstep(0.0,0.116,u)*(1.0-smoothstep(0.88,1.0,u));
 		}
 	} else {
 		// Floor-only profiles stop at the apron, behind danger telegraphs.

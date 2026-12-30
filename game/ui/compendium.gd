@@ -360,7 +360,7 @@ func _library() -> void:
 		for j in 3:
 			_button(Rect2(1528+j*103,728,87,50),Build.STARS[j]+" 阶","grade",j,j==grade,true,21)
 		stats = [["单次首击","%.1f"%basis_gear.damage(trial)],["开火间隔","%.2f s"%basis_gear.interval(trial)],["基础售价",str(info[2])]]
-		notes = "两把同阶武器可合成升阶，上限为 Ⅲ 阶"
+		notes = Build.action_note(subject,grade)
 	elif mod:
 		var info: Array = Build.MODS[subject]
 		name_text = info[0]

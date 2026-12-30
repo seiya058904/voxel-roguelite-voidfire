@@ -5,6 +5,9 @@ const CUES := {
 	"break":[-16,75], "hurt":[-5,250], "zap":[-6,120], "slam":[-7,180],
 	"laser":[-19,115], "arc":[-15,138], "gravity":[-12,220], "mortar":[-12,190],
 	"blade":[-15,170], "scatter":[-14,122], "frost":[-16,155], "warn":[-16,205],
+	"twin":[-15,39], "bow":[-12,125], "bank":[-16,158], "ping":[-20,62],
+	"ram":[-11,210], "fuse":[-15,176], "cluster":[-13,185], "spall":[-19,130],
+	"hook":[-14,231], "shear":[-15,127], "cut":[-16,67],
 	"arrival":[-6,750], "phase":[-7,640], "edict":[-10,190], "call":[-14,460],
 	"lion":[-4,500], "pickup":[-13,85], "click":[-5,40], "choice":[-5,230], "clear":[-5,400]
 }
@@ -16,7 +19,9 @@ const UI := {
 const TIMBRES := {
 	"round":"ratchet","rail":"induction","salvo":"exhaust","scatter":"pump",
 	"laser":"focus","arc":"drum","gravity":"void","frost":"ice",
-	"mortar":"exhaust","blade":"blade"
+	"mortar":"exhaust","blade":"blade",
+	"twin":"ratchet","bow":"induction","bank":"ice","ram":"drum",
+	"fuse":"exhaust","cluster":"pump","hook":"ratchet","shear":"blade"
 }
 const LAYERS := {
 	"ratchet":[-17,84],"induction":[-16,140],"exhaust":[-17,195],"pump":[-16,160],
@@ -206,10 +211,18 @@ func combat(key: String, value: float, rank := 0) -> void:
 		var pitch := 1.0-0.061*rank
 		if key == "laser":
 			pitch += value*0.17
+		elif key == "twin":
+			pitch *= 0.912 if value>0.5 else 1.027
 		cue(key,pitch)
 		if rank>0:
 			_layer(TIMBRES[key],accent,pitch*(0.78 if key=="mortar" else 1.0),-5.0 if rank==1 else 0.0)
 			accent = 37-accent
+		return
+	if key=="ping":
+		cue(key,NOTES[clampi(int(value),0,5)])
+		return
+	if key=="cut":
+		cue(key,1.096 if value<0 else 0.94)
 		return
 	if key=="break":
 		kill_count = kill_count+1 if mix_time-last_kill<490.0 else 1

@@ -35,11 +35,13 @@ static func reason(w: World, id: int) -> String:
 		if id == 7:
 			return "低生命 · 持续回复"
 	if id in [5,10] and b.allowed(id):
-		return "飞弹联动" if b.has_weapon(2) else "熔炉联动"
+		return "扩大爆破范围" if id==5 else "爆破追加余震"
 	if id == 8 and b.has_weapon(6):
 		return "冻住后集火"
 	if id == 9 and b.has_weapon(5):
 		return "延长电弧链"
+	if id == 11 and (b.has_weapon(Build.Gun.SHEAR) or b.has_weapon(Build.Gun.RAM)):
+		return "近战连击增伤"
 	if id == 11 and b.has_weapon(3):
 		return "近身散射增伤"
 	if id==6 and w.boss:
