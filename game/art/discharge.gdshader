@@ -25,6 +25,7 @@ float grain(vec2 p) {
 #include "device.gdshaderinc"
 #include "link.gdshaderinc"
 #include "coast.gdshaderinc"
+#include "parade.gdshaderinc"
 
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
@@ -33,7 +34,9 @@ void fragment() {
 	float t = profile.y;
 	if (profile.x>25.5) {
 		if (abs(deck.x)>apron.x || abs(deck.y)>apron.y) discard;
-		if (profile.x<26.5) {
+		if (profile.x>27.5) {
+			light = parade_glow(p,profile.x,t,profile.w,light);
+		} else if (profile.x<26.5) {
 			light = toll(p,t,profile.w,light);
 		} else {
 			light = ticket(p,t,light);

@@ -134,7 +134,7 @@ func _init(value: int, start_gun: int = 0, site := 0) -> void:
 
 func wave_name(index := -1) -> String:
 	var i := wave if index<0 else index
-	return Stations.ARRIVAL[station] if i==0 else Campaign.NAMES[i]
+	return Stations.ARRIVAL[station] if i==0 else Campaign.shift(station,i)
 
 func remaining() -> float:
 	return maxf(0,DURATION[wave]-time)
@@ -244,7 +244,7 @@ func summon(kind: int, p: Vector3) -> Enemy:
 		e.cd = rng.randf_range(0.23,0.56)
 	enemies.append(e)
 	if Encounter.is_elite(kind):
-		if Campaign.CHAMPION[wave] == kind:
+		if Campaign.champion(station,wave) == kind:
 			e.hp = Campaign.CHAMPION_HP[wave]
 		else:
 			e.hp = LIFE[kind]
@@ -261,10 +261,10 @@ func queue_add(kind: int, point: Vector3) -> void:
 		pending.append(Vector3(point.x,kind,point.z))
 
 func _capacity() -> int:
-	return MAX_CROWD - int(not boss_seen and Campaign.CHAMPION[wave]>=0)
+	return MAX_CROWD - int(not boss_seen and Campaign.champion(station,wave)>=0)
 
 func _spawn(dt: float) -> void:
-	var chief: int = Campaign.CHAMPION[wave]
+	var chief: int = Campaign.champion(station,wave)
 	if chief >= 0 and not boss_seen and time >= Campaign.arrive(wave):
 		var p := player + Vector3(-10.6 if player.x > 0 else 10.6,0,-4 if player.z > 0 else 4)
 		summon(chief,p)
@@ -297,7 +297,9 @@ func _spawn(dt: float) -> void:
 	for i in mini(Campaign.pack_size(wave,streak),capacity-enemies.size()):
 		var offset := side*float((i+1)/2)*(1.12 if i%2 else -1.12)
 		var flank := 4 if wave>=6 and i==3 else 0
-		if i==4:
+		if i==1:
+			flank = Campaign.flank(station,wave,streak,flank)
+		elif i==4:
 			flank = Campaign.ESCORT[wave]
 		summon(kind if i==0 else flank,(at+offset).clamp(-LIMIT,LIMIT))
 	streak += 1

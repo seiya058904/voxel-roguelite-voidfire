@@ -55,7 +55,7 @@ func _roster() -> void:
 		_check(events.has("hurt") if kind in [0,4,Fight.Kind.SKEWER,Fight.Kind.ROLL,Fight.Kind.FERRET] else events.has("warn"),"active behavior %s"%Fight.NAMES[kind])
 		_check(e.p.is_finite() and e.p==e.p.clamp(-w.LIMIT,w.LIMIT),"finite position %s"%Fight.NAMES[kind])
 	print("species regular=",regular," elite=",elite," boss=",Fight.NAMES[Fight.FINAL])
-	_check(regular==30 and elite==3,"unique roster")
+	_check(regular==30 and elite==10,"unique roster")
 
 func _boundaries() -> void:
 	var damage_zones := 0

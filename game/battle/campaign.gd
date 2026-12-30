@@ -4,10 +4,13 @@ extends RefCounted
 const NAMES := [
 	"夜市开张","飞碟来袭","醒狮出巡","疾兔绕月","爆竹连街",
 	"狐火千面","飞剪潮","墨雨将至","长钟夜鸣","铜墙铁壁",
-	"横行码头","狮舞重燃","鼓阵回响","月台失守","蚀日金乌"
+	"横行码头","灯楼巡游","鼓阵回响","千面流转","蚀日金乌"
 ]
-const SCOUT := [0,2,3,4,5,11,6,7,12,8,9,3,10,11,13]
-const CHAMPION := [-1,-1,3,-1,-1,11,-1,-1,12,-1,-1,3,-1,11,13]
+const SCOUT := [0,2,3,4,5,11,6,7,12,8,9,34,10,40,13]
+const Kind := preload("species.gd").Id
+const CHAMPION := [-1,-1,Kind.LION,-1,-1,Kind.FOX,-1,-1,Kind.BELL,-1,-1,Kind.BARGE,-1,Kind.MASK,Kind.CROW]
+const WARDENS := [Kind.BARGE,Kind.BULL,Kind.WEAVER,Kind.STAG,Kind.ENGINE,Kind.ORRERY]
+const PARADE := ["灯楼巡游","铸鼎撼地","锦绣千结","极光踏雪","专列进站","星仪连珠"]
 const DURATION := [25.0,28.0,40.0,26.0,28.0,34.0,29.0,28.0,35.0,29.0,30.0,34.0,31.0,32.0,38.0]
 const INTERVAL := [0.63,0.46,0.35,0.34,0.30,0.32,0.28,0.265,0.28,0.245,0.23,0.25,0.22,0.21,0.27]
 const LIFE_SCALE := [1.0,1.12,1.20,1.50,1.71,1.77,2.17,2.41,2.57,2.97,3.29,3.46,4.00,4.22,4.35]
@@ -26,6 +29,35 @@ const PACKS := [
 ]
 
 const District := preload("district.gd")
+
+static func champion(site: int,wave: int) -> int:
+	return WARDENS[site] if wave==11 else CHAMPION[wave]
+
+# Campaign opponents use their encounter's HP budget. The loose training
+# spawn's fallback value is never shown as the health of a named opponent.
+static func champion_health(kind: int) -> int:
+	var wave := 11 if kind in WARDENS else CHAMPION.find(kind)
+	return CHAMPION_HP[wave] if wave>=0 else 0
+
+static func scout(site: int,wave: int) -> int:
+	return champion(site,wave) if CHAMPION[wave]>=0 else SCOUT[wave]
+
+static func shift(site: int,wave: int) -> String:
+	return PARADE[site] if wave==11 else NAMES[wave]
+
+static func flank(site: int,wave: int,group: int,original: int) -> int:
+	# One extra local in selected packs. A regional leader never gets a
+	# second specialist, and champion waves use a sparser cadence.
+	if wave<3 or group%5==3: return original
+	var stride := 5 if CHAMPION[wave]>=0 else (3 if wave<6 else 2)
+	if group%stride!=1: return original
+	var options: Array = District.LOCAL[site]
+	var unlocked := mini(options.size(),1+(wave-2)/2)
+	var pick: int = options[(group/stride+wave+1)%unlocked]
+	# Keep the two support units occasional and avoid mass splitting.
+	if pick in [Kind.SKEWER,Kind.FROG,Kind.CRANE] and (group/stride)%2==0:
+		pick = options[(group/stride+wave+2)%unlocked]
+	return pick
 
 static func leader(site: int,wave: int,group: int,original: int) -> int:
 	# One landmark encounter at a time during the first three waves. District

@@ -7,6 +7,7 @@ instance uniform bool slam = false;
 // Phase, shield, frost and the shedding of the solar wings.
 instance uniform vec4 status = vec4(0.0);
 instance uniform float fold = 0.0;
+instance uniform float drive = 0.0;
 varying float charge_light;
 varying float occlusion;
 varying float flash;
@@ -19,6 +20,7 @@ mat2 turn(float angle) {
 
 #include "district_motion.gdshaderinc"
 #include "coast_motion.gdshaderinc"
+#include "warden_motion.gdshaderinc"
 
 void vertex() {
 	// UV.x identifies a rigid joint, UV.y is the enamel's light output.
@@ -27,7 +29,7 @@ void vertex() {
 	float prep = smoothstep(0.0, 1.0, motion.y);
 	float hit = clamp(motion.z, 0.0, 1.0);
 	// Sustained rotary fire should never turn the whole lion into a white blob.
-	bool giant = (joint >= 30 && joint < 40) || (joint >= 110 && joint < 200);
+	bool giant = (joint >= 30 && joint < 40) || (joint >= 110 && joint < 200) || joint>=400;
 	flash = hit * hit * (giant ? 0.21 : 1.0);
 	hit *= giant ? 0.32 : 1.0;
 	float age = motion.w;
@@ -36,7 +38,9 @@ void vertex() {
 	vec3 p = VERTEX;
 	vec3 n = NORMAL;
 	float glow = 1.0;
-	if (joint>=300) {
+	if (joint>=400) {
+		warden_motion(p,n,glow,joint,t,prep,hit,kick,rebound,status.w,slam,fold,drive);
+	} else if (joint>=300) {
 		coast_motion(p,n,glow,joint,t,prep,hit,kick,rebound,status.w);
 	} else if (joint>=200) {
 		district_motion(p,n,glow,joint,t,prep,hit,kick,rebound);

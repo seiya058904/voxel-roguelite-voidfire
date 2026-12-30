@@ -24,6 +24,11 @@ const CUES := {
 	"shave":[-16,213],"ringbell":[-12,480],"floe":[-16,180],"shell":[-17,206],
 	"punch":[-13,200],"signal":[-17,433],"unbox":[-15,217],"pearls":[-16,230],
 	"reflection":[-14,311],"hourfall":[-16,279],
+	"departure":[-11,460],"crossing":[-14,275],"stampede":[-10,404],"anvil":[-10,441],
+	"forging":[-16,286],"broadside":[-11,461],"festoon":[-13,373],"web":[-14,270],
+	"hatch":[-14,261],"antler":[-13,234],"aurora":[-14,416],"epicycle":[-11,512],
+	"moonlit":[-18,291],"orbits":[-12,463],"unfold":[-12,218],"curtain":[-12,267],
+	"paint":[-17,152],
 	"arrival":[-6,750], "phase":[-7,640], "edict":[-10,190], "call":[-14,460],
 	"lion":[-4,500], "pickup":[-13,85], "click":[-5,40], "choice":[-5,230], "clear":[-5,400]
 }

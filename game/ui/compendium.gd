@@ -376,7 +376,9 @@ func _library() -> void:
 		name_text = Roster.NAMES[subject]
 		action_text = Roster.TAGS[subject]
 		notes = Roster.HINTS[subject]
-		stats = [["基础生命",str(int(Roster.LIFE[subject]))],["基础移速","%.2f"%Roster.SPEED[subject]],["电池掉落",str(Roster.DROPS[subject])]]
+		var named := Roster.is_elite(subject)
+		var hp := World.Campaign.champion_health(subject) if named else int(Roster.LIFE[subject])
+		stats = [["出场生命" if named else "基础生命",str(hp)],["基础移速","%.2f"%Roster.SPEED[subject]],["电池掉落",str(Roster.DROPS[subject])]]
 		if category==4:
 			for j in 3:
 				_button(Rect2(1510+j*109,728,99,50),Roster.TITLES[j],"grade",j,j==grade,true,21)

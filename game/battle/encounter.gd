@@ -1,24 +1,29 @@
 extends RefCounted
 ## Immutable, ground-space attack geometry is shared by the renderer, escape
 ## advice and hit tests. The only moving hazards are dashes and projectiles.
+const Wardens := preload("wardens.gd")
 const Coast := preload("coast.gd")
 const District := preload("district.gd")
 const Kind := District.Kind
-const ELITES := [Kind.LION,Kind.FOX,Kind.BELL]
+const ELITES := [Kind.LION,Kind.FOX,Kind.BELL,Kind.BARGE,Kind.BULL,Kind.WEAVER,Kind.STAG,Kind.ENGINE,Kind.ORRERY,Kind.MASK]
 enum Form { LANE, DISK, SHOT, SUPPORT, BEAM, RING }
 enum Art { IDLE, DASH, VOLLEY, STOMP, BOMB, RAIN, WARD, PINCER, CALL, FORK, BELLS, SEAL, FEATHER, CORONA,
 	WHIRL, CROSS, LEAP, SPILL, BLOOM, SCISSORS, POLLEN,
-	CARVE, CHIME, RETURN, PUNCH, HASTE, PARCEL, PEARLS, TWIN, ECHO }
+	CARVE, CHIME, RETURN, PUNCH, HASTE, PARCEL, PEARLS, TWIN, ECHO,
+	BROADSIDE, FESTOON, FURROW, FORGE, WEB, HATCH, ANTLER, RIME, FREIGHT, SIGNALBOX, ORBIT, TRANSIT, FAN, SWAP }
 const ARTS := ["","冲锋","齐射","震地","引爆","墨雨","护甲","合钳","召援","分光","落钟","日印","金羽","日冕",
 	"旋刃","对射","跃击","浇铸","花鸣","合斩","飞孢",
-	"折线","钟鸣","折返","票印","加速","空投","珠阵","镜击","回响"]
+	"折线","钟鸣","折返","票印","加速","空投","珠阵","镜击","回响",
+	"双舷","挂灯","开炉","锻打","织网","破茧","分岔","霜环","出站","道岔","连珠","凌日","开扇","变脸"]
 const NAMES := [
 	"发条鼠","冲锋饭团","巡游飞碟","机械醒狮","疾风兔","爆竹灯","飞剪鱼",
 	"墨雨伞","铜甲鼎","锯钳蟹","拨浪鼓","百面狐","悬钟判官","蚀日金乌",
 	"旋风陀","碰珠雀","串糖兵","滚糖仔","炉甲虫",
 	"铁砧猿","熔釉蜗","铃莲蛙","青竹螳","孢光蛾",
 	"双刃企鹅","钟牙海象","冰帆鳐","披雪貂","检票猫",
-	"磁轨鹤","急送兔","星盏水母","镜墨鱿","星漏哨"
+	"磁轨鹤","急送兔","星盏水母","镜墨鱿","星漏哨",
+	"灯楼鲲","铸鼎牛","锦绣蛛","极光鹿","巡线狸",
+	"星仪龟","千面傀"
 ]
 const TAGS := [
 	"追击","短冲","远射","冲锋 · 震地","包抄","近爆","扇射",
@@ -26,7 +31,9 @@ const TAGS := [
 	"贴身回旋","双翼对射","分裂","滚动加速","正面装甲",
 	"跃击","倾泻熔浆","治愈同伴","双镰合斩","孢子夹道",
 	"折线滑行","空心冰环","折返冰刃","破壳疾行","方框封印",
-	"加速同伴","侧滑投弹","四列珠阵","镜像交叉","重放轨迹"
+	"加速同伴","侧滑投弹","四列珠阵","镜像交叉","重放轨迹",
+	"双舷烟火","踏炉裂地","织花网","鹿角分岔","三轨齐发",
+	"行星连珠","变脸换位"
 ]
 const HINTS := [
 	"绕开鼠群，持续移动","从冲锋带侧面离开","横移避开飞碟的弹道","侧闪冲锋，再远离砸地红圈",
@@ -37,7 +44,9 @@ const HINTS := [
 	"抽身离开红圈，等它旋走再靠近","两颗弹珠会在准星处交叉，别往回走","击破后会散成两颗滚糖，提前留出距离","直线越滚越快，急转弯让它滑过去","转身慢，绕到侧后方击穿甲壳",
 	"起跳后落点固定，从它脚下穿过去","三滩熔浆沿直线铺开，向侧面躲避","开花时会为周围小怪回血，优先击破","两把镰刀向前合拢，从镰刀间穿过","孢子落在行进方向两侧，沿中间穿过",
 	"越过第一段冰道后还会转向，留意折角","内圈是安全区，也可直接跑到外圈","侧闪后别急着回去，冰刃会原路折返","半血时脱掉冰甲，转向更快","留在印框里，或越过发亮的四条边",
-	"磁铁升起时，留意身边突然加速的小怪","兔子横穿时仍会投弹，离开包裹落点","两翼各发两颗，沿中间的空隙穿过","本体和镜像同时攻击，避开两条交线","上次落点会连向这次落点，横向闪避"
+	"磁铁升起时，留意身边突然加速的小怪","兔子横穿时仍会投弹，离开包裹落点","两翼各发两颗，沿中间的空隙穿过","本体和镜像同时攻击，避开两条交线","上次落点会连向这次落点，横向闪避",
+	"穿过两舷弹幕，中间通道最宽","让开冲锋路线，及时离开拳印","细丝闭合时站在网格空隙里","注意两侧弧线，穿过角枝之间","认准空轨，避开车头和两节车厢",
+	"越过行星间的缝隙，躲开同心环","面具轮转后，跟着空白扇区走"
 ]
 const TITLES := ["逐光","分冕","日蚀"]
 const FINAL := Kind.CROW
@@ -45,31 +54,41 @@ const LIFE := [11.0,26.0,17.0,2950.0,12.0,20.0,19.0,18.0,39.0,32.0,28.0,5300.0,8
 	18.0,17.0,23.0,7.0,38.0,
 	33.0,29.0,26.0,22.0,21.0,
 	18.0,44.0,19.0,26.0,23.0,
-	25.0,21.0,24.0,24.0,31.0
+	25.0,21.0,24.0,24.0,31.0,
+	6100.0,8400.0,7760.0,7230.0,8900.0,
+	9550.0,9700.0
 ]
 const SPEED := [2.16,1.5,1.9,1.79,3.61,2.9,2.37,1.48,1.64,2.06,1.56,3.73,2.61,3.58,
 	3.5,2.21,2.43,4.48,1.96,
 	2.28,1.55,1.42,3.13,1.698,
 	2.61,1.77,2.27,2.23,1.72,
-	1.85,3.73,1.844,2.05,1.43
+	1.85,3.73,1.844,2.05,1.43,
+	2.89,3.4,3.06,3.71,3.68,
+	2.126,3.121
 ]
 const RADIUS := [0.42,0.54,0.51,1.37,0.41,0.49,0.51,0.55,0.63,0.64,0.55,1.33,1.46,1.77,
 	0.49,0.48,0.43,0.337,0.674,
 	0.624,0.555,0.586,0.529,0.49,
 	0.438,0.683,0.55,0.496,0.5,
-	0.54,0.471,0.541,0.48,0.485
+	0.54,0.471,0.541,0.48,0.485,
+	1.58,1.372,1.432,1.245,1.39,
+	1.578,1.187
 ]
 const HIT_Y := [0.46,0.61,1.14,1.55,0.50,0.87,0.89,0.91,0.59,0.49,0.75,1.43,1.52,2.02,
 	0.55,1.07,0.77,0.373,0.474,
 	0.737,0.57,0.594,0.725,1.031,
 	0.52,0.59,0.944,0.48,0.68,
-	0.78,0.62,1.11,1.003,0.891
+	0.78,0.62,1.11,1.003,0.891,
+	1.61,1.128,1.307,1.326,1.145,
+	1.23,1.64
 ]
 const DROPS := [1,2,2,12,1,1,2,2,3,2,2,16,20,30,
 	1,2,2,1,3,
 	3,2,2,2,2,
 	2,3,2,1,2,
-	2,1,2,2,2
+	2,1,2,2,2,
+	12,12,12,12,12,
+	12,12
 ]
 const SHOT_RADIUS := 0.19
 const THRESHOLDS := [0.68,0.35]
@@ -165,6 +184,8 @@ static func _shot(w,e,angle: float,speed: float,length := 10.0) -> void:
 
 static func _pattern(w,e) -> int:
 	var d: float = e.p.distance_squared_to(w.player)
+	if e.kind>=Kind.BARGE:
+		return Wardens.pattern(w,e,d)
 	if e.kind>=Kind.SKATER:
 		return Coast.pattern(w,e,d)
 	if e.kind>=Kind.TOP:
@@ -310,7 +331,8 @@ static func _windup(w,e,attack: int) -> void:
 				if e.tier == 1:
 					_beam(w,e,e.p,e.dir,23.0,0.74)
 		_:
-			if e.kind>=Kind.SKATER: Coast.lock(w,e,side)
+			if e.kind>=Kind.BARGE: Wardens.lock(w,e,side)
+			elif e.kind>=Kind.SKATER: Coast.lock(w,e,side)
 			else: District.lock(w,e,side)
 	# An outbound shot can collapse to a point on the extreme map edge.
 	if e.zones.is_empty():
@@ -375,6 +397,7 @@ static func _finish(w,e) -> void:
 		11: e.cd = 0.42
 		12: e.cd = 0.57
 		FINAL: e.cd = 0.85 if e.tier==2 and e.cycle==1 else 0.48-0.06*e.tier
+		_ when e.kind>=Kind.BARGE: e.cd = Wardens.RECOVER[e.kind-Kind.BARGE]
 		_: e.cd = Coast.RECOVER[e.kind-Kind.SKATER] if e.kind>=Kind.SKATER else District.RECOVER[e.kind-Kind.TOP]
 	e.zones.clear()
 
@@ -382,6 +405,10 @@ static func _finish(w,e) -> void:
 static func _strike(w,e) -> void:
 	# Fixed area tests happen once. A dash uses the swept travel segment.
 	e.wind = 0.0
+	if e.attack in [Art.FURROW,Art.FREIGHT]:
+		Wardens.release(w,e)
+		e.state = w.Act.DASH
+		return
 	if e.attack in [Art.DASH,Art.CARVE]:
 		if e.attack==Art.CARVE: e.dir = e.p.direction_to(e.zones[0].b)
 		e.state = w.Act.DASH
@@ -389,15 +416,24 @@ static func _strike(w,e) -> void:
 		return
 	if clearance(w.player,e,w.PLAYER_R) <= 0.0:
 		w._hurt(3 if is_elite(e.kind) else 2,e.p,e.kind)
+	if e.kind>=Kind.BARGE: Wardens.release(w,e)
 	var fired := false
 	if e.attack==Art.ECHO: e.echo = e.target
 	for z: Zone in e.zones:
 		match z.form:
 			Form.RING:
-				w.fx.emit("ringbell",z.a,Vector3(z.inner,0,0),z.radius)
+				var event := "ringbell"
+				if e.kind==Kind.STAG: event = "aurora"
+				if e.kind==Kind.ORRERY: event = "epicycle"
+				w.fx.emit(event,z.a,Vector3(z.inner,0,0),z.radius)
 			Form.DISK:
 				var event := "slam"
 				match e.kind:
+					Kind.BARGE: event = "festoon"
+					Kind.BULL: event = "anvil"
+					Kind.WEAVER: event = "hatch"
+					Kind.ORRERY: event = "moonlit"
+					Kind.MASK: event = "paint"
 					Kind.SANDS: event = "hourfall"
 					Kind.COURIER: event = "unbox"
 					Kind.TOP: event = "whorl"
@@ -408,6 +444,11 @@ static func _strike(w,e) -> void:
 			Form.BEAM:
 				var kind := "edict"
 				match e.kind:
+					Kind.WEAVER: kind = "web"
+					Kind.BULL: kind = "forging"
+					Kind.STAG: kind = "antler"
+					Kind.ENGINE: kind = "crossing"
+					Kind.MASK: kind = "unfold"
 					Kind.MANTIS: kind = "snip"
 					Kind.STAMP: kind = "punch"
 					Kind.SQUID: kind = "reflection"
@@ -421,6 +462,8 @@ static func _strike(w,e) -> void:
 	if fired:
 		var cue := "zap"
 		match e.kind:
+			Kind.BARGE: cue = "broadside"
+			Kind.ORRERY: cue = "orbits"
 			Kind.SPARROW: cue = "paired"
 			Kind.RAY: cue = "floe"
 			Kind.JELLY: cue = "pearls"
@@ -433,13 +476,16 @@ static func _strike(w,e) -> void:
 
 
 static func _dash(w,e,dt: float) -> void:
+	if e.attack==Art.FREIGHT:
+		if Wardens.convoy(w,e,dt): _finish(w,e)
+		return
 	if e.attack==Art.CARVE:
 		if Coast.carve(w,e,dt): _finish(w,e)
 		return
-	var to: Vector3 = e.p.move_toward(e.target,dt*(18.5 if e.kind == 3 else 13.2))
+	var to: Vector3 = e.p.move_toward(e.target,dt*(18.5 if is_elite(e.kind) else 13.2))
 	var nearest: Vector3 = e.p if e.p.is_equal_approx(to) else Geometry3D.get_closest_point_to_segment(w.player,e.p,to)
 	if w.player.distance_to(nearest) < RADIUS[e.kind]+w.PLAYER_R:
-		w._hurt(3 if e.kind == 3 else 2,e.p,e.kind)
+		w._hurt(3 if is_elite(e.kind) else 2,e.p,e.kind)
 	e.p = to
 	if e.p.is_equal_approx(e.target):
 		for z: Zone in e.zones:
@@ -452,6 +498,8 @@ static func _movement(w,e,dist: float) -> Vector3:
 	var dir: Vector3 = e.dir
 	var speed: float = SPEED[e.kind]*(1.0+minf(0.39,0.028*w.wave))
 	if e.haste>0.0: speed *= 1.35
+	if e.kind>=Kind.BARGE:
+		return Wardens.move(e,dist,speed)
 	if e.kind>=Kind.SKATER:
 		return Coast.move(e,dist,speed)
 	if e.kind>=Kind.TOP:
@@ -564,4 +612,5 @@ static func ai(w,e,dt: float) -> void:
 			11: e.cd = 0.52
 			12: e.cd = 0.68
 			FINAL: e.cd = 0.47-0.09*e.tier
+			_ when e.kind>=Kind.BARGE: e.cd = Wardens.RELOAD[e.kind-Kind.BARGE]
 			_: e.cd = Coast.RELOAD[e.kind-Kind.SKATER] if e.kind>=Kind.SKATER else District.RELOAD[e.kind-Kind.TOP]

@@ -11,11 +11,26 @@ static func steer(w: World) -> Vector3:
 	var direction := w.player.direction_to(mark)
 	for e in w.enemies:
 		var from := e.p
-		if e.state == World.Act.WIND:
-			for z in e.zones:
-				if z.clearance(w.player,World.PLAYER_R)<0.6:
-					var point: Vector3 = z.a if z.a.is_equal_approx(z.b) else Geometry3D.get_closest_point_to_segment(w.player,z.a,z.b)
-					direction += point.direction_to(w.player)*2.2
+		if e.state == World.Act.WIND or e.state == World.Act.DASH:
+			# Never step back into a committed charge before it has passed.
+			for i in e.zones.size():
+				var z: World.Encounter.Zone = e.zones[i]
+				if z.clearance(w.player,World.PLAYER_R)>=0.6: continue
+				var start := z.a
+				if e.state==World.Act.DASH:
+					if i<e.segment: continue
+					if e.attack==World.Encounter.Art.FREIGHT:
+						start = start.lerp(z.b,World.Encounter.Wardens.progress(e,e.p))
+					elif i==e.segment:
+						start = e.p
+				var point := start if start.is_equal_approx(z.b) else Geometry3D.get_closest_point_to_segment(w.player,start,z.b)
+				var away := point.direction_to(w.player)
+				if e.state==World.Act.DASH and point.distance_to(w.player)>z.radius+World.PLAYER_R+0.6: continue
+				if z.form==World.Encounter.Form.RING and point.distance_to(w.player)<(z.radius+z.inner)*0.5:
+					away = -away
+				if away.is_zero_approx():
+					away = e.dir.cross(Vector3.UP)
+				direction += away*2.2
 		var clearance: float = w.player.distance_to(from)-World.PLAYER_R-World.RADIUS[e.kind]
 		if clearance < 1.38:
 			direction += from.direction_to(w.player)*(1.38-clearance)

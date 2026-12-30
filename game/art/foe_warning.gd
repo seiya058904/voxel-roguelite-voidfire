@@ -49,17 +49,25 @@ static func sync(parent: Node3D,markers: Dictionary,e: World.Enemy,plane: PlaneM
 	if moving:
 		# The hot lion can release a volley from the landing point. Keep
 		# those headings visible during travel and shorten only the dash.
-		var path: Encounter.Zone = e.zones[e.segment]
-		var lane: MeshInstance3D = markers[e].parts[e.segment]
-		if e.segment>0: markers[e].parts[e.segment-1].visible = false
-		var length := e.p.distance_to(path.b)
-		lane.position = e.p.lerp(path.b,0.5)+Vector3.UP*0.045
-		lane.scale.z = length+lane.scale.x
-		lane.set_instance_shader_parameter(&"extent",length/lane.scale.x)
-		lane.set_instance_shader_parameter(&"repeats",maxf(2.0,length*0.76))
+		if e.attack==Encounter.Art.FREIGHT:
+			var progress := Encounter.Wardens.progress(e,e.p)
+			for i in e.zones.size():
+				var route: Encounter.Zone = e.zones[i]
+				_track(markers[e].parts[i],route.a.lerp(route.b,progress),route.b)
+		else:
+			var path: Encounter.Zone = e.zones[e.segment]
+			if e.segment>0: markers[e].parts[e.segment-1].visible = false
+			_track(markers[e].parts[e.segment],e.p,path.b)
 	for part: MeshInstance3D in markers[e].parts:
 		part.set_instance_shader_parameter(&"charge",1.0 if moving else e.wind)
 
+
+static func _track(lane: MeshInstance3D,from: Vector3,to: Vector3) -> void:
+	var length := from.distance_to(to)
+	lane.position = from.lerp(to,0.5)+Vector3.UP*0.045
+	lane.scale.z = length+lane.scale.x
+	lane.set_instance_shader_parameter(&"extent",length/lane.scale.x)
+	lane.set_instance_shader_parameter(&"repeats",maxf(2.0,length*0.76))
 
 func _piece(plane: PlaneMesh) -> MeshInstance3D:
 	if parts.size()>=pieces.size():

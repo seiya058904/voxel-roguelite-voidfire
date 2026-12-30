@@ -629,7 +629,7 @@ func _shop() -> void:
 	for mark in World.DURATION.size():
 		var at := Vector2(837+mark*24,159)
 		var tint := JADE if mark<=w.wave else Color("506575")
-		if World.Campaign.CHAMPION[mark]>=0:
+		if World.Campaign.champion(w.station,mark)>=0:
 			tint = GOLD if mark<=w.wave else Color("bd8152")
 			draw_colored_polygon(PackedVector2Array([at+Vector2(0,-7),at+Vector2(7,0),at+Vector2(0,7),at+Vector2(-7,0)]),tint)
 		else:
@@ -698,7 +698,7 @@ func _shop() -> void:
 			_text("→  "+Build.STARS[g.rank+1],Vector2(1294,869),32,JADE)
 			_text("选中带「合」的武器即可升阶",Vector2(1142,939),23,LIGHT)
 		else:
-			var kind: int = World.Campaign.SCOUT[w.wave+1]
+			var kind: int = World.Campaign.scout(w.station,w.wave+1)
 			_icon(FOES[kind],Vector2(987,883),143)
 			_text("下一波  ·  "+w.wave_name(w.wave+1),Vector2(1223,849),26,GOLD)
 			_text(Roster.TAGS[kind] if kind==Roster.FINAL else Roster.HINTS[kind],Vector2(1223,913),21,DIM)

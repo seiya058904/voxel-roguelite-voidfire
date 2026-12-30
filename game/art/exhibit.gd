@@ -5,6 +5,15 @@ const Part := preload("modules.gd")
 const Foe := preload("foe.gd")
 const Panda := preload("panda.gd")
 enum Subject { WEAPON, MODULE, ENEMY, RESULT }
+const K := Foe.Fight.Kind
+# Animated envelopes: frame height and focus height in metres. Include every
+# moving tip, with fixed framing to avoid a distracting zoom on every attack.
+const FRAMES := {
+	K.BARGE:Vector2(5.42,1.96), K.BULL:Vector2(4.65,1.36),
+	K.WEAVER:Vector2(5.326,2.05), K.STAG:Vector2(6.35,2.468),
+	K.ENGINE:Vector2(5.429,1.679), K.ORRERY:Vector2(5.83,2.083),
+	K.MASK:Vector2(6.36,2.729)
+}
 var lens := Camera3D.new()
 var model: Node3D
 var t := 0.0
@@ -103,6 +112,11 @@ func select(subject: int, id: int, grade: int) -> void:
 			model = Foe.new(id)
 			yaw = -0.374
 			elevation = 0.216
+			if id>=Foe.Fight.Kind.BARGE:
+				yaw = -0.482
+				elevation = 0.318
+				if id==Foe.Fight.Kind.WEAVER: elevation = 0.421
+				if id in [Foe.Fight.Kind.STAG,Foe.Fight.Kind.MASK]: yaw = -0.252
 		Subject.RESULT:
 			model = Panda.new()
 			yaw = 0.273
@@ -157,6 +171,10 @@ func _fit() -> void:
 		if model._solar:
 			anchor = Vector3(0,3.46,0)
 			home_size = 8.08
+		if FRAMES.has(identity.y):
+			var frame: Vector2 = FRAMES[identity.y]
+			anchor.y = frame.y
+			home_size = frame.x
 	if identity.x == Subject.RESULT:
 		home_size = 4.74
 		anchor = Vector3(0,1.97 if identity.y == 1 else 1.52,0)
@@ -193,6 +211,8 @@ func animate(dt: float, moving: bool) -> void:
 		var s := absf(sin(model.rotation.y))
 		var vertical := span.y*cos(theta)+(span.x*s+span.z*c)*absf(sin(theta))
 		lens.size = maxf(home_size,maxf(vertical,(span.x*c+span.z*s)/size.aspect())*1.11)
+		if model is Foe and FRAMES.has(identity.y):
+			lens.size = maxf(lens.size,home_size+0.52+absf(sin(theta))*0.37)
 	else:
 		lens.size = home_size
 	lens.look_at_from_position(center+Vector3(0,sin(theta),cos(theta))*15,center)
@@ -203,7 +223,15 @@ func animate(dt: float, moving: bool) -> void:
 	elif model is Foe:
 		var cycle := fmod(play,3.61)
 		var wind := smoothstep(1.54,2.4,cycle) if cycle<2.4 else 0.0
-		model.pose(play+1.54,wind,0.0,true,identity.z,0,0,smoothstep(0.54,1.33,cycle)*(1.0-smoothstep(2.9,3.61,cycle)) if identity.y==Foe.Fight.Kind.FERRET else 0.0)
+		var other: bool = identity.y<Foe.Fight.Kind.BARGE or int(play/3.61)%2==0
+		var action := 0.0
+		if identity.y==Foe.Fight.Kind.FERRET:
+			action = smoothstep(0.54,1.33,cycle)*(1.0-smoothstep(2.9,3.61,cycle))
+		elif identity.y in [Foe.Fight.Kind.ENGINE,Foe.Fight.Kind.BULL] and not other:
+			action = smoothstep(2.4,2.61,cycle)*(1.0-smoothstep(3.04,3.45,cycle))
+		model.pose(play+1.54,wind,0.0,other,identity.z,0,0,action)
+		if identity.y==Foe.Fight.Kind.ENGINE:
+			model.body.set_instance_shader_parameter(&"drive",play*3.168+TAU*smoothstep(2.4,3.257,cycle))
 	elif model is Panda:
 		var lift: float = model.finish_pose(play,identity.y == 1)
 		model.position.y += lift

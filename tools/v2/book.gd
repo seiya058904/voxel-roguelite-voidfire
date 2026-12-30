@@ -90,6 +90,12 @@ func _run() -> void:
 			if DisplayServer.get_name()!="headless" and "--bounds" in args:
 				await _frame(5)
 				silhouette("%d/%d"%[section,item])
+				if section>=3 and "--poses" in args:
+					for pose: float in [1.431,2.28,2.401,5.83,6.15]:
+						u.booth.t = pose
+						await _frame(2)
+						silhouette("pose %d at %.2f"%[item,pose])
+					u.booth.t = 0
 				if section in [0,4]:
 					for rank in [1,2,0]:
 						await click("grade",rank)

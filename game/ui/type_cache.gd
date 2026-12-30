@@ -27,7 +27,7 @@ static func prepare(owner: Control, font: Font, number: Font) -> void:
 	for info in Catalog.WEAPONS.values()+Catalog.MODS:
 		words.append([34,5,info[0]])
 		words.append([21,0,info[1]])
-	for name in Campaign.NAMES.slice(1):
+	for name in Campaign.NAMES.slice(1)+Campaign.PARADE:
 		words.append([35,9,name])
 	var ts := TextServerManager.get_primary_interface()
 	var tree := owner.get_tree()

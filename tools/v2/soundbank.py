@@ -215,6 +215,98 @@ def coast():
                   (.173, 139, .372, .653, .39)], [(0, 2130, 7339, .108, .76), (.13, 538, 2766, .339, .34)])
 
 
+def sustain(base, voices, air=(), echo=.0):
+    """Continuous resonances and moving bands, shaped independently of each impact."""
+    path, pcm = base
+    t = np.arange(pcm.size) / RATE
+    out = pcm.astype(float) / 20500
+    for delay, hz, duration, level, rise, glide, flutter in voices:
+        age = np.maximum(0, t - delay)
+        env = np.sin(np.pi*.5*np.minimum(1, age/rise))**2 * np.minimum(1, age/.004)
+        env *= np.minimum(1, np.maximum(0, (duration-age)/(duration*.36)))**1.6
+        drift = glide*np.exp(-age/.039) + flutter*np.sin(2*np.pi*5.74*age)
+        phase = (2*np.pi/RATE)*np.cumsum(hz*(1.0+drift))
+        body = np.sin(phase)*.92 + .12*np.sin(2.03*phase) + .055*np.sin(3.017*phase)
+        out += body*env*level
+    rng = np.random.default_rng(4663)
+    for delay, length, low, high, gain in air:
+        age = np.clip((t-delay)/length, 0, 1)
+        f = np.fft.rfftfreq(t.size, 1/RATE)
+        band = np.exp(-(low/(f+.1))**4 - (f/high)**4)
+        breath = np.fft.irfft(np.fft.rfft(rng.normal(size=t.size))*band, n=t.size)
+        out += gain*(breath/breath.std())*np.sin(age*np.pi)**1.26
+    if echo:
+        for ms, amount in ((37, .88), (81, .49), (152, .23)):
+            n = int(.001*RATE*ms)
+            out[n:] += out[:-n]*echo*amount
+    out = np.tanh(out)
+    out -= out.mean()
+    out *= np.clip((t[-1]-t)*118, 0, 1) * np.clip(t*2000, 0, 1)
+    return path, np.rint(out*(20500/np.max(abs(out)))).astype('<i2')
+
+
+def parade():
+    # A two-blast train whistle over quickening flanged wheels.
+    wheel = [(dt, 155, .087, .53, 1.46) for dt in (0, .067, .244, .303, .408, .461)]
+    whistle = compose("departure", .813, wheel+[(.018, 389, .167, .474, -.113), (.019, 526, .174, .45, -.073),
+                  (.219, 394, .617, .637, -.12), (.224, 527, .61, .44, -.102), (.233, 796, .503, .193, -.083)],
+                  [(0, 57, 1994, .559, .216), (.019, 1045, 7280, .207, .358), (.217, 1407, 8963, .612, .318)])
+    yield sustain(whistle, [(start, freq, span, weight*gain, .038, -.14, .004)
+                    for start, span, gain in ((.011, .162, .57), (.212, .525, .84))
+                    for freq, weight in ((392, .342), (524, .265), (779, .183), (1049, .132))],
+                  [(.008, .209, 587, 3703, .13), (.212, .595, 1323, 8197, .105)], .159)
+    yield compose("crossing", .561, [(dt, f, .353, g, .001) for dt in (0, .192)
+                  for f, g in ((414, .657), (827, .426), (1159, .213), (1943, .162))],
+                  [(0, 1613, 5486, .042, .6), (.192, 1613, 5486, .038, .54)])
+    yield compose("stampede", .681, [(dt, f, .219, g, 1.223) for dt in (0, .116, .319, .42)
+                  for f, g in ((71, .965), (144, .552), (309, .182))],
+                  [(0, 62, 1632, .542, .819), (.186, 276, 2399, .379, .71), (.424, 1123, 5637, .219, .337)])
+    yield compose("anvil", .818, [(0, 62, .593, 1.0, 2.103), (.013, 113, .402, .79, 1.081),
+                  (.013, 291, .63, .361, .034), (.019, 717, .779, .195, .001), (.033, 724, .753, .173, .002)],
+                  [(0, 217, 1758, .324, .828), (.017, 1265, 8117, .171, .665), (.198, 228, 1936, .377, .363)])
+    yield compose("forging", .381, [(0, 102, .329, .724, .78), (.031, 886, .299, .38, .148)],
+                  [(0, 272, 2219, .225, .781), (.031, 2389, 7713, .291, .382)])
+    yield compose("broadside", .697, [(dt, f, .482, g, r) for dt in (0, .051)
+                  for f, g, r in ((83, .869, 2.767), (182, .517, 1.825), (637, .242, .741))],
+                  [(0, 88, 2011, .338, .89), (.051, 395, 3618, .253, .709), (.117, 1058, 6712, .523, .487)])
+    yield compose("festoon", .69, [(0, 168, .377, .853, 2.862), (.065, 557, .285, .539, -.726),
+                  (.114, 830, .484, .293, -.194), (.19, 1110, .462, .194, .136)],
+                  [(0, 433, 2422, .106, .729), (.093, 2483, 7180, .339, .371)])
+    # Four silk strings answer the stroke in succession.
+    yield compose("web", .558, [(i*.055, f*j, .347, .671/(j**1.7), .147/j)
+                  for i, f in enumerate((554, 415, 370, 277)) for j in (1, 2, 3)],
+                  [(0, 1396, 6012, .273, .375), (.142, 506, 3824, .29, .216)])
+    yield compose("hatch", .613, [(dt, 388, .133, .624, -.597) for dt in (0, .055, .171, .294)]
+                  +[(0, 83, .341, .886, 1.587)], [(0, 760, 3273, .152, .78), (.113, 1039, 8918, .458, .276)])
+    yield compose("antler", .649, [(dt, f, .419, g, .261) for dt in (0, .123)
+                  for f, g in ((311, .593), (931, .328), (1861, .194))],
+                  [(0, 1298, 6049, .377, .581), (.121, 888, 8925, .424, .346)])
+    chimes = compose("aurora", .924, [(dt, f, .617, .524, -.09) for dt, f in
+                  ((0, 620), (.022, 628), (.139, 932), (.182, 1246), (.29, 1569))],
+                  [(0, 347, 2916, .154, .773), (.034, 1466, 8526, .806, .417)])
+    yield sustain(chimes, [(i*.063, freq, .646, .24/(i+1)**.29, .12, .17/(i+1), .013)
+                    for i, freq in enumerate((627, 939, 1571, 1254, 469))],
+                  [(.046, .833, 1839, 8966, .109)], .271)
+    yield compose("epicycle", .985, [(0, 103, .903, .773, .046), (.011, 207, .853, .833, -.011),
+                  (.013, 314, .68, .351, .119), (.06, 523, .779, .169, .178), (.107, 826, .812, .164, -.019)],
+                  [(0, 63, 282, .354, .763), (.026, 225, 6813, .182, .418)])
+    yield compose("moonlit", .47, [(0, 643, .419, .531, .427), (.015, 953, .383, .511, .28)],
+                  [(0, 2876, 7055, .133, .31)])
+    yield compose("orbits", .857, [(i*.057, f, .338, .416, -.053)
+                  for i, f in enumerate((156, 208, 311, 416, 622, 416, 311, 208, 156))],
+                  [(0, 161, 2791, .684, .339)])
+    yield compose("unfold", .493, [(0, 139, .38, .878, 2.386), (.028, 325, .193, .451, 1.287),
+                  (.061, 1565, .307, .239, .194)], [(0, 134, 1117, .295, .682), (.023, 1020, 8918, .318, .755)])
+    opera = compose("curtain", .68, [(0, 349, .473, .592, -.614), (.048, 691, .446, .3, -.58),
+                  (.148, 146, .461, .95, 2.011), (.183, 294, .492, .441, .219)],
+                  [(0, 309, 5227, .427, .45), (.168, 1234, 8659, .254, .617)])
+    yield sustain(opera, [(.187, 217, .428, .33, .049, .213, .021),
+                           (.059, 657, .411, .22, .082, -.45, .033)],
+                  [(.013, .266, 688, 5719, .168), (.143, .429, 1420, 8214, .086)], .214)
+    yield compose("paint", .294, [(0, 207, .271, .92, .783), (.011, 906, .118, .35, .178)],
+                  [(0, 806, 9218, .101, .703)])
+
+
 def render(bank, verify: bool) -> None:
     seen = set()
     for cue, expected in bank:
@@ -241,6 +333,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--verify', action='store_true')
     args = parser.parse_args()
+    render(parade(), args.verify)
     render(coast(), args.verify)
     render(mechanisms(), args.verify)
     render(elements(), args.verify)

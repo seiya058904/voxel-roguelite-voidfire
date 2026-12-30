@@ -2,7 +2,7 @@ extends Node3D
 ## Feet at Y=0, local +Z toward the player. Geometry is immutable across spawns.
 
 const Fight := preload("res://battle/encounter.gd")
-const Parts := preload("coast_mesh.gd")
+const Parts := preload("warden_mesh.gd")
 const Motion := preload("foe_motion.gdshader")
 const NAMES := [
 	&"ClockworkMouse", &"SteamBun", &"Saucer", &"Lion", &"Hare", &"Lantern", &"ShearFish",
@@ -10,7 +10,9 @@ const NAMES := [
 	&"SpinningTop",&"Sparrow",&"SugarTrio",&"SugarWheel",&"ScarletBeetle",
 	&"ForgeGorilla",&"KilnSnail",&"LotusFrog",&"BambooMantis",&"SporeMoth",
 	&"IceSkater",&"BellWalrus",&"GlacierRay",&"SnowFerret",&"GateCat",
-	&"SignalCrane",&"MoonCourier",&"PulseJelly",&"MirrorSquid",&"Hourglass"
+	&"SignalCrane",&"MoonCourier",&"PulseJelly",&"MirrorSquid",&"Hourglass",
+	&"LanternBarge",&"ForgeOx",&"PetalSpider",&"AuroraStag",&"RaccoonExpress",
+	&"OrreryTurtle",&"Masquerade"
 ]
 
 static var meshes: Dictionary[int, ArrayMesh] = {}
@@ -21,6 +23,9 @@ var _previous := 0.0
 var _released := -10.0
 var _slam := false
 var _surface := Vector4.ZERO
+var _train := false
+var _odometer := 0.0
+var _previous_position := Vector3.ZERO
 var _small := true
 var _solar := false
 var _fold := 0.0
@@ -30,6 +35,7 @@ var _last_time := -1.0
 
 func _init(kind: int = 0) -> void:
 	_small = not Fight.is_elite(kind)
+	_train = kind==Fight.Kind.ENGINE
 	_solar = Fight.is_boss(kind)
 	if not meshes.has(kind):
 		meshes[kind] = Parts.new().build(kind)
@@ -72,6 +78,14 @@ func pose(t: float, windup: float, flash: float, slam := false, tier := 0, guard
 	# Hold ordinary footsteps while immobilised. Locked attacks keep ticking.
 	if _small and frozen > 0.0 and windup == 0.0 and _last_time >= 0.0:
 		_held_time += maxf(0.0,t-_last_time)
+	if _train:
+		if _last_time>=0 and t>=_last_time:
+			var delta := position-_previous_position
+			_odometer += delta.dot(basis.z.normalized())/0.431
+		else:
+			_odometer = 0.0
+		_previous_position = position
+		body.set_instance_shader_parameter(&"drive",_odometer)
 	_last_time = t
 	# The final beat of a telegraph drives the jaw snap, stomp and barrel kick.
 	if t < _released:

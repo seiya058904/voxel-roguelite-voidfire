@@ -174,10 +174,11 @@ func _enemies(dt: float) -> void:
 			model.scale = Vector3.ONE*maxf(0.015,rise)
 			model.rotation.z = -e.dir.x*0.092*sin(e.age*2.4)
 			model.position.y += 4.5*(1.0-rise) + 0.16*sin(e.age*3.3)*rise
+		if e.kind in [World.Encounter.FINAL,World.Encounter.Kind.MASK]:
 			model.protect_player(w.player,EYE)
 		var change := 0.0
 		if e.kind==World.Encounter.Kind.FERRET: change = e.momentum
-		elif e.kind==World.Encounter.Kind.SKATER and e.state==World.Act.DASH: change = 1.0
+		elif e.state==World.Act.DASH: change = 1.0
 		model.pose(e.age,e.wind,e.flash,e.slam,e.tier,e.guard,e.frozen,change)
 		Warning.sync(self,markers,e,plane,warning_bank)
 

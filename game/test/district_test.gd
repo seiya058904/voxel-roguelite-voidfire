@@ -146,7 +146,7 @@ func _deaths() -> void:
 		w.final_clock = -1
 		f.draw_frame(w,2.0)
 		check(f.pulses.is_empty() and f.particles.is_empty(),"pooled after break "+str(id))
-	for key in Fx.FoeFx.LIFE.keys()+Fx.Coast.LIFE.keys():
+	for key in Fx.FoeFx.LIFE.keys()+Fx.Coast.LIFE.keys()+Fx.Wardens.LIFE.keys():
 		for rate in [20,60,120]:
 			f.reset()
 			f.draw_frame(w,0.0)
