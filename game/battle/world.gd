@@ -4,7 +4,7 @@ const Build := preload("build.gd")
 const Chip := Build.Chip
 const Boosts := preload("boosts.gd")
 enum Phase { FIGHT, CHOICE, SHOP, CLEARED, LOST }
-enum Act { WALK, WIND, DASH, RECOVER }
+enum Act { WALK, WIND, DASH, RECOVER, SEQUENCE }
 const Arsenal := preload("arsenal.gd")
 const Encounter := preload("encounter.gd")
 const Campaign := preload("campaign.gd")
@@ -47,6 +47,7 @@ class Enemy:
 	var state := Act.WALK
 	var delay := 0.0
 	var wind := 0.0
+	var beat := 0.0
 	var flash := 0.0
 	var target := Vector3.ZERO
 	var cycle := 0

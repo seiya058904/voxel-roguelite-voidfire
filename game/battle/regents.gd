@@ -3,17 +3,23 @@ extends RefCounted
 ## The renderer consumes these zones, never a second reconstruction of aim.
 const K := preload("species.gd").Id
 const Tracks := preload("wardens.gd")
+const Line := preload("timetable.gd")
 const PHASES := {
 	K.FOUNDRY: ["双锤","熔喉","天钟"],
-	K.PEACOCK: ["含苞","开屏","万华"]
+	K.PEACOCK: ["含苞","开屏","万华"],
+	K.ORCA: ["鸣笛","破冰","极昼"],
+	K.CONDUCTOR: ["检票","换乘","零点"]
 }
 
 const COURT := {
 	K.FOUNDRY:["kindle","shatterbell"],
-	K.PEACOCK:["arise","blossomfall"]
+	K.PEACOCK:["arise","blossomfall"],
+	K.ORCA:["foghorn","glacierfall"],
+	K.CONDUCTOR:["stationbell","lastcall"]
 }
 
 static func pattern(w,e,d: float) -> int:
+	if e.kind in [K.ORCA,K.CONDUCTOR]: return Line.pattern(w,e,d)
 	var art = w.Encounter.Art
 	if d>18.1*18.1: return art.IDLE
 	var row: Array
@@ -32,6 +38,7 @@ static func pattern(w,e,d: float) -> int:
 	return row[e.cycle%row.size()]
 
 static func motion(w,e,dist: float,speed: float) -> Vector3:
+	if e.kind in [K.ORCA,K.CONDUCTOR]: return Line.move(e,dist,speed)
 	var heading: Vector3 = e.dir
 	var lateral := heading.cross(Vector3.UP)
 	match e.kind:
@@ -135,6 +142,9 @@ static func _flower(w,e,dir: Vector3) -> void:
 		e.zones.append(w.Encounter.Zone.new(w.Encounter.Form.PETAL,e.target,tip,0.334,width))
 
 static func lock(w,e,side: Vector3) -> void:
+	if e.kind in [K.ORCA,K.CONDUCTOR]:
+		Line.lock(w,e,side)
+		return
 	var A = w.Encounter.Art
 	var dir: Vector3 = e.dir
 	var reach: float = e.p.distance_to(w.player)

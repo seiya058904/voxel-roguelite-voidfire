@@ -4,11 +4,12 @@ extends RefCounted
 const K := preload("species.gd").Id
 const Court := preload("warden_fx.gd")
 const COURT := preload("regents.gd").COURT
-const LIFE := {
+const Signals := preload("signal_fx.gd")
+static var LIFE: Dictionary = {
 	"kindle":0.942,"shatterbell":0.986,"arise":0.956,"blossomfall":0.991,
 	"tongs":0.479,"sluice":0.684,"coals":0.302,"carillon":0.742,
 	"lilies":0.661,"waterdrop":0.392,"plumes":0.344,"scatterseed":0.381,"rosette":0.717
-}
+}.merged(Signals.LIFE)
 const ROSE := Color(1.0,0.067,0.253,0.684)
 const CELADON := Color(0.039,0.853,0.593,0.483)
 const BERRIES := Color(0.374,0.014,0.135,0.212)
@@ -17,6 +18,9 @@ const GILT := Color(1.0,0.489,0.038,0.718)
 const LILY := Color(1.0,0.683,0.797,0.611)
 
 static func emit(f,key: String,a: Vector3,b: Vector3,power: float) -> void:
+	if Signals.LIFE.has(key):
+		Signals.emit(f,key,a,b,power)
+		return
 	f._pulse(key,a,b,LIFE[key],power)
 	match key:
 		"kindle","arise","shatterbell","blossomfall":
@@ -137,6 +141,9 @@ static func _intro(f,p: Vector3,t: float,forge: bool,exit: bool,tier: float) -> 
 		f._light(p,f.face,Vector2.ONE*9.374,ROSE if not forge else GILT,1.273*u,f.Profile.FLASH)
 
 static func draw(f,q,t: float) -> void:
+	if Signals.LIFE.has(q.kind):
+		Signals.draw(f,q,t)
+		return
 	var u := 1.0-t
 	var a: Vector3 = q.a
 	var b: Vector3 = q.b
@@ -182,6 +189,9 @@ static func draw(f,q,t: float) -> void:
 				if not hot: _flower(f,at,0.992*u,t,t)
 
 static func held(f,w,e) -> void:
+	if e.kind in [K.ORCA,K.CONDUCTOR]:
+		Signals.held(f,w,e)
+		return
 	var fire: bool = e.kind==K.FOUNDRY
 	var p: Vector3 = e.p
 	var t: float = e.wind
@@ -227,6 +237,9 @@ static func held(f,w,e) -> void:
 				_flower(f,tip+Vector3.UP*0.114,t*0.967,t,1.0-t)
 
 static func shot(f,o,d: Vector3) -> void:
+	if o.source in [K.ORCA,K.CONDUCTOR]:
+		Signals.shot(f,o,d)
+		return
 	var p: Vector3 = o.p
 	var axis := _heading(p,p+d)
 	if o.source==K.FOUNDRY:

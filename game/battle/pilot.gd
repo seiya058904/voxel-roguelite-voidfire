@@ -11,12 +11,12 @@ static func steer(w: World) -> Vector3:
 	var direction := w.player.direction_to(mark)
 	for e in w.enemies:
 		var from := e.p
-		if e.state == World.Act.WIND or e.state == World.Act.DASH:
+		if e.state in [World.Act.WIND,World.Act.DASH,World.Act.SEQUENCE]:
 			# Never step back into a committed charge before it has passed.
 			for i in e.zones.size():
 				var z: World.Encounter.Zone = e.zones[i]
 				if z.clearance(w.player,World.PLAYER_R)>=0.6: continue
-				if z.form in [World.Encounter.Form.GONG,World.Encounter.Form.PETAL]:
+				if z.form in [World.Encounter.Form.GONG,World.Encounter.Form.PETAL,World.Encounter.Form.TRACK] or e.kind in [World.Encounter.Kind.ORCA,World.Encounter.Kind.CONDUCTOR]:
 					# Score the complete outline. One petal alone can lead straight
 					# into its neighbour, particularly near the centre of a flower.
 					var best := -INF

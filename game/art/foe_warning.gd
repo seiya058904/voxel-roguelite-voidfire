@@ -32,7 +32,8 @@ static func retire(markers: Dictionary,e: World.Enemy,bank: Bank = null) -> void
 
 static func sync(parent: Node3D,markers: Dictionary,e: World.Enemy,plane: PlaneMesh,bank: Bank = null) -> void:
 	var moving := e.state == World.Act.DASH
-	if e.state != World.Act.WIND and not moving:
+	var delayed := e.state==World.Act.SEQUENCE
+	if e.state!=World.Act.WIND and not moving and not delayed:
 		retire(markers,e,bank)
 		return
 	if not markers.has(e):
@@ -58,6 +59,17 @@ static func sync(parent: Node3D,markers: Dictionary,e: World.Enemy,plane: PlaneM
 			var path: Encounter.Zone = e.zones[e.segment]
 			if e.segment>0: markers[e].parts[e.segment-1].visible = false
 			_track(markers[e].parts[e.segment],e.p,path.b)
+	if e.kind in [Encounter.Kind.ORCA,Encounter.Kind.CONDUCTOR]:
+		var time := e.delay+e.beat if delayed else e.delay*e.wind
+		for i in e.zones.size():
+			var z: Encounter.Zone = e.zones[i]
+			var part: MeshInstance3D = markers[e].parts[i]
+			part.visible = not z.spent
+			if z.spent: continue
+			part.set_instance_shader_parameter(&"charge",minf(1.0,time/(e.delay+z.offset)))
+			if z.form==Encounter.Form.TRACK:
+				part.set_instance_shader_parameter(&"passed",z.remaining_rail())
+		return
 	for part: MeshInstance3D in markers[e].parts:
 		part.set_instance_shader_parameter(&"charge",1.0 if moving else e.wind)
 
@@ -96,12 +108,18 @@ func _add_zone(z: Encounter.Zone,plane: PlaneMesh) -> void:
 	if z.form==Encounter.Form.GONG:
 		m.rotation.y = atan2(z.axis.x,z.axis.z)
 		extent = z.gong_opening()/z.radius
+	elif z.form==Encounter.Form.TRACK:
+		width = 2.0*(absf(z.inner)+z.radius)
+		extent = signf(z.inner)*length/width
+		aperture = 2.0*z.radius/width
+		m.set_instance_shader_parameter(&"passed",0.0)
 	elif z.form==Encounter.Form.PETAL:
 		width = 2.0*(z.inner+z.radius)
 		extent = length/width
 		aperture = 2.0*z.radius/width
 	m.scale = Vector3(width,1.0,along)
 	m.set_instance_shader_parameter(&"form",z.form)
+	m.set_instance_shader_parameter(&"delay_beat",z.offset)
 	m.set_instance_shader_parameter(&"aperture",aperture)
 	m.set_instance_shader_parameter(&"extent",extent)
 	m.set_instance_shader_parameter(&"repeats",maxf(2.0,length*0.76))

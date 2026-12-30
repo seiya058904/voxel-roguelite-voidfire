@@ -97,6 +97,15 @@ func _boundaries() -> void:
 						_check(is_inf(z.clearance(z.a,w.PLAYER_R)),"support is non-damaging")
 						continue
 					damage_zones += 1
+					if z.form==Fight.Form.TRACK:
+						var cross := Vector3.UP.cross(z.a.direction_to(z.b))*signf(z.inner)
+						var half_way := z.rail_point(0.5)
+						_check(z.a.is_equal_approx(z.rail_point(0.0)) and z.b.is_equal_approx(z.rail_point(1.0)),"track endpoints")
+						for s in [-1,1]:
+							for delta in [-0.02,0.02]:
+								var p: Vector3 = half_way+cross*float(s)*(z.radius+w.PLAYER_R+delta)
+								_check((z.clearance(p,w.PLAYER_R)<0)==(delta<0),"both rail edges")
+						continue
 					if z.form==Fight.Form.PETAL:
 						var normal := z.a.direction_to(z.b).cross(Vector3.UP)
 						var middle := z.a.lerp(z.b,0.5)
@@ -136,8 +145,8 @@ func _boundaries() -> void:
 						break
 					_check(w.gear.hp==hp and e.target==locked and e.zones==zones and w.orbs.is_empty(),"locked warning remains stationary and harmless")
 				_check(e.state!=World.Act.WIND,"freeze does not postpone a locked tell")
-				for f in 100:
-					if e.state!=World.Act.DASH:
+				for f in 137:
+					if e.state not in [World.Act.DASH,World.Act.SEQUENCE]:
 						break
 					Fight.ai(w,e,DT)
 				_check(e.state==World.Act.RECOVER and e.zones.is_empty(),"strike ends warning")

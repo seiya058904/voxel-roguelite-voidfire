@@ -1,7 +1,20 @@
 extends "wardens_test.gd"
 ## Real health gates, recovery, frontier cases of curved attacks and escape.
 ## This also exercises the last stage after multi-million damage per tick.
+const Sound := preload("res://audio/mixer.gd")
+
+func _score() -> void:
+	for k in E.Regents.PHASES:
+		_check(Sound.REGENT.COURT.has(k),"intro / exit assigned")
+		for key in Sound.REGENT.COURT[k]:
+			_check(Sound.REGENT.LIFE.has(key),"complete stage cue "+key)
+	for key in Sound.REGENT.LIFE:
+		_check(Sound.CUES.has(key),"scheduled sound "+key)
+		var clip := load("res://audio/"+key+".wav") as AudioStreamWAV
+		_check(clip and clip.mix_rate==48000 and clip.get_length()>0.12,"playable sound "+key)
+
 func _run() -> void:
+	_score()
 	var visited := {}
 	for site in W.Stations.NAMES.size():
 		var k := C.champion(site,14)
@@ -144,6 +157,12 @@ func _try(at: Vector3,delta: Vector3,incoming: Vector3,k: int,tier: int,cycle: i
 		var last := first.rotated(Vector3.UP,PI/4*change)
 		var ticks := ceili(e.delay/DT)
 		var tail := 80 if e.zones.any(func(z): return z.form==E.Form.SHOT) else 4
+		if k in [K.ORCA,K.CONDUCTOR]:
+			for z: E.Zone in e.zones:
+				var time := z.offset
+				if z.form==E.Form.TRACK:
+					time += (z.rail_length()+z.TRAIN_LENGTH)/E.Regents.Line.SPEED
+				tail = maxi(tail,ceili(time/DT)+(82 if z.form==E.Form.SHOT else 5))
 		for tick in ticks+tail:
 			w.step(DT,incoming if tick<12 else (first if tick<ticks/2+6 else last))
 			if w.gear.hp!=hp: break

@@ -434,7 +434,7 @@ func _fight() -> void:
 			draw_line(at+Vector2(-54,25),at+Vector2(55-108*age_s/0.49,25),Color(GOLD,fade_s),3)
 	if w.boss:
 		var e := w.boss
-		var wind := e.state==World.Act.WIND
+		var wind := e.state in [World.Act.WIND,World.Act.SEQUENCE]
 		draw_set_transform(Vector2(roundf(lion_offset),0))
 		_panel(Rect2(740,128,467,50),INK,GOLD if wind else BRASS)
 		_meter(Rect2(794,139,290,28),e.hp/e.max_hp,Color("ff3831"))
@@ -455,7 +455,7 @@ func _fight() -> void:
 			state = "狂暴"
 		_text(state,Vector2(1145,153),21,GOLD if wind else LIGHT)
 		if wind:
-			_meter(Rect2(1106,166,80,6),e.wind,GOLD)
+			_meter(Rect2(1106,166,80,6),e.wind if e.state==World.Act.WIND else 1.0,GOLD)
 		draw_set_transform(Vector2.ZERO)
 	if coronation>0.0 and w.boss and Roster.is_boss(w.boss.kind):
 		var glide := smoothstep(0.0,0.26,coronation)

@@ -16,7 +16,9 @@ const FRAMES := {
 }
 const PANELS := {
 	K.FOUNDRY:[Vector2(7.96,2.96),Vector2(8.23,3.1),Vector2(10.77,4.40)],
-	K.PEACOCK:[Vector2(7.16,3.1),Vector2(7.38,3.13),Vector2(11.93,3.93)]
+	K.PEACOCK:[Vector2(7.16,3.1),Vector2(7.38,3.13),Vector2(11.93,3.93)],
+	K.ORCA:[Vector2(8.31,3.03),Vector2(8.84,2.84),Vector2(11.1,3.91)],
+	K.CONDUCTOR:[Vector2(7.52,2.86),Vector2(7.48,2.85),Vector2(9.94,4.08)]
 }
 var lens := Camera3D.new()
 var model: Node3D
@@ -122,6 +124,8 @@ func select(subject: int, id: int, grade: int) -> void:
 				if id==Foe.Fight.Kind.WEAVER: elevation = 0.421
 				if id in [K.STAG,K.MASK,K.FOUNDRY]: yaw = -0.252
 				if id==K.PEACOCK: yaw = -0.196
+				if id==K.CONDUCTOR: yaw = -0.232
+				if id==K.ORCA: yaw = -0.342
 		Subject.RESULT:
 			model = Panda.new()
 			yaw = 0.273
@@ -222,6 +226,10 @@ func animate(dt: float, moving: bool) -> void:
 		lens.size = maxf(home_size,maxf(vertical,(span.x*c+span.z*s)/size.aspect())*1.11)
 		if model is Foe and (FRAMES.has(identity.y) or PANELS.has(identity.y)):
 			lens.size = maxf(lens.size,home_size+0.52+absf(sin(theta))*0.37)
+			if identity.y==K.ORCA:
+				# The tail bends through a larger arc when viewed from below.
+				lens.size = maxf(lens.size,home_size+0.938+0.661*absf(sin(theta)))
+				center += model.basis.z*(-1.089*smoothstep(0.52,1.04,theta))
 	else:
 		lens.size = home_size
 	lens.look_at_from_position(center+Vector3(0,sin(theta),cos(theta))*15,center)

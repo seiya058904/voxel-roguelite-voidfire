@@ -181,6 +181,12 @@ func _enemies(dt: float) -> void:
 					model.scale.y *= 1.0-0.156*sin(PI*smoothstep(0.513,0.872,e.age))
 				World.Encounter.Kind.PEACOCK:
 					model.position.y = 0.183+0.126*sin(e.age*2.868)+0.718*(1.0-rise)
+				World.Encounter.Kind.ORCA:
+					model.position.y = 0.432+0.216*sin(2.719*e.age)+1.556*(1.0-rise)
+				World.Encounter.Kind.CONDUCTOR:
+					model.position.y = 3.218*(1.0-rise)
+					model.rotation.z = 0.0
+					model.scale.y *= 1.0-0.116*sin(PI*smoothstep(0.593,0.87,e.age))
 				_:
 					model.position.y += 4.5*(1.0-rise)+0.16*sin(e.age*3.3)*rise
 		if World.Encounter.is_boss(e.kind) or e.kind==World.Encounter.Kind.MASK:

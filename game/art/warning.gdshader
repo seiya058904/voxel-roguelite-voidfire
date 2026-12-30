@@ -5,6 +5,8 @@ instance uniform float repeats = 3.0;
 instance uniform float extent = 0.0;
 instance uniform int form = 0;
 instance uniform float aperture = 0.0;
+instance uniform float passed = 0.0;
+instance uniform float delay_beat = 0.0;
 
 #include "contours.gdshaderinc"
 
@@ -13,6 +15,17 @@ void fragment() {
 	float d = length(vec2(p.x,max(0.0,abs(p.y)*(extent+1.0)-extent)));
 	if (form == 6) d = gong_distance(p,extent,aperture);
 	if (form == 7) d = petal_distance(p,extent,aperture);
+	float route = 0.0;
+	if (form == 8) {
+		float reach = abs(extent);
+		float bow = 1.0-aperture;
+		float root = (reach*reach-bow*bow)/(2.0*bow);
+		float angle = atan(reach,root);
+		vec2 axis = vec2(sign(extent)*p.x+root,p.y*(reach+aperture));
+		float theta = clamp(atan(axis.y,axis.x),(passed*2.0-1.0)*angle,angle);
+		d = length(axis-vec2(cos(theta),sin(theta))*(root+bow))/aperture;
+		route = theta/(2.0*angle)+0.5;
+	}
 	if (d > 1.0) discard;
 	float aa = max(0.003, fwidth(d));
 	// A dark keyline separates the closed damage edge from glints and fire.
@@ -60,6 +73,13 @@ void fragment() {
 		ring = fade*(1.0-smoothstep(0.11,0.29+aa,d)) * (0.39+0.57*heat);
 		alpha = max(lead*0.87,fade*(1.0-d) * (0.35+0.28*charge+0.58*pulse));
 		keyline = fade*smoothstep(0.48,0.81,d)*(1.0-lead)*0.51;
+	} else if (form == 8) {
+		float ties = step(0.778,fract(route*repeats*1.18));
+		float arrow = abs(fract(route*repeats*0.467+0.253*d-charge*1.914)-0.5);
+		stripe = 1.0-smoothstep(0.073,0.121,arrow);
+		ring = max(outstroke,1.0-smoothstep(0.036,0.089+aa,abs(d-0.622)));
+		lead = stripe*(1.0-smoothstep(0.42,0.58,d));
+		alpha = 0.219 + 0.183*ties + 0.427*lead + 0.138*heat;
 	} else if (form >= 6) {
 		float along = form == 6 ? atan(abs(p.y),abs(p.x))*0.63662 : UV.y;
 		float tick = step(0.83,fract(along*(form == 6 ? 12.0 : 7.0)));
@@ -79,6 +99,19 @@ void fragment() {
 		ring = outstroke;
 		lead = max(outstroke*step(UV.y,charge),stripe);
 		alpha = 0.19+0.23*charge+0.32*stripe;
+	}
+	// A second beat has a dashed spine until it is about to land. As the
+	// attack unfolds the gaps close and the edge turns gold on impact.
+	if (form==4) {
+		float close = smoothstep(0.78,0.976,charge);
+		float second = min(1.0,delay_beat*4.31);
+		float slash = abs(fract(UV.y*repeats+abs(p.x)*0.23)-0.5);
+		float dash = 1.0-smoothstep(0.143,0.191,slash);
+		float core = 1.0-smoothstep(0.067,0.149+aa,d);
+		float stroke = mix(1.0,dash,second*(1.0-close));
+		lead = max(lead,core*stroke*(0.412+0.557*close));
+		alpha = max(alpha,core*stroke*0.947);
+		alpha *= 1.0-0.216*second*(1.0-close);
 	}
 	vec3 tint = form == 3 ? vec3(0.51,0.14,0.97) : vec3(1.0,0.006,0.044);
 	keyline *= 1.0-max(ring,lead);

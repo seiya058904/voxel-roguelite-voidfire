@@ -135,20 +135,33 @@ static func suggested(w: World) -> int:
 static func distance_to_area(p: Vector3, e: World.Enemy) -> float:
 	return World.Encounter.clearance(p,e,World.PLAYER_R)
 
+static func _impact(e: World.Enemy,at: Vector3) -> float:
+	if e.state not in [World.Act.WIND,World.Act.SEQUENCE] or e.kind==2: return INF
+	var lead := -e.beat if e.state==World.Act.SEQUENCE else e.delay*(1-e.wind)
+	var earliest := INF
+	for z: World.Encounter.Zone in e.zones:
+		if z.clearance(at,World.PLAYER_R)>=0: continue
+		var due := lead+z.offset
+		if z.form==World.Encounter.Form.TRACK:
+			due += z.rail_entry(at,World.PLAYER_R)/World.Encounter.Regents.Line.SPEED
+		earliest = minf(earliest,maxf(0.0,due))
+	return earliest
+
 static func escape(w: World) -> Vector3:
 	# Only suggest an exit inside a locked danger zone, never during a safe pass.
 	var danger: World.Enemy
+	var soon := INF
 	for e in w.enemies:
-		if e.state != World.Act.WIND or e.kind==2 or distance_to_area(w.player,e)>=0:
-			continue
-		if not danger or e.delay*(1-e.wind)<danger.delay*(1-danger.wind):
+		var due := _impact(e,w.player)
+		if due<soon:
+			soon = due
 			danger = e
 	if not danger:
 		return Vector3.ZERO
 	var speed := w.speed()
 	var base := w.gear.speed()
 	var dt := 1.0/60.0
-	var steps := floori(danger.delay*(1-danger.wind)/dt)
+	var steps := floori(minf(soon,1.65)/dt)
 	var duration := steps*dt
 	var crossing: Array[World.Orb] = []
 	for orb in w.orbs:
@@ -195,7 +208,7 @@ static func escape(w: World) -> Vector3:
 		for e in w.enemies:
 			if e==danger or e.kind==2:
 				continue
-			if (e.state==World.Act.WIND and distance_to_area(at,e)<0.18) or at.distance_to(e.p)<World.RADIUS[e.kind]+0.65:
+			if (e.state in [World.Act.WIND,World.Act.SEQUENCE] and distance_to_area(at,e)<0.18) or at.distance_to(e.p)<World.RADIUS[e.kind]+0.65:
 				safe = false
 				break
 		if not safe:

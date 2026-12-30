@@ -35,6 +35,10 @@ const CUES := {
 	"carillon":[-9,519],"shatterbell":[-8,923],"arise":[-9,574],"lilies":[-11,343],
 	"waterdrop":[-14,171],"plumes":[-12,213],"scatterseed":[-12,269],"rosette":[-10,514],
 	"blossomfall":[-9,946],
+	"foghorn":[-9,591],"harpoons":[-12,434],"packice":[-12,792],"anchors":[-11,496],
+	"snowflake":[-13,672],"glacierfall":[-8,644],"stationbell":[-10,672],"barrier":[-12,611],
+	"departures":[-12,521],"terminal":[-14,493],"whistle":[-14,623],"strikehour":[-11,783],
+	"platform":[-13,356],"lastcall":[-8,673],
 	"arrival":[-6,750], "phase":[-7,640], "edict":[-10,190], "call":[-14,460],
 	"lion":[-4,500], "pickup":[-13,85], "click":[-5,40], "choice":[-5,230], "clear":[-5,400]
 }
@@ -253,7 +257,7 @@ func combat(key: String, value: float, rank := 0, boss := -1) -> void:
 	if REGENT.LIFE.has(key):
 		# A secondary cue can overlap the main cast. An entire six-petal
 		# pattern still produces only one chord, with no random detuning.
-		_court(key,24 if key in ["waterdrop","coals","scatterseed"] else 23)
+		_court(key,24 if key in ["waterdrop","coals","scatterseed","terminal","platform","packice"] else 23)
 		return
 	if TIMBRES.has(key):
 		var pitch := 1.0-0.061*rank

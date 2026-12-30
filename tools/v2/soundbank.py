@@ -370,6 +370,94 @@ def regents():
                   enumerate((330,494,392,661,247))],[(.039,1.371,1287,5961,.086)],.284)
 
 
+def timetable():
+    # A third at the waterline, a fifth in the ice. The first two flurries
+    # are .179 s apart. Let the gated cue ring out over the entire salvo.
+    horn = compose("foghorn", 1.648, [(0, 61, .997, 1.15, 1.856), (.052, 108, .892, .388, .39)],
+                   [(0, 99, 791, .733, .611), (.085, 442, 3487, .384, .281)])
+    yield sustain(horn, [(.074+i*.079, f*k, 1.481-i*.11, .343/k**.74, .23, -.247, .007)
+                  for i,f in enumerate((82.406, 122.71)) for k in range(1,8)],
+                  [(.159, 1.349, 78, 676, .122), (.596, .821, 462, 2349, .036)], .329)
+    bolts = compose("harpoons", .647, [(dt, f, .24, g, bend) for dt in (0,.179)
+                    for f,g,bend in ((173,.73,2.009),(466,.47,-.38),(1536,.287,-.671))],
+                    [(t, 2056, 9669, .124, .719) for t in (0,.179)])
+    yield sustain(bolts, [(.014, 622, .253, .103, .126, -.575, .048),
+                  (.19, 831, .264, .117, .115, -.497, .023)],
+                  [(0,.436,1050,6771,.071)], .109)
+    waves = [.161*n for n in range(5)]
+    frost = compose("packice", 1.076, [(dt, f*2**(i/12), .297, g, bend)
+                    for i,dt in enumerate(waves) for f,g,bend in
+                    ((103,.44,1.296),(174,.39,.758),(1369,.283,-.128),(1846,.254,.145))],
+                    [(dt+.012, 1510, 8907, .343, .513) for dt in waves] +
+                    [(dt, 172, 1266, .326, .573) for dt in waves])
+    yield sustain(frost, [(dt+.023, 1147+i*157, .189, .197, .038, -.177, .007)
+                  for i,dt in enumerate(waves)],[(.0,.956,1191,6967,.211),(.013,.791,62,341,.156)],.234)
+    chain = compose("anchors", .978, [(d, f, .529, g, glide) for d in (0,.259)
+                    for f,g,glide in ((83,.87,2.497),(155,.619,.948),(315,.31,1.47),(787,.136,-.13))]
+                    +[(.026*i+.015, 1080+(i%4)*243, .228, .291-i*.009, -.023) for i in range(16)],
+                    [(d, 158, 1547, .314, .855) for d in (0,.259)] +
+                    [(.026*i, 1703, 8973, .163, .371) for i in range(16)])
+    yield sustain(chain, [(.134,62,.69,.267,.084,.131,.013)],[(.011,.637,67,1645,.155)],.147)
+    star = compose("snowflake", 1.353, [(d, f, .817, .417/k**.72, .036)
+                   for d,root in ((.0,494),(.221,739),(.453,987))
+                   for k,f in enumerate((root,root*1.993,root*2.573),1)],
+                   [(d, 1163, 7534, .271, .419) for d in (0,.221,.453)])
+    yield sustain(star, [(.032+.22*i, f, .69, .215, .114, -.119, .003)
+                  for i,f in enumerate((246.94,369.99,493.88))],
+                  [(.046,.736,1361,4671,.081),(.276,.694,90,513,.108)],.341)
+    crumble = compose("glacierfall", 1.793, [(0,58,1.14,1.26,3.417),(.137,96,.838,.69,1.73)]
+                      +[(.087+i*.021, 821+(i*719)%1692, .257, .216, .172) for i in range(26)],
+                      [(0,74,819,1.17,.871),(.055,1647,9261,.651,.719),(.148,129,731,1.2,.82)])
+    yield sustain(crumble, [(.171, 82.406*k, 1.31, .393/(k**.85), .172, .991, .013)
+                  for k in range(1,6)],[(.156,1.349,67,519,.211),(.216,1.451,1006,5411,.084)],.318)
+    # A four-note departure motif, replayed at half speed in the closing bell.
+    calls = ((0,587),(.144,739),(.284,880),(.639,440))
+    call = compose("stationbell", 1.597, [(dt, root*k, .761, .484/k**.723, .011)
+                   for dt,root in calls for k in (1,2.013,3.974)],
+                   [(d,1872,6047,.063,.215) for d,_ in calls]+[(0,221,916,.554,.479)])
+    yield sustain(call, [(.012+dt,root*.5,.731,.261,.035,.024,.003)
+                  for dt,root in calls],[(.007,.826,526,1323,.041)],.298)
+    yield compose("barrier", .864, [(dt, f, .168, g, bend) for dt in (0,.227,.454)
+                  for f,g,bend in ((135,.964,1.896),(297,.712,.383),(712,.253,.042),(1214,.184,.157))] +
+                  [(d+.066, 511, .139, .391, .61) for d in (0,.227,.454)],
+                  [(d, 843,6107,.128,.683) for d in (0,.067,.227,.294,.454,.521)])
+    rail = compose("departures", 1.66, [(d, 91, .197, .33, .387)
+                   for i in range(9) for d in (i*.165,i*.165+.059)] +
+                   [(0,211,.37,.419,.49),(.226,319,.41,.26,-.34)],
+                   [(d,1209,3771,.193,.186) for i in range(9) for d in (i*.165,i*.165+.059)])
+    # A crossing whine falls sharply after the locomotive passes the listener.
+    path, data = rail
+    t = np.arange(data.size)/RATE
+    tone = .92 + .119*np.tanh((.852-t)*7.43)
+    phase = (2*np.pi/RATE)*np.cumsum(tone)
+    chime = sum(np.sin(phase*f)*g for f,g in ((101,.46),(201,.33),(453,.21),(607,.147),(1184,.091)))
+    rush = np.sin(np.pi*t/1.66)**1.37
+    bed = data*(.123+.286*rush)+19310*chime*rush
+    yield sustain((path,bed), [(.061,68,1.484,.267,.413,-.182,.014)],
+                  [(.003,1.582,56,861,.366),(.097,1.354,766,6837,.179)],.076)
+    stop = compose("terminal", .641, [(0,121,.317,.619,2.174),(.024,356,.494,.36,.581),
+                   (.067,947,.379,.293,.28)], [(0,647,3411,.427,.73),(.021,1425,7136,.567,.52)])
+    yield sustain(stop, [],[(.0,.615,1081,8147,.159)],.213)
+    trill = compose("whistle", 1.029, [(dt,167,.211,.516,.438) for dt in (0,.246,.492)],
+                    [(d,1851,7526,.289,.581) for d in (0,.246,.492)])
+    yield sustain(trill, [(dt,root*k,.233,.294/k,.029,-.189,.023)
+                  for dt,root in ((0,554),(.246,659),(.492,554)) for k in (1,1.49,2.01)],
+                  [(0,.764,715,5116,.081)],.318)
+    ticking = compose("strikehour", 1.247, [(dt, f, .236, g, bend) for dt in (0,.287,.574)
+                      for f,g,bend in ((232,.761,.682),(1176,.317,.163),(2147,.209,-.084))]
+                      +[(.574, 293, .667, .713, .013),(.575, 489, .692, .45, .043)],
+                      [(d,2191,8457,.095,.875) for d in (0,.287,.574)])
+    yield sustain(ticking, [(.591, 147*j, .618, .3/j**.749, .055, .046, .002)
+                  for j in range(1,5)],echo=.181)
+    yield compose("platform", .523, [(0,111,.383,1.12,1.56),(.038,303,.241,.543,.711),
+                  (.044,1017,.361,.247,-.016)], [(0,287,3541,.237,.737),(.04,2301,8050,.129,.493)])
+    last = compose("lastcall", 1.901, [(d*1.38, f*k*.5, .89, .677/k, .023)
+                   for d,f in calls for k in (1,2.17,3.006)]+[(0,55,1.216,1.23,2.582)],
+                   [(0,87,1273,1.311,.871),(.084,1332,6974,.782,.517)])
+    yield sustain(last, [(.084+d*1.38,f*.25,.903,.29,.138,.12,.005) for d,f in calls],
+                  [(.147,1.274,111,1713,.144),(.278,1.093,879,3177,.047)],.32)
+
+
 def render(bank, verify: bool) -> None:
     seen = set()
     for cue, expected in bank:
@@ -396,6 +484,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--verify', action='store_true')
     args = parser.parse_args()
+    render(timetable(), args.verify)
     render(regents(), args.verify)
     render(parade(), args.verify)
     render(coast(), args.verify)

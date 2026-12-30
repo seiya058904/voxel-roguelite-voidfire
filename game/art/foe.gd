@@ -2,7 +2,7 @@ extends Node3D
 ## Feet at Y=0, local +Z toward the player. Geometry is immutable across spawns.
 
 const Fight := preload("res://battle/encounter.gd")
-const Parts := preload("regent_mesh.gd")
+const Parts := preload("signal_mesh.gd")
 const RegentMotion := preload("regent_motion.gdshader")
 const Motion := preload("foe_motion.gdshader")
 const NAMES := [
@@ -14,7 +14,8 @@ const NAMES := [
 	&"SignalCrane",&"MoonCourier",&"PulseJelly",&"MirrorSquid",&"Hourglass",
 	&"LanternBarge",&"ForgeOx",&"PetalSpider",&"AuroraStag",&"RaccoonExpress",
 	&"OrreryTurtle",&"Masquerade",
-	&"BellDragon",&"LotusRegent"
+	&"BellDragon",&"LotusRegent",
+	&"Icebreaker",&"Timekeeper"
 ]
 
 static var meshes: Dictionary[int, ArrayMesh] = {}
@@ -27,7 +28,9 @@ var _released := -10.0
 var _slam := false
 var _surface := Vector4.ZERO
 var _train := false
+var _walk := false
 var _odometer := 0.0
+var _stride := 0.0
 var _previous_position := Vector3.ZERO
 var _small := true
 var _solar := false
@@ -41,6 +44,7 @@ var _last_time := -1.0
 func _init(kind: int = 0) -> void:
 	_small = not Fight.is_elite(kind)
 	_train = kind==Fight.Kind.ENGINE
+	_walk = kind==Fight.Kind.CONDUCTOR
 	_solar = Fight.is_boss(kind)
 	_regent = Fight.Regents.PHASES.has(kind)
 	if not meshes.has(kind):
@@ -90,6 +94,18 @@ func pose(t: float, windup: float, flash: float, slam := false, tier := 0, guard
 	# Hold ordinary footsteps while immobilised. Locked attacks keep ticking.
 	if _small and frozen > 0.0 and windup == 0.0 and _last_time >= 0.0:
 		_held_time += maxf(0.0,t-_last_time)
+	if _walk:
+		var travel := 0.0
+		if _last_time>=0 and t>_last_time:
+			travel = position.distance_to(_previous_position)
+			_odometer += minf(travel,0.35)*3.167
+		else:
+			_odometer = 0.0
+		_previous_position = position
+		var strength := smoothstep(0.0,1.4,travel/maxf(0.001,t-_last_time))
+		_stride = lerpf(_stride,strength,1.0-exp(-maxf(0.0,t-_last_time)*14.2))
+		body.set_instance_shader_parameter(&"drive",_odometer)
+		body.set_instance_shader_parameter(&"stride",_stride)
 	if _train:
 		if _last_time>=0 and t>=_last_time:
 			var delta := position-_previous_position

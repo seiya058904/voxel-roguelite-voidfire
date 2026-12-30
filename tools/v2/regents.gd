@@ -56,7 +56,11 @@ func scene(id: int,tier: int,cycle: int,visited: Dictionary) -> int:
 		if tick==0:
 			kind = v.attack
 			if visited.has(kind) and not "--extended" in args: return kind
-			if kind in [E.Art.PLUMES,E.Art.SCATTERSEED,E.Art.COALS]: delay = 24
+			match kind:
+				E.Art.PLUMES,E.Art.SCATTERSEED,E.Art.COALS,E.Art.HARPOONS: delay = 24
+				E.Art.RAILWAY,E.Art.WHISTLE: delay = 48
+				E.Art.BARRIER,E.Art.ANCHORS: delay = 16
+				E.Art.SNOWFLAKE,E.Art.MINUTE,E.Art.PACKICE: delay = 29
 		field.update(DT)
 		if index==1 and v.state!=w.Act.WIND: after += 1
 		if index==0 and v.wind<=0.742: continue
