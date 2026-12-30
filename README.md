@@ -1,35 +1,35 @@
 <p align="center">
-  <a href="docs/phase-d/ART.md"><img src="docs/media/cover.png" width="100%" alt="Illustration of a panda mechanic racing through a lantern market under a solar eclipse"></a>
+  <a href="https://github.com/seiya058904/voxel-roguelite-voidfire/releases/tag/v1.0.0"><img src="docs/media/cover.png" width="100%" alt="Illustration of a panda mechanic racing through a lantern market under a solar eclipse"></a>
 </p>
 <h1 align="center">Voxel Roguelite: Voidfire · 体素肉鸽：虚空火力</h1>
 <p align="center">
   The night market is still open. Keep the lights on for fifteen waves.
 </p>
 <p align="center">
-  <strong><a href="docs/phase-d/REPRODUCE.md">Build for Windows x64</a></strong>
-  &nbsp; · &nbsp; <a href="docs/phase-d/ART.md">Art studies</a>
-  &nbsp; · &nbsp; <a href="docs/phase-d/release/graphics.txt">Stability notes</a>
+  <strong><a href="https://github.com/seiya058904/voxel-roguelite-voidfire/releases/download/v1.0.0/Voidfire-1.0.0-Windows-x64.zip">Download for Windows x64</a></strong>
+  &nbsp; · &nbsp; <a href="https://github.com/seiya058904/voxel-roguelite-voidfire/releases/download/v1.0.0/Voidfire-1.0.0-Wave13-1080p60.mp4">Watch wave 13 · 27s</a>
+  &nbsp; · &nbsp; <a href="https://github.com/seiya058904/voxel-roguelite-voidfire/releases/download/v1.0.0/SHA256.txt">SHA-256</a>
   &nbsp; · &nbsp; <a href="docs/试玩说明.txt">中文游玩指南</a>
 </p>
 
-**1.0.0 · Release candidate** &nbsp; / &nbsp; Single player &nbsp; / &nbsp; Simplified Chinese &nbsp; / &nbsp; Keyboard and mouse
+**1.0.0** &nbsp; / &nbsp; Single player &nbsp; / &nbsp; Simplified Chinese &nbsp; / &nbsp; Keyboard and mouse
+
+**Graphics advisory.** Windows uses Direct3D 12 by default. On an RX 7900 XT with driver 31.0.24033.1003, we saw [graphics timeouts](docs/phase-d/release/graphics.txt) with both Direct3D 12 and Vulkan. A timeout can close the game and interrupt the desktop. Save other work before playing.
 
 You steer a panda mechanic across a moonlit plaza. Your floating weapons track their own targets. Cut across a charge, pull a crowd into a gravity well, then turn back through the batteries the last volley left behind. Spend them at the stalls before the next bell.
 
-The cover is AI-generated key art. The footage and screenshots below come from the game. The boss still is from an accelerated replay. **Flashing lights and rapid motion** appear in combat.
+The cover is AI-generated key art. The footage and screenshots below come from the game. The boss image comes from an accelerated replay. **Flashing lights and rapid motion** appear in combat.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/fire.webp">
   <img src="docs/media/volley.webp" width="100%" alt="Six weapons track different enemies as the panda weaves around incoming shots">
 </picture>
 
-*Wave 13, recorded in Godot with the Windows game data. The game selects targets while the pilot steers.*
+*Wave 13 · Six automatic weapons in the lunar plaza.* &nbsp; [1080p60 with sound](https://github.com/seiya058904/voxel-roguelite-voidfire/releases/download/v1.0.0/Voidfire-1.0.0-Wave13-1080p60.mp4) &nbsp; · &nbsp; [Release notes](https://github.com/seiya058904/voxel-roguelite-voidfire/releases/tag/v1.0.0)
 
 ## First bell
 
 Extract the entire ZIP and run **Voidfire.exe** beside **Voidfire.pck**. Use a Windows x64 PC with Direct3D 12 support and Chinese system fonts. The build is unsigned. No installer or account is needed.
-
-**Graphics advisory.** Windows uses Direct3D 12 by default. On an RX 7900 XT with driver 31.0.24033.1003, we saw [graphics timeouts](docs/phase-d/release/graphics.txt) with both Direct3D 12 and Vulkan. A timeout can close the game and interrupt the desktop. Save other work before playing.
 
 <p align="center">
   <img src="docs/media/title.webp" width="49%" alt="The starter rack at the brass moon gate">
@@ -78,17 +78,17 @@ $env:GODOT_BIN = 'C:\Godot\Godot_v4.7.2-stable_win64_console.exe'
 
 The build writes `build/Voidfire-1.0.0-Windows-x64.zip` with the player guide, license and engine notices. Use fresh output folders for subsequent runs. Both scripts accept `-OutputDir`. Pass the new ZIP to the tests with `-Archive`.
 
-The tests exercise the game rules, input, all three starts and an accelerated run from the extracted Windows executable. [Windows CI](.github/workflows/windows.yml) builds from source. [Capture and measurement notes](docs/phase-d/REPRODUCE.md) describe the normal-speed runs and the separately recorded footage.
+The tests exercise the game rules, input, all three starts and an accelerated run from the extracted Windows executable. [Windows CI](.github/workflows/windows.yml) builds from source. [Capture and measurement notes](docs/phase-d/REPRODUCE.md) describe the performance tests and how the footage was captured.
 
 </details>
 
 <details>
 <summary><strong>Art, evidence and rights</strong></summary>
 
-The clip uses Godot MovieWriter, the Windows candidate pack and an automated player. Microsoft’s CPU renderer draws each frame in Forward+ at 1080p. The footage runs at 60 frames per simulated second. See the [art studies and asset sources](docs/phase-d/ART.md), [balance trials](docs/phase-d/balance) and [frame-time data](docs/phase-d/release).
+The 27-second clip uses Godot MovieWriter, the Windows release pack and an automated player. It simulates waves 1–12 before drawing wave 13 with Microsoft’s CPU renderer in Forward+. The video runs at 60 frames per simulated second. It shows gameplay and does not measure hardware performance. See the [art studies and asset sources](docs/phase-d/ART.md), [balance trials](docs/phase-d/balance) and [frame-time data](docs/phase-d/release).
 
 Settings live in `%APPDATA%\Voidfire\preferences.cfg`. A run ends when you quit. No save file is required.
 
-© 2026 seiya058904. [All rights reserved](LICENSE). The license permits personal, non-commercial play of the official Windows release. The public source is available for inspection. Third-party components retain their own licenses.
+© 2026 seiya058904. [All rights reserved](LICENSE). The Windows release is available for personal, non-commercial play. The public source is available for inspection. Third-party components retain their own licenses.
 
 </details>
