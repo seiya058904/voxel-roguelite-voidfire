@@ -6,6 +6,7 @@ enum Act { WALK, WIND, DASH, RECOVER }
 const Arsenal := preload("arsenal.gd")
 const Encounter := preload("encounter.gd")
 const Campaign := preload("campaign.gd")
+const Stations := preload("stations.gd")
 const ARENA := Vector2(64,42)
 const LIMIT := Vector3(ARENA.x*0.5-0.55,0,ARENA.y*0.5-0.55)
 const START := Vector3(0,0,-8.5)
@@ -86,6 +87,7 @@ var orbs: Array[Orb] = []
 var cells: Array[Cell] = []
 var boss: Enemy
 var phase := Phase.FIGHT
+var station := 0
 var wave := 0
 var time := 0.0
 var elapsed := 0.0
@@ -101,12 +103,17 @@ var spawn_lane := 0
 var last_hit := -1
 var wave_kills := 0
 
-func _init(value: int, start_gun: int = 0) -> void:
+func _init(value: int, start_gun: int = 0, site := 0) -> void:
+	station = clampi(site,0,Stations.NAMES.size()-1)
 	holes.resize(GRID_WIDTH*30)
 	links.resize(MAX_CROWD)
 	seed_value = value
 	rng.seed = value
 	gear = Build.new(value ^ 0x75A, start_gun)
+
+func wave_name(index := -1) -> String:
+	var i := wave if index<0 else index
+	return Stations.ARRIVAL[station] if i==0 else Campaign.NAMES[i]
 
 func remaining() -> float:
 	return maxf(0,DURATION[wave]-time)

@@ -14,6 +14,7 @@ var world: Environment
 var deck: ShaderMaterial
 var enabled := false
 var wind: Node3D
+var petals_near: Node3D
 var backdrop: Node3D
 var bodies: Array[Node3D] = []
 
@@ -58,7 +59,8 @@ func build(parent: Node3D,half: Vector2,env: Environment,tiles: ShaderMaterial) 
 	_backdrop()
 	wind = K.pivot(parent,"SpringWind")
 	_scatter(wind,petals,Vector3(-2.0,0,0),half,154,false)
-	_scatter(front,petals_close,Vector3(24.1,0,-17.16),Vector2(4.36,2.55),31,true)
+	petals_near = K.pivot(front,"FallingPetals")
+	_scatter(petals_near,petals_close,Vector3(24.1,0,-17.16),Vector2(4.36,2.55),31,true)
 
 func _softbox(at: Vector3, target: Vector3, size: Vector2, hue: Color, power: float) -> void:
 	var fill := AreaLight3D.new()

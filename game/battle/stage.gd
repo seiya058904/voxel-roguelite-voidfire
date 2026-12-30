@@ -84,6 +84,7 @@ func attach(sim: World, showroom := false) -> void:
 		fall.queue_free()
 		fall = null
 	menu = showroom
+	market.travel(w.station)
 	market.display(menu)
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE if menu else Camera3D.PROJECTION_ORTHOGONAL
 	lead = Vector3.ZERO

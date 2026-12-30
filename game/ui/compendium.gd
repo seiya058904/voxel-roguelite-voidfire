@@ -4,6 +4,7 @@ const World := preload("res://battle/world.gd")
 const Build := preload("res://battle/build.gd")
 const Advice := preload("advice.gd")
 const Effects := preload("res://battle/effects.gd")
+const CARDS := [preload("maps/moon.webp"),preload("maps/forge.webp"),preload("maps/lotus.webp"),preload("maps/polar.webp")]
 const LOGO := preload("voidfire.png")
 var guidance := true
 var prediction_at := -1.0
@@ -31,6 +32,7 @@ var mute := false
 var soft := false
 var tremor := true
 var starting := 0
+var station := 0
 var selected := -1
 var fade := 0.0
 var pointer := Vector2(-1,-1)
@@ -53,6 +55,8 @@ const PAGE := 12
 const CATEGORIES := ["武器","强化","怪物","精英","首领"]
 const GLASS := Rect2(1095,135,744,496)
 var book := false
+var chart := false
+var target_station := -1
 var category := 0
 var leaf := 0
 var subject := 0
@@ -147,7 +151,6 @@ func _title() -> void:
 	_text("VOXEL  ROGUELITE   /   VOIDFIRE",Vector2(526,370),24,SILK,true,false,4)
 	_rule(Vector2(111,522),589,Color(SILK,0.67))
 	_text("出战武器",Vector2(112,485),30,LIGHT,false,true,4)
-	_text("月面夜市    /    守住 %d 波" % World.DURATION.size(),Vector2(453,485),23,VELLUM,false,true,4)
 	var show := starting
 	for i in 3:
 		var r := Rect2(110+i*203,550,184,151)
@@ -159,6 +162,7 @@ func _title() -> void:
 		_leaf(r,on,starting==i,TONES[i])
 		_weapon(r.get_center()+Vector2(0,5),i,166 if on else 156)
 		_text(str(i+1),r.position+Vector2(22,21),19,ICE if starting==i else SILVER,true)
+	_itinerary()
 	_text(Build.WEAPONS[show][0],Vector2(112,751),28,TONES[show],false,true,4)
 	_diamond(Vector2(253,752),3.8,SILK)
 	var opener := ["连射推敌，适合边走边打","引敌排成一线，蓄力贯穿","优先炸远敌，首轮补近防"]
@@ -189,6 +193,13 @@ func _shelf(group: int) -> void:
 func _browse(action: String,n := 0) -> void:
 	var keys := not keyboard.is_empty()
 	match action:
+		"atlas":
+			chart = true
+			target_station = station
+			age = 0.0
+		"dismiss":
+			chart = false
+			age = 0.62
 		"library":
 			book = true
 			_shelf(0)
@@ -215,6 +226,8 @@ func _browse(action: String,n := 0) -> void:
 		match action:
 			"library","page": keyboard = "specimen"+str(subject)
 			"return": keyboard = "library0"
+			"atlas": keyboard = "station"+str(station)
+			"dismiss": keyboard = "atlas0"
 			"ledger","details": keyboard = ""
 	pressed_key = ""
 	mouse_key = ""
@@ -223,7 +236,13 @@ func _browse(action: String,n := 0) -> void:
 	queue_redraw()
 
 func _book_input(event: InputEvent) -> bool:
-	if not menu or not book:
+	if not menu or not modal():
+		return false
+	if chart:
+		if (event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE) or (
+				event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT):
+			_browse("dismiss")
+			return true
 		return false
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode==KEY_ESCAPE:
@@ -367,3 +386,91 @@ func _library() -> void:
 			draw_line(at-Vector2(124,1),at+Vector2(-124,65),Color(SILK,0.46),1.3)
 		_text(stats[i][0],at,21,VELLUM)
 		_text(stats[i][1],at+Vector2(0,49),34,ICE,stats[i][1]!="不限")
+
+func modal() -> bool:
+	return book or chart
+
+func _compass(p: Vector2,ink: Color,s: float) -> void:
+	draw_arc(p,14*s,-0.41,PI-0.49,24,ink,2.0*s,true)
+	draw_arc(p,14*s,PI-0.41,TAU-0.49,24,ink,2.0*s,true)
+	var needle := Vector2(0.42,-0.907)
+	var arm := needle.orthogonal()
+	for i in [-1,1]:
+		draw_colored_polygon(PackedVector2Array([p-4.6*s*arm,p+needle*s*19.1*i,p+4.6*s*arm]),ink if i>0 else ink.darkened(0.41))
+	draw_circle(p,2.21*s,INK)
+
+func _itinerary() -> void:
+	var r := Rect2(314,453,386,56)
+	var over := _zone(r,"atlas")
+	var pass_color: Color = World.Stations.COLORS[station]
+	var ink := JADE if over else pass_color
+	_enamel(r,Color("1b414c") if over else Color("172c41"),Color("0a1829"),11)
+	_border(r,ink if over else Color(ink,0.74),11,1.8 if over else 1.23)
+	_compass(r.position+Vector2(31,28),ink,0.91)
+	_text(World.Stations.NAMES[station],r.position+Vector2(118,27),25,LIGHT)
+	_diamond(r.position+Vector2(193,28),3.46,ink)
+	_text("守住 %d 波" % World.DURATION.size(),r.position+Vector2(274,27),22,VELLUM)
+	var p := r.position+Vector2(353,27)
+	if over and room_motion: p.x += sin(clock*6)*2.5
+	draw_polyline(PackedVector2Array([p+Vector2(-5,-7),p+Vector2(2,0),p+Vector2(-5,7)]),ink,2.93,true)
+
+func _atlas() -> void:
+	_night()
+	draw_rect(VIEW,Color("030d1b98"))
+	_festival()
+	_compass(Vector2(128,88),SILK,1.66)
+	_text("选择战场",Vector2(187,85),44,SILK,false,true)
+	_text("A T L A S",Vector2(448,90),23,SILVER,true)
+	_rule(Vector2(95,144),1730)
+	_button(Rect2(1616,52,207,60),"返回   Esc","dismiss",0,false,true,24)
+	var step := minf(326,1755.0/CARDS.size())
+	var width := step-23
+	var offset := 960-step*CARDS.size()*0.5
+	target_station = station
+	for i in CARDS.size():
+		var r := Rect2(offset+i*step+11.5,211+reveal(i),width,631)
+		var current := i==station
+		var hot := _zone(r,"station",i)
+		var tint: Color = World.Stations.COLORS[i]
+		var edge := JADE if current else (SILK if hot else tint)
+		if hot:
+			target_station = i
+			if room_motion:
+				r.position.y += (-11 if pressed_key=="" else -3)*focus_time
+		var p := r.get_center()
+		if current or hot:
+			_glow(p,Vector2(width+141,864),Color(tint,0.23))
+		_cut(r.grow(6),Color("05101e"),17)
+		_border(r.grow(5),edge if current or hot else Color(edge,0.41),16,2.63 if current else 1.42)
+		# Sample the camera plate through a cut-corner mask. The zoom affects
+		# only the artwork, never the label or the hit rectangle.
+		var corners := _rim(r,11)
+		var tex := PackedVector2Array()
+		var zoom := 1.0+0.051*focus_time if hot and room_motion else 1.0
+		var span := Vector2(480.0/1080,1.0)*maxf(r.size.x*1080/480,r.size.y)*zoom
+		for v in corners:
+			tex.append((v-p)/span+Vector2.ONE*0.5)
+		var gain := 1.0 if hot or current else 0.907
+		draw_polygon(corners,PackedColorArray([Color(gain,gain,gain)]),tex,CARDS[i])
+		_enamel(Rect2(r.position,Vector2(width,178)),Color("041023a7"),Color("08132100"),11)
+		_enamel(Rect2(r.position+Vector2(0,386),Vector2(width,245)),Color("07152b00"),Color("040b18ff"),11)
+		_border(r,Color(edge,0.86),11,1.23)
+		var badge := Vector2(p.x,r.position.y+42)
+		_rule(badge-Vector2(66,0),31,tint)
+		_rule(badge+Vector2(35,0),31,tint)
+		_text("%02d"%(i+1),badge,24,LIGHT,true,false,5)
+		var label := Vector2(p.x,r.end.y-98)
+		_text(World.Stations.NAMES[i],label,36,LIGHT,false,false,5)
+		_clover(label+Vector2(0,49),edge,0.83)
+		_rule(label+Vector2(-74,49),52,edge)
+		_rule(label+Vector2(22,49),52,edge)
+		if current:
+			var seal := Rect2(p.x-55,r.end.y-14,110,42)
+			_cut(seal,JADE,9)
+			_text("已选",seal.get_center(),22,INK)
+		elif hot:
+			_twinkle(r.position+Vector2(26,1),11,ICE)
+	var ink: Color = World.Stations.COLORS[target_station]
+	_glow(Vector2(960,936),Vector2(872,153),Color(ink,0.136))
+	_text(World.Stations.MOTTO[target_station],Vector2(960,930),31,ink,false,false,4)
+	_text("方向键选择    ·    回车确认",Vector2(960,992),22,VELLUM)

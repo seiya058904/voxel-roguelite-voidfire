@@ -33,6 +33,14 @@ var festival := preload("festival.gd").new()
 var tide := preload("tide_clock.gd").new()
 var sky := ShaderMaterial.new()
 var ocean := ShaderMaterial.new()
+const Stations := preload("res://battle/stations.gd")
+const Region := preload("lands/region.gd")
+const LANDS := [null,preload("lands/forge.gd"),preload("lands/lotus.gd"),preload("lands/polar.gd")]
+var lunar := Node3D.new()
+var station := 0
+var district: Region
+var cache: Dictionary[int,Region] = {}
+var hidden := false
 
 
 func setup(width: float, depth: float) -> void:
@@ -41,25 +49,75 @@ func setup(width: float, depth: float) -> void:
 
 
 func _ready() -> void:
+	lunar.name = "MoonMarket"
+	add_child(lunar)
 	lights.shader = preload("lacquer.gdshader")
 	_light_rig()
 	_orbit()
 	_landing_pad()
 	_wet_surface()
-	tide.build(self,half)
-	Luna.new().build(self, half)
-	berths.build(self, lights, half)
+	tide.build(lunar,half)
+	Luna.new().build(lunar, half)
+	berths.build(lunar, lights, half)
 	var stalls := Stalls.new()
-	var plaza := K.pivot(self, "ShopRow", Vector3(0, 0, 8.5 - half.y))
+	var plaza := K.pivot(lunar, "ShopRow", Vector3(0, 0, 8.5 - half.y))
 	stalls.build(plaza, lights, half)
 	_lanterns(stalls)
-	quay.build(self, half, lights)
-	gates.build(self,half,lights,stalls,lamps)
+	quay.build(lunar, half, lights)
+	gates.build(lunar,half,lights,stalls,lamps)
 	festival.build(self,half,atmosphere,tiles)
 
 
+func prepare(index: int,immediate := false) -> void:
+	if index<=0 or index>=LANDS.size() or index==station and not immediate:
+		return
+	var deadline := 0 if immediate else Time.get_ticks_usec()+2700
+	if not cache.has(index):
+		var land: Region = LANDS[index].new()
+		land.visible = false
+		add_child(land)
+		land.setup(index,half,festival.mirror.get_texture())
+		cache[index] = land
+	if immediate or Time.get_ticks_usec()<deadline:
+		cache[index].assemble(deadline)
+
+func travel(index: int) -> void:
+	if index==station or index<0 or index>=LANDS.size():
+		return
+	station = index
+	lunar.visible = station==0
+	if district:
+		district.visible = false
+		district = null
+	if station>0:
+		prepare(station,true)
+		district = cache[station]
+		district.advance(clock)
+		district.visible = true
+		district.sunset(Vector2.ZERO)
+	else:
+		tiles.set_shader_parameter(&"eclipse",Vector2.ZERO)
+		tide.sunset(Vector2.ZERO)
+	dusk = 0.0
+	corona = 0.0
+	sun.light_color = Stations.LIGHT[station]
+	rim.light_color = Stations.RIM[station]
+	atmosphere.tonemap_exposure = 1.02
+	atmosphere.ambient_light_color = Color("d1d1ff")
+
+func covered(value: bool) -> void:
+	hidden = value
+	set_process(not value)
+	festival.mirror.render_target_update_mode = SubViewport.UPDATE_ALWAYS if festival.enabled and not value else SubViewport.UPDATE_DISABLED
+
 func display(show: bool) -> void:
 	festival.display(show)
+	festival.backdrop.visible = station==0
+	festival.petals_near.visible = station==0
+	festival.wind.visible = station==0 and not show
+	atmosphere.fog_light_color = Stations.FOG[station]
+	if district:
+		district.display(show)
 	gates.moon.visible = not show
 	gates.dials[0].visible = not show
 	quay.display(show)
@@ -109,7 +167,7 @@ func _light_rig() -> void:
 		lamp.omni_range = 4.35
 		lamp.light_color = AQUA if x == 6.31 or x == -1.885 else Color("ff8c37")
 		lamp.light_energy = 2.36
-		add_child(lamp)
+		lunar.add_child(lamp)
 		points.append(lamp)
 
 
@@ -130,7 +188,7 @@ func _orbit() -> void:
 	field.set_shader_parameter("center", center)
 	backdrop.material_override = field
 	backdrop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(backdrop)
+	lunar.add_child(backdrop)
 	var planet := MeshInstance3D.new()
 	var orb := SphereMesh.new()
 	orb.radius = 3.722
@@ -140,7 +198,7 @@ func _orbit() -> void:
 	planet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ocean.shader = preload("planet.gdshader")
 	planet.material_override = ocean
-	add_child(planet)
+	lunar.add_child(planet)
 	# A tilted annulus really passes behind the planet along the northern arc.
 	# A sloped plane instead of a flat billboard resolves the occluded sector.
 	var rings := MeshInstance3D.new()
@@ -153,7 +211,7 @@ func _orbit() -> void:
 	var dust := ShaderMaterial.new()
 	dust.shader = preload("orbit.gdshader")
 	rings.material_override = dust
-	add_child(rings)
+	lunar.add_child(rings)
 
 
 func _landing_pad() -> void:
@@ -165,7 +223,7 @@ func _landing_pad() -> void:
 	tiles.shader = preload("deck.gdshader")
 	tiles.set_shader_parameter("bounds", half)
 	floor_node.material_override = tiles
-	add_child(floor_node)
+	lunar.add_child(floor_node)
 	var shell := K.new()
 	var power := K.new()
 	shell.block(Vector3(0, -2.52, 0), Vector3(span.x + 0.46, 0.58, span.y + 0.63), COAL, 0.16)
@@ -211,8 +269,8 @@ func _landing_pad() -> void:
 		_sconce(shell, power, Vector3(sign * (half.x - 0.01), 0.0, -half.y - 0.279))
 	var matte := K.enamel.duplicate() as StandardMaterial3D
 	matte.roughness = 0.65
-	shell.finish(self, "ServiceDeck", Vector3.ZERO, matte).layers = 2
-	power.finish(self, "PositionLights", Vector3.ZERO, lights)
+	shell.finish(lunar, "ServiceDeck", Vector3.ZERO, matte).layers = 2
+	power.finish(lunar, "PositionLights", Vector3.ZERO, lights)
 
 
 func _dock_clamp(shell: RefCounted, power: RefCounted, at: Vector3, angle: Vector3) -> void:
@@ -237,11 +295,11 @@ func _sconce(shell: RefCounted, power: RefCounted, at: Vector3) -> void:
 
 
 func _lanterns(stalls: RefCounted) -> void:
-	var anchor: Node3D = stalls.lantern(self, lights)
+	var anchor: Node3D = stalls.lantern(lunar, lights)
 	for x in [-18.99, -15.23, -11.13, -7.95, -6.441, -2.905, -2.412, 2.14, 5.45, 6.886, 10.12, 10.782, 14.94, 18.92]:
 		var lamp: Node3D = anchor if lamps.is_empty() else anchor.duplicate()
 		if not lamp.get_parent():
-			add_child(lamp)
+			lunar.add_child(lamp)
 		lamp.position = Vector3(x, 2.286 + 0.098 * sin(4.2 * x), -half.y - 0.263)
 		lamps.append(lamp)
 
@@ -316,18 +374,28 @@ func sunset(tier: int, delta: float, reset := false) -> void:
 		dusk = lerpf(dusk,[0.26,0.58,1.0][tier],1-exp(-delta*4.7))
 	else:
 		return
-	sun.light_color = Color("ffe2cb").lerp(Color("ff945a"),minf(1,dusk*1.96)).lerp(Color("ffa8ab"),smoothstep(0.58,1.0,dusk))
+	sun.light_color = Stations.LIGHT[station].lerp(Color("ff945a"),minf(1,dusk*1.96)).lerp(Color("ffa8ab"),smoothstep(0.58,1.0,dusk))
 	sun.light_energy = 1.48-0.49*dusk+corona*0.87
-	rim.light_color = Color("90c3ff").lerp(Color("ff9441"),dusk)
+	rim.light_color = Stations.RIM[station].lerp(Color("ff9441"),dusk)
 	rim.light_energy = 0.82+0.79*dusk
 	atmosphere.ambient_light_color = Color("d1d1ff").lerp(Color("b8a1ff"),dusk)
 	atmosphere.tonemap_exposure = 1.02-0.13*dusk+0.12*corona
+	if district:
+		district.sunset(Vector2(dusk,corona))
+		return
 	tiles.set_shader_parameter(&"eclipse",Vector2(dusk,corona))
 	tide.sunset(Vector2(dusk,corona))
 	lights.set_shader_parameter(&"intensity",3.3-1.73*dusk+0.74*corona)
 
 func _process(dt: float) -> void:
+	if hidden:
+		return
 	clock += dt
+	if district:
+		district.advance(clock)
+		if festival.enabled:
+			festival.move(clock)
+		return
 	tiles.set_shader_parameter("clock",clock)
 	tide.advance(clock)
 	festival.move(clock)

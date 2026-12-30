@@ -66,7 +66,7 @@ func _home() -> void:
 	ui.menu = true
 	ui.pause = false
 	ui.changed()
-	w = World.new(41037,ui.starting)
+	w = World.new(41037,ui.starting,ui.station)
 	ui.w = w
 	field.attach(w,true)
 	if sound.battle:
@@ -76,7 +76,7 @@ func _begin(same := false) -> void:
 	sound.reset_run()
 	ui.hurt = 0.0
 	var value := w.seed_value if same or replay else rng.randi()
-	w = World.new(value,ui.starting)
+	w = World.new(value,ui.starting,ui.station)
 	ui.w = w
 	ui.menu = false
 	ui.pause = false
@@ -141,6 +141,10 @@ func act(key: String, n := 0) -> void:
 	match key:
 		"browse":
 			return
+		"station":
+			if ui.menu and n>=0 and n<field.market.LANDS.size():
+				ui.station = n
+				_home()
 		"start_gun":
 			ui.starting = n
 			_home()
@@ -244,7 +248,7 @@ func _shop(key: String, n: int) -> void:
 				ui.notify("武器已升阶")
 
 func _notification(what: int) -> void:
-	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and w and not replay:
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and w and not replay and not ui.demo:
 		ui.pressed_key = ""
 		if not ui.menu and not ui.pause and w.phase==World.Phase.FIGHT:
 			act("pause")
@@ -264,7 +268,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	elif code==KEY_M:
 		act("mute")
-	elif ui.menu and ui.book:
+	elif ui.menu and ui.modal():
 		return
 	elif not ui.menu and w.phase==World.Phase.SHOP and code==KEY_Z and event.ctrl_pressed:
 		act("undo")
@@ -315,9 +319,12 @@ func _process(dt: float) -> void:
 	var active := not ui.pause and w.phase==World.Phase.FIGHT
 	sound.dim = ui.pause or w.phase==World.Phase.CHOICE
 	var frame_delta := minf(dt,0.1) if active and hit_stop<=0 else 0.0
-	var hide_stage := ui.book if ui.menu else w.phase!=World.Phase.FIGHT
+	var hide_stage := ui.modal() if ui.menu else w.phase!=World.Phase.FIGHT
 	if get_viewport().disable_3d!=hide_stage:
 		get_viewport().disable_3d = hide_stage
+		field.market.covered(hide_stage)
+	if ui.chart and ui.focus_time>0.97 and ui.age>0.09:
+		field.market.prepare(ui.target_station)
 	if not hide_stage:
 		field.update(frame_delta)
 	if replay:

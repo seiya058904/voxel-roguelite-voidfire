@@ -24,6 +24,7 @@ func notify(value: String, seconds := 1.5) -> void:
 
 func changed() -> void:
 	book = false
+	chart = false
 	result_page = 0
 	detail_page = 0
 	prediction_at = -1.0
@@ -87,7 +88,7 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 func _activate(z: Dictionary) -> void:
-	if z.action in ["library","return","shelf","page","specimen","grade","ledger","details"]:
+	if z.action in ["atlas","dismiss","library","return","shelf","page","specimen","grade","ledger","details"]:
 		_browse(z.action,z.n)
 		return
 	if z.action=="review":
@@ -131,6 +132,9 @@ func _navigate(event: InputEventKey) -> bool:
 	var axis := Vector2(float(code==KEY_RIGHT)-float(code==KEY_LEFT),float(code==KEY_DOWN)-float(code==KEY_UP))
 	if current<0:
 		var default_action := "start_gun" if menu else ("pause" if pause else ("buy" if w.phase==World.Phase.SHOP else "choice"))
+		if chart:
+			keyboard = "station"+str(station)
+			return true
 		if book:
 			default_action = "specimen"
 		for i in zones.size():
@@ -431,7 +435,7 @@ func _fight() -> void:
 		for s in [-1,1]:
 			draw_line(at+Vector2(194*s,0),at+Vector2((194+54*a)*s,0),Color(GOLD,a),2)
 			draw_circle(at+Vector2(194*s,0),4,Color(GOLD,a))
-		_text(World.Campaign.NAMES[w.wave]+"    /    第 %d 波"%(w.wave+1),at,35,Color(LIGHT,a),false,false,9)
+		_text(w.wave_name()+"    /    第 %d 波"%(w.wave+1),at,35,Color(LIGHT,a),false,false,9)
 	_slots(Vector2(960+roundf(tray_offset),1007),false,103,true)
 
 func _upgrade() -> void:
@@ -571,7 +575,7 @@ func _shop() -> void:
 	_night()
 	_festival()
 	var b := w.gear
-	_sign(Vector2(360,100),"夜市补给",437,57)
+	_sign(Vector2(360,100),"夜市补给" if w.station==0 else "航行补给",437,57)
 	_clerk(Vector2(692,101),175)
 	_rule(Vector2(611,165),161)
 	_text("第 %d 波完成" % (w.wave+1),Vector2(832,80),32,LIGHT,false,true,6)
@@ -639,7 +643,7 @@ func _shop() -> void:
 		else:
 			var kind: int = World.Campaign.SCOUT[w.wave+1]
 			_icon(FOES[kind],Vector2(987,883),143)
-			_text("下一波  ·  "+World.Campaign.NAMES[w.wave+1],Vector2(1223,849),26,GOLD)
+			_text("下一波  ·  "+w.wave_name(w.wave+1),Vector2(1223,849),26,GOLD)
 			_text(Roster.TAGS[kind] if kind==Roster.FINAL else Roster.HINTS[kind],Vector2(1223,913),21,DIM)
 	_button(Rect2(1439,833,327,101),"下一波    ›","next",0,true,true,37)
 	var hint := "选中武器可出售或合成    ·    锁定会保留商品    ·    未花完的电池可留到下波"
@@ -687,7 +691,7 @@ func _pause() -> void:
 	_edging(Rect2(177,138,1566,802),SILK)
 	_sign(Vector2(960,141),"战斗暂停",420,52)
 	_health(Vector2(265,250))
-	_text(World.Campaign.NAMES[w.wave]+"   /   第 %d 波" % (w.wave+1),Vector2(932,276),24,GOLD)
+	_text(w.wave_name()+"   /   第 %d 波" % (w.wave+1),Vector2(932,276),24,GOLD)
 	_text("击破  %d" % b.kills,Vector2(932,327),32,LIGHT)
 	_slots(Vector2(675,461),false,134)
 	_text("已装强化",Vector2(270,583),28,LIGHT,false,true)
@@ -756,7 +760,7 @@ func _ending() -> void:
 	_portrait(Rect2(71,196,738,492))
 	_text("守卫成功" if win else "机甲离线",Vector2(440,143),62,SILK,false,false,6)
 	_rule(Vector2(278,209),324,Color(SILK,0.86))
-	var cause: String = "击败蚀日金乌" if win else (Advice.HAZARDS[w.last_hit] if w.last_hit>=0 else World.Campaign.NAMES[w.wave])
+	var cause: String = "击败蚀日金乌" if win else (Advice.HAZARDS[w.last_hit] if w.last_hit>=0 else w.wave_name())
 	_text("第 %d 波    ·    "%(w.wave+1)+cause,Vector2(440,729),29,tone,false,false,4)
 	if not win and w.last_hit>=0:
 		_text(Advice.HINTS[w.last_hit],Vector2(440,774),21,LIGHT,false,false,5)
@@ -791,7 +795,9 @@ func _draw() -> void:
 	if not w:
 		return
 	if menu:
-		if book:
+		if chart:
+			_atlas()
+		elif book:
 			_library()
 		else:
 			_title()

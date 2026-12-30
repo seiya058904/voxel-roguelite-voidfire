@@ -25,6 +25,17 @@ void fragment() {
 	tint += vec3(0.041,0.079,0.099)*pow(spec,3.0)*(0.16+0.42*n);
 	tint += vec3(0.068,0.116,0.168)*rivet;
 	tint += vec3(0.071,0.175,0.244)*band(cut+0.064,0.024,0.023);
+	if (district==1) {
+		tint = vec3(0.047,0.017,0.037)+vec3(0.11,0.023,0.006)*edge+vec3(0.14,0.096,0.067)*rivet;
+	} else if (district==2) {
+		tint = vec3(0.004,0.055,0.045)+vec3(0.009,0.091,0.042)*(caustic+edge);
+		rivet = 0.0;
+	} else if (district==4) {
+		tint = vec3(0.017,0.026,0.073)+vec3(0.071,0.014,0.086)*edge+vec3(0.043,0.074,0.13)*rivet;
+	} else if (district==5) {
+		tint = vec3(0.021,0.007,0.056)+vec3(0.089,0.023,0.127)*(edge+spec*0.41);
+		rivet = 0.0;
+	}
 	ALBEDO = mix(tint, vec3(0.057,0.014,0.079),eclipse.x*0.72);
 	ALPHA = 0.31 + edge*0.13 + rivet*0.21;
 }

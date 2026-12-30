@@ -30,6 +30,22 @@ float cut_box(vec2 p, vec2 half_size, float c) {
 }
 
 float aperture(vec2 p) {
+	if (district==1) {
+		return cut_box(vec2(abs(p.x)-13.0,p.y),vec2(6.04,1.56),0.32);
+	}
+	if (district==2) {
+		vec2 pond = vec2(abs(p.x)-13.0,abs(p.y-2.52*sin(p.x*0.44))-4.2);
+		float creek = abs(p.y+1.28*sin(p.x*0.292))-0.92;
+		float pod = length(pond*vec2(0.84,1.0))-2.13;
+		return soft_union(creek,pod,0.66);
+	}
+	if (district==3) { return 50.0; }
+	if (district==4) {
+		return cut_box(vec2(p.x,abs(p.y)-8.6),vec2(bounds.x-1.96,1.42),0.36);
+	}
+	if (district==5) {
+		return min(length(p)-5.32,abs(length(p*vec2(0.69,1.0))-11.3)-0.82);
+	}
 	float lane = cut_box(p,vec2(bounds.x-3.15,1.71),0.91);
 	float well = length(p) - 4.19;
 	return soft_union(lane,well,1.34);
