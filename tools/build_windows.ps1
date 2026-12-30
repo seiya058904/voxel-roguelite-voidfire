@@ -32,9 +32,27 @@ Invoke-VoidfireBuildStep 'export' @('--export-release','Windows',$exe)
 Invoke-VoidfireBuildStep 'notices' @('--script',(Join-Path $PSScriptRoot 'notices.gd'),'--',(Join-Path $bin 'GODOT-NOTICES.txt'))
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination $bin
 Copy-Item -LiteralPath (Join-Path $root 'docs\试玩说明.txt') -Destination (Join-Path $bin '游玩说明.txt')
-foreach ($part in 'Voidfire.exe','Voidfire.pck','GODOT-NOTICES.txt','LICENSE','游玩说明.txt') {
+$parts = 'Voidfire.exe','Voidfire.pck','GODOT-NOTICES.txt','LICENSE','游玩说明.txt'
+foreach ($part in $parts) {
     if ((Get-Item -LiteralPath (Join-Path $bin $part)).Length -le 0) { throw "Empty $part" }
 }
 if ((Get-Item -LiteralPath $exe).VersionInfo.FileVersion -ne "$version.0") { throw 'Windows version resource mismatch.' }
-[IO.Compression.ZipFile]::CreateFromDirectory($bin,$archive,[IO.Compression.CompressionLevel]::Optimal,$false,[Text.Encoding]::UTF8)
+# Only ZIP entry timestamps are normalized. Keep the actual file and build log times.
+if ((Get-ChildItem -LiteralPath $bin -Force).Count -ne $parts.Count) { throw 'Review additional runtime files before packaging.' }
+$zip = [IO.Compression.ZipFile]::Open($archive,[IO.Compression.ZipArchiveMode]::Create,[Text.Encoding]::UTF8)
+try {
+    foreach ($part in $parts) {
+        $entry = $zip.CreateEntry($part,[IO.Compression.CompressionLevel]::Optimal)
+        $entry.LastWriteTime = [DateTimeOffset]::new(2026,12,30,0,0,0,[TimeSpan]::FromHours(9))
+        $target = $entry.Open()
+        try {
+            $source = [IO.File]::OpenRead((Join-Path $bin $part))
+            try { $source.CopyTo($target) } finally { $source.Dispose() }
+        } finally {
+            $target.Dispose()
+        }
+    }
+} finally {
+    $zip.Dispose()
+}
 Get-FileHash -LiteralPath $archive -Algorithm SHA256
