@@ -1,0 +1,10 @@
+{
+  "elapsed_seconds": 429.599797,
+  "video": {
+    "DedicatedUsage": 867614720,
+    "SharedUsage": 92770304
+  },
+  "engine": {
+    "UtilizationPercentage": 17
+  }
+}
