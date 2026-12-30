@@ -28,12 +28,13 @@ Both runs use the packaged program, windowed at 1920 × 1080, with its default h
 Run the following **serially** on a quiet desktop. The old binaries are retained locally and are not redistributed here. The pressure series is uncapped. A graphics timeout occurred in the first candidate run at 240 enemies on the test machine. Save other work before testing.
 
 ```powershell
-./tools/d_measure.ps1 -Godot $g -Baseline build/0.2.0 -Candidate $dir
-./tools/d_startup.ps1 -Baseline build/0.2.0 -Candidate $dir
+./tools/d_measure.ps1 -Godot $g -Baseline build/0.2.0 -Candidate $dir -RenderingDriver d3d12
+./tools/d_startup.ps1 -Baseline build/0.2.0 -Candidate $dir -RenderingDriver d3d12
 py ./tools/d_release_report.py
+py ./tools/d_release_report.py --folder docs/phase-d/release/raw
 ```
 
-* The final command recalculates the published numbers from [archived samples](release/raw). Pass `--folder output/comparison` to read a new series. To include the process measurements, copy `output/startup/startup.csv` into that folder first.
+* The two Python commands read the [final D3D12 measurements](release/d3d12) and [earlier Vulkan measurements](release/raw) separately. Both builds in each series use the same graphics API. The 0.2.0 default was Vulkan. Pass `--folder output/comparison` to read a new series. To include the process measurements, copy `output/startup/startup.csv` into that folder first.
 * The historical [matched test](../../tools/matched.gd) drives the same path, view size, six starter guns, initial enemy count and 1,560 simulation steps. It bypasses the normal hit-stop countdown. The timer can stay frozen while attacks keep arriving. This magnifies the cost of re-submitting the same effects. This metric is unsuitable for predicting the frame rate of a normal run.
 * The separate clock probe restores the countdown and times effect updates. The CPU probe logs a breakdown and viewport GPU time. Both add measurement overhead. Read the [diagnosis](perf/D07分析.txt) alongside their results.
 * The native pressure runs play 36 simulated seconds at wave three. The zero setting adds 50 initial enemies. The other settings top up the crowd to 120, 240 or 360 before a step with the same fixed tier III loadout. The pilot is invulnerable in practice due to a large test health pool. The frame log skips the opening 1.5 seconds. Actual survivors and kills can differ.
@@ -56,6 +57,7 @@ Use a fresh output directory, Python 3, FFmpeg with libx264, and ffprobe on PATH
 ```powershell
 ./tools/capture_film.ps1 -Godot $g -Pack $pack
 py ./tools/finish_film.py
+py ./tools/highlights.py
 ```
 
 Godot MovieWriter renders at a fixed 60 frames per simulated second with 48 kHz stereo audio. The run is split at waves 4, 7, 10 and 13 to respect AVI size limits. Each later chapter simulates the preceding waves again before drawing. The shop demonstration buys, inspects and undoes one purchase. The joiner checks wave coverage, overlap cuts, frame and audio sample counts. It tapers each audio join over 25 ms. The recording documents the visuals. Use the separate real-time runs for performance.

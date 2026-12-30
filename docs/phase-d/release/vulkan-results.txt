@@ -1,0 +1,84 @@
+Historical B n=5017  fps=209.10  p50/p95/p99/max ms=4.569/6.809/8.133/10.573  >16666us=0
+Historical C n=4564  fps=190.36  p50/p95/p99/max ms=5.228/6.832/8.254/11.276  >16666us=0
+Matched C 1 n=5027  fps=209.60  p50/p95/p99/max ms=4.731/6.497/8.121/11.291  >16666us=0 kills 313 peak orbs 44
+Matched C 2 n=6191  fps=258.12  p50/p95/p99/max ms=3.869/4.872/5.896/8.411  >16666us=0 kills 313 peak orbs 44
+Matched C 3 n=6085  fps=253.74  p50/p95/p99/max ms=3.937/5.022/6.272/9.441  >16666us=0 kills 313 peak orbs 44
+Median of the three average rates C 253.74
+Matched D 1 n=12006  fps=500.55  p50/p95/p99/max ms=1.583/4.736/5.498/9.822  >16666us=0 kills 337 peak orbs 47
+Matched D 2 n=12186  fps=507.91  p50/p95/p99/max ms=1.581/4.647/5.298/8.611  >16666us=0 kills 337 peak orbs 47
+Matched D 3 n=11833  fps=493.33  p50/p95/p99/max ms=1.597/4.762/5.519/10.570  >16666us=0 kills 337 peak orbs 47
+Median of the three average rates D 500.55
+Pressure 0 C n=15026  fps=430.65  p50/p95/p99/max ms=2.215/3.070/3.741/5.793  >16666us=0 min/peak 19 64 kills 250 peak batch 934 peak working/video MiB=432.8/430.0
+Pressure 0 D n=17357  fps=502.92  p50/p95/p99/max ms=1.886/2.589/3.640/6.227  >16666us=0 min/peak 13 65 kills 243 peak batch 955 peak working/video MiB=481.5/432.9
+Pressure 120 C n=12551  fps=342.35  p50/p95/p99/max ms=2.642/4.199/5.303/9.250  >16666us=0 min/peak 89 125 kills 1729 peak batch 2178 peak working/video MiB=435.3/430.2
+Pressure 120 D n=13689  fps=372.67  p50/p95/p99/max ms=2.432/4.073/5.248/8.784  >16666us=0 min/peak 89 125 kills 1461 peak batch 2422 peak working/video MiB=454.3/433.2
+Pressure 240 C n=11431  fps=306.74  p50/p95/p99/max ms=2.800/5.160/6.389/11.603  >16666us=0 min/peak 191 245 kills 2982 peak batch 3819 peak working/video MiB=434.4/430.2
+Pressure 240 D n=12988  fps=349.75  p50/p95/p99/max ms=2.585/4.513/5.276/8.800  >16666us=0 min/peak 191 245 kills 2955 peak batch 3682 peak working/video MiB=456.5/433.2
+Pressure 360 C n=10570  fps=283.17  p50/p95/p99/max ms=2.838/6.154/6.840/13.046  >16666us=0 min/peak 304 365 kills 3887 peak batch 5285 peak working/video MiB=438.1/430.2
+Pressure 360 D n=12043  fps=323.28  p50/p95/p99/max ms=2.617/5.419/6.161/12.308  >16666us=0 min/peak 305 364 kills 3596 peak batch 5520 peak working/video MiB=458.3/433.2
+Clock diagnostic C n=10682  fps=428.62  p50/p95/p99/max ms=2.229/3.013/3.449/8.473  >16666us=0 kills 313 median pulses 5 effect update calls 10683
+Instrumented C frames 6287 steps 1440
+step_us mean 333.371
+process_us mean 1902.101
+canvas_us mean 1128.829
+draw_us mean 670.929
+viewport_gpu_ms mean 1.56
+primitives mean 815126.949
+draw_calls mean 399.975
+Clock diagnostic D n=12092  fps=487.69  p50/p95/p99/max ms=1.981/2.673/3.122/9.043  >16666us=0 kills 337 median pulses 6 effect update calls 11665
+Instrumented D frames 12487 steps 1440
+step_us mean 303.828
+process_us mean 397.354
+canvas_us mean 847.606
+draw_us mean 609.011
+viewport_gpu_ms mean 1.135
+primitives mean 873458.312
+draw_calls mean 355.234
+Fresh process to exit (4 frames) ms C [1706, 1569, 1572]
+Title elapsed us C 1 750923
+FIGHT first us 17241 max next six incl first 17241 draws 2
+CHOICE first us 15506 max next six incl first 15506 draws 2
+SHOP first us 19759 max next six incl first 19759 draws 2
+Title elapsed us C 2 662134
+FIGHT first us 16199 max next six incl first 16199 draws 2
+CHOICE first us 13829 max next six incl first 13829 draws 2
+SHOP first us 19836 max next six incl first 19836 draws 2
+Fresh process to exit (4 frames) ms D [1680, 1660, 1664]
+Title elapsed us D 1 787695
+FIGHT first us 11113 max next six incl first 11113 draws 1
+CHOICE first us 9677 max next six incl first 9677 draws 1
+SHOP first us 11468 max next six incl first 11468 draws 1
+Title elapsed us D 2 708894
+FIGHT first us 11127 max next six incl first 11127 draws 1
+CHOICE first us 9720 max next six incl first 9720 draws 1
+SHOP first us 11390 max next six incl first 11390 draws 1
+historical-first-use.csv all 10 guns and 14 foes including the supplementary fixture
+Campaign including menus n=58838  fps=120.00  p50/p95/p99/max ms=8.338/9.776/10.840/24.064  >16666us=4
+frame 3262 wave 1 SHOP 24064 SHOP
+frame 17569 wave 5 FIGHT 19197 -
+frame 102 wave 1 FIGHT 18127 FIGHT|wave-1|foe-0
+frame 27942 wave 8 FIGHT 17048 -
+frame 55184 wave 14 FIGHT 16451 -
+FIGHT 102 18127
+CHOICE 908 13875
+SHOP 3262 24064
+foe-13 55766 10256
+CLEARED 58838 14600
+First and final pipeline counters
+4 0 29 0 16
+4 0 35 0 28
+resources-D-1.csv all 10 guns and 14 foes including the supplementary fixture
+Campaign including menus n=58539  fps=120.01  p50/p95/p99/max ms=8.340/8.992/9.393/14.355  >16666us=0
+frame 27248 wave 8 FIGHT 14355 wave-8|foe-7
+frame 15590 wave 5 FIGHT 13897 wave-5|foe-5
+frame 42984 wave 12 FIGHT 13867 wave-12
+frame 23612 wave 7 FIGHT 13575 wave-7|foe-6
+frame 12208 wave 4 FIGHT 13494 wave-4|foe-4
+FIGHT 102 11664
+CHOICE 846 9736
+SHOP 3262 11594
+foe-13 55711 10245
+CLEARED 58539 12945
+First and final pipeline counters
+4 0 35 0 16
+4 0 36 0 29

@@ -40,7 +40,7 @@ $scriptFile = Join-Path $PSScriptRoot 'input_test.gd'
 $testLog = Join-Path $outputDir 'input_test.log'
 $godotArgs = @('--path',$sandbox,'--script',$scriptFile,'--audio-driver','Dummy','--resolution',$Resolution,
     '--fixed-fps',$Fps,'--disable-vsync','--quit-after',($Fps * 990),'--log-file',$testLog)
-if ($Rendered) { $godotArgs += @('--rendering-driver','vulkan','--windowed') } else { $godotArgs += '--headless' }
+if ($Rendered) { $godotArgs += '--windowed' } else { $godotArgs += '--headless' }
 & $Godot @godotArgs
 if ($LASTEXITCODE -ne 0) { throw "Godot exited with $LASTEXITCODE" }
 if (-not (Select-String -LiteralPath $testLog -Pattern '^INPUT PASS' -Quiet)) { throw 'Godot exited before a successful test result.' }

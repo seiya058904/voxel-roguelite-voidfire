@@ -4,6 +4,7 @@ param(
     [string]$Baseline = 'build/0.2.0',
     [string]$Candidate = 'build/1.0.0',
     [string]$OutputDir = 'output/comparison',
+    [ValidateSet('default','d3d12','vulkan')][string] $RenderingDriver = 'default',
     [switch]$ContinueSeries,
     [switch]$SkipFirstUse
 )
@@ -11,7 +12,7 @@ $ErrorActionPreference = 'Stop'
 $raw = [IO.Directory]::CreateDirectory($OutputDir).FullName
 $root = Split-Path -Parent $PSScriptRoot
 $builds = @{ C=(Resolve-Path $Baseline).Path; D=(Resolve-Path $Candidate).Path }
-$logs = [IO.Directory]::CreateDirectory((Join-Path $root 'output/measure')).FullName
+$logs = [IO.Directory]::CreateDirectory((Join-Path $root "output/measure-$RenderingDriver")).FullName
 function Invoke-VoidfireProbe([string]$Key,[string]$Kind,[int]$Run) {
     $code = "$Kind-$Key-$Run"
     $pck = Join-Path $builds[$Key] 'Voidfire.pck'
@@ -27,8 +28,10 @@ function Invoke-VoidfireProbe([string]$Key,[string]$Kind,[int]$Run) {
     if ($Kind -eq 'clock') { $opt += ' --tick-stops' }
     if ($Kind -in 'shop','resources') { $opt = '--max-fps 120 --quit-after 72000 -- --replay --cycles=2 "'+$file+'"' }
     $flags = '--main-pack "'+$pck+'" --script "'+$script+'" --audio-driver Dummy --windowed --resolution 1920x1080 --disable-vsync '+$opt
+    if ($RenderingDriver -ne 'default') { $flags = "--rendering-driver $RenderingDriver " + $flags }
     $proc = Start-Process -FilePath $Godot -WindowStyle Hidden -ArgumentList $flags -PassThru -Wait -RedirectStandardOutput "$logs/$code.log" -RedirectStandardError "$logs/$code.err"
     if ($proc.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $file) -or (Select-String -LiteralPath "$logs/$code.err" -Pattern '^(SCRIPT ERROR|ERROR|WARNING: [0-9]+ ObjectDB)' -Quiet)) { throw "Check $code in $logs" }
+    if ($RenderingDriver -ne 'default' -and -not (Select-String -LiteralPath "$logs/$code.log" -Pattern "^$RenderingDriver .*Forward\+" -Quiet)) { throw "Driver fallback, check $code" }
     if ($Kind -in 'shop','resources') {
         if (-not (Select-String -LiteralPath "$logs/$code.log" -Pattern '^OBSERVED' -Quiet)) { throw "$code incomplete" }
     } elseif ((Get-Content -Raw -LiteralPath $file | ConvertFrom-Json).steps -ne 1560) { throw "$code incomplete" }
@@ -47,13 +50,16 @@ foreach ($n in 0,120,240,360) {
         $name = "pressure-$key-$n"
         if ($ContinueSeries -and (Test-Path -LiteralPath "$raw/$name.json")) { continue }
         $exe = Join-Path $builds[$key] 'Voidfire.exe'
-        & "$PSScriptRoot/review_build.ps1" -Executable $exe -Name $name -Pressure -Crowd $n
+        $label = "$name-$RenderingDriver"
+        & "$PSScriptRoot/review_build.ps1" -Executable $exe -Name $label -Pressure -Crowd $n -RenderingDriver $RenderingDriver
         foreach ($ext in 'csv','json') {
-            Copy-Item -LiteralPath "$root/output/$name.$ext" -Destination $raw
+            Copy-Item -LiteralPath "$root/output/$label.$ext" -Destination "$raw/$name.$ext"
         }
     }
 }
 foreach ($kind in 'clock','cpu') {
     foreach ($key in 'C','D') { Invoke-VoidfireProbe $key $kind 1 }
 }
-if (-not $SkipFirstUse) { Invoke-VoidfireProbe 'D' 'resources' 1 }
+if (-not $SkipFirstUse) {
+    foreach ($key in 'C','D') { Invoke-VoidfireProbe $key 'resources' 1 }
+}

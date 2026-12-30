@@ -1,0 +1,24 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.3.277 - Forward+ - Using Device #0: AMD - AMD Radeon RX 7900 XT
+
+Evidence [local profile omitted]
+ERROR: ** Report from VK_EXT_device_fault **
+Description: No fault detected
+Vendor infos:
+Addresses info:
+   at: on_device_lost (drivers/vulkan/rendering_device_driver_vulkan.cpp:6993)
+ERROR: === Driver Memory Report ===
+Launch with --extra-gpu-memory-tracking and build with DEBUG_ENABLED for this functionality to work.
+Device memory may be unavailable if the API does not support it(e.g. VK_EXT_device_memory_report is unsupported).
+
+Total Driver Memory:0.0 MB
+Total Driver Num Allocations: 0
+Total Device Memory:0.0 MB
+Total Device Num Allocations: 0
+
+Memory use by object type (CSV format):
+
+Category; Driver memory in MB; Driver Allocation Count; Device memory in MB; Device Allocation Count
+   at: on_device_lost (drivers/vulkan/rendering_device_driver_vulkan.cpp:7002)
+ERROR: Vulkan device was lost. This could be due to a driver issue, a hardware issue, or the driver resetting itself because it was unresponsive for too long (TDR).
+   at: command_queue_execute_and_present (drivers/vulkan/rendering_device_driver_vulkan.cpp:3268)

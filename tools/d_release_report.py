@@ -12,7 +12,7 @@ from pathlib import Path
 from statistics import mean, median
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--folder', type=Path, default=Path('docs/phase-d/release/raw'))
+parser.add_argument('--folder', type=Path, default=Path('docs/phase-d/release/d3d12'))
 raw = parser.parse_args().folder
 MIB = 1024**2
 
@@ -83,7 +83,7 @@ def startup():
                 assert times[j-1]['frame']==rows[j]['frame']
                 print(event,'first us',rows[j]['delta_us'],'max next six incl first',
                       max(int(row['delta_us']) for row in rows[j:j+6]),'draws',times[j-1]['redraws'])
-    for name in ('historical-first-use.csv','resources-D-1.csv'):
+    for name in ('historical-first-use.csv','resources-C-1.csv','resources-D-1.csv'):
         if not (raw/name).exists():
             continue
         rows = read(name)
@@ -94,7 +94,7 @@ def startup():
         live = [r for r in rows if r['fixture']=='0']
         print('Campaign including menus',describe([int(r['delta_us']) for r in live[1:]]))
         for r in sorted(live, key=lambda r:int(r['delta_us']), reverse=True)[:5]:
-            print('frame',r['frame'],'wave',r['wave'],r['phase'],r['delta_us'],r['new_events'])
+            print('frame',r['frame'],'wave',r['wave'],r['phase'],r['delta_us'],r['new_events'] or '-')
         for event in ('FIGHT','CHOICE','SHOP','foe-13','CLEARED'):
             row = next(r for r in live if event in r['new_events'].split('|'))
             print(event, row['frame'], row['delta_us'])

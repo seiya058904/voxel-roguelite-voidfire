@@ -1,0 +1,27 @@
+Windows 图形异常记录　2026-12-30　当地时间 UTC+9
+
+AMD Radeon RX 7900 XT，设备驱动版本 31.0.24033.1003，驱动日期 2024-05-08。
+Godot 4.7.2 stable 官方 Windows 发行模板，Vulkan 1.3.277，Forward+，窗口 1920×1080。
+
+1.0.0 独立解压版。第 3 波、六把Ⅲ阶、每步补到 240 个敌人，关闭垂直同步与限帧，Dummy 音频。第一次运行未完成。同一配置此前完成了默认压力和 120 人。失败日志参见 raw/failed-D-240.log，仅隐去本机用户目录。raw/failed-D-240.csv 是原始进程采样，包含出错后的退出等待。Godot 没有生成完整帧间隔报告，不能从中计算 FPS 或用零补齐。
+
+Windows Application 事件与 Godot 日志的时间对应如下。仅保留时间、类型与定位信息，系统实例标识、内存地址和转储未公开。
+17:09:55　Windows Error Reporting 1001，LiveKernelEvent 141。
+17:09:58　Application Error 1000，Voidfire.exe 1.0.0.0，异常 0xc000001d。
+17:10:08　Dwminit 0，桌面窗口管理器重启一次，主显示设备为 AMD Radeon RX 7900 XT。
+17:10:10　Windows Error Reporting 1001，APPCRASH，Voidfire.exe。
+17:10:11　Windows Error Reporting 1001，LiveKernelEvent 142。
+17:10:25　Windows Error Reporting 1001，LKD_0x141_Tdr:6_IMAGE_amdkmdag.sys-SCH。
+17:10:55　Windows Error Reporting 1001，LiveKernelEvent 142。
+
+VK_EXT_device_fault 返回 No fault detected，未提供有效出错地址。驱动和设备分配计数为零来自官方发行模板没有启用额外内存跟踪，不能解释成零显存占用。Windows 对 0x141、0x142 和图形超时恢复的说明见 https://learn.microsoft.com/en-us/windows-hardware/drivers/display/timeout-detection-and-recovery 。
+
+同机在本轮压力测试开始前也有 141 事件。现有记录只能确认图形设备超时与进程异常同期发生，无法区分驱动、硬件、引擎和游戏提交的工作各自的作用。未更改系统、驱动、超时、分辨率、敌人数、特效预算或测试上限。17:10:59 重启同一测试，240 人完成。随后 D、C 两版 360 人各完成一轮。失败与成功均保留，不能据此声称故障已经消除。
+
+17:24:55　两次 Application Error 1000，涉及两个 Voidfire.exe。
+17:24:57　两次 Windows Error Reporting 1001，Voidfire.exe。
+17:24:58、17:25:04　Windows Error Reporting 1001，分别为 141 和 142。
+同一次图形超时涉及两个 Vulkan 进程。分别为 17:23:28 启动的 16 轮耐久试验与 17:24:44 启动的独立单轮试验。二者并发，均未完成，记录见 raw/failed-endurance-D 与 raw/failed-single-D。首次进程早期还与其他复验重叠。不能据此认定某一波次、特效或单进程必然导致故障。
+
+后续处理
+同一可执行程序使用 --rendering-driver d3d12 的五倍时钟功能复验通过 15 波。依据 Godot 4.7 Windows 图形驱动设置，改用 Direct3D 12 作为 Windows 默认后端，保留 Forward+。从 a3ace45 到 c3e518c 的 game 目录只有 project.godot 的一行变化。未关闭任何高级效果。默认驱动变化属于兼容性处理，未证明已消除 Vulkan 故障的根因。若系统不支持该后端，引擎可能回退，详见 https://docs.godotengine.org/en/4.7/classes/class_projectsettings.html#class-projectsettings-property-rendering-rendering-device-driver-windows 。正式后端的性能对照对旧、新两版都显式指定同一驱动，检查启动日志，长时战役直接检验发行包默认值。

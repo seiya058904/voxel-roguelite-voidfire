@@ -4,6 +4,7 @@ param(
     [switch] $Pressure,
     [ValidateRange(0,419)][int] $Crowd = 0,
     [ValidateRange(1,100)][int] $Cycles = 1,
+    [ValidateSet('default','d3d12','vulkan')][string] $RenderingDriver = 'default',
     [string] $Name = 'review'
 )
 $ErrorActionPreference = 'Stop'
@@ -14,6 +15,7 @@ $dir = Join-Path $root 'output'
 $log = Join-Path $dir "$Name.log"
 $exe = (Resolve-Path -LiteralPath $Executable).Path
 $options = '--windowed --resolution 1920x1080 --audio-driver Dummy --log-file "' + $log + '" '
+if ($RenderingDriver -ne 'default') { $options += "--rendering-driver $RenderingDriver " }
 if ($Crowd -gt 0) { $Pressure = $true }
 if ($Pressure) { $options += '--disable-vsync --max-fps 0 -- --replay --pressure' }
 else { $options += "--max-fps 120 -- --replay --cycles=$Cycles" }
@@ -31,6 +33,7 @@ $proc.WaitForExit()
 $samples | Export-Csv -LiteralPath (Join-Path $dir "$Name.csv") -Encoding UTF8
 $lines = Get-Content -LiteralPath $log -Encoding UTF8
 $lines | Select-Object -Last 23
+if ($RenderingDriver -ne 'default' -and -not ($lines -match "^$RenderingDriver .*Forward\+")) { throw 'Graphics driver fallback' }
 if ($proc.ExitCode -ne 0 -or $lines -match '^(SCRIPT ERROR|ERROR|WARNING: [0-9]+ ObjectDB)' -or -not ($lines -match '^REPLAY ')) { throw 'Replay failed' }
 $where = ($lines -match '^Evidence ')[0].Substring(9)
 $report = Get-Content -LiteralPath (Join-Path $where 'run.json') -Raw -Encoding UTF8 | ConvertFrom-Json
