@@ -209,7 +209,7 @@ static func held(f,active: Array) -> void:
 			var g := s.mount
 			var sign_z := s.dir
 			var claw := s.point
-			var a := g.pos+g.aim*Build.muzzle(g.kind,g.rank)
+			var a := g.muzzle_origin()
 			var rope := a.direction_to(claw)
 			var side := rope.cross(Vector3.UP).normalized()
 			if side.is_zero_approx():

@@ -53,6 +53,9 @@ func reset() -> void:
 func step(w, dt: float) -> void:
 	if sights.is_empty():
 		reset()
+	for mount: Build.Mount in w.gear.guns:
+		mount.previous = mount.pos
+		mount.previous_aim = mount.aim
 	links.step(w,dt)
 	_fields(w,dt)
 	_discs(w,dt)
@@ -156,12 +159,12 @@ func _target(w, origin: Vector3, kind: int, cover := false, rank := 0) -> RefCou
 
 func _shoot(w, gear: Build, g: Build.Mount, e) -> void:
 	firing_rank = g.rank
-	var tip := g.pos + g.aim*Build.muzzle(g.kind,g.rank)
+	var tip := g.muzzle_origin()
 	var force := Vector3(g.aim.x,0,g.aim.z).normalized()
 	if force.is_zero_approx():
 		force = Vector3.RIGHT
 	g.cooldown += w.interval(g)
-	g.recoil = 1
+	if g.kind!=Gun.TWIN: g.discharge()
 	g.charge = 0
 	var power := gear.damage(g)
 	var ray := Vector3(g.pos.x,0,g.pos.z)
@@ -181,7 +184,8 @@ func _shoot(w, gear: Build, g: Build.Mount, e) -> void:
 					w._hit(victim,power,force,3.8,g.kind)
 		Gun.ROCKET:
 			var missile = w.Orb.new()
-			missile.p = tip
+			missile.p = g.physical_tip()
+			missile.rise = tip.y-missile.p.y
 			missile.v = g.aim*8.0 + Vector3.UP*5.6
 			missile.goal = e
 			missile.cover = g.cover

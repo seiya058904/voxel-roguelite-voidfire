@@ -811,15 +811,16 @@ func _projectile(o: World.Orb) -> void:
 		_light(o.p,face,Vector2.ONE*1.68,RED,0.81,Profile.HALO)
 		_pool_light(o.p,1.18,RED,0.62)
 	else:
+		var rocket := o.visible_position()
 		# Short red casing, golden fuse band and the combustion tail.
-		_line(o.p-d*0.24,o.p+d*0.27,0.238,Color(0.81,0.014,0.009,0.29))
-		_line(o.p+d*0.11,o.p+d*0.194,0.251,HONEY)
-		_line(o.p+d*0.27,o.p+d*0.367,0.143,FLAME)
-		_line(o.p-d*0.31,o.p-d*0.206,0.259,Color(0.255,0.097,0.014,0.18))
-		_line(o.p-d*(0.92+0.131*sin(o.time*74)),o.p-d*0.32,0.118,FLAME)
-		_line(o.p-d*0.569,o.p-d*0.32,0.157,WHITE)
-		_light(o.p-d*0.455,face,Vector2.ONE*1.35,FLAME,0.758,Profile.FLASH)
-		_pool_light(o.p,1.92,FLAME,0.269)
+		_line(rocket-d*0.24,rocket+d*0.27,0.238,Color(0.81,0.014,0.009,0.29))
+		_line(rocket+d*0.11,rocket+d*0.194,0.251,HONEY)
+		_line(rocket+d*0.27,rocket+d*0.367,0.143,FLAME)
+		_line(rocket-d*0.31,rocket-d*0.206,0.259,Color(0.255,0.097,0.014,0.18))
+		_line(rocket-d*(0.92+0.131*sin(o.time*74)),rocket-d*0.32,0.118,FLAME)
+		_line(rocket-d*0.569,rocket-d*0.32,0.157,WHITE)
+		_light(rocket-d*0.455,face,Vector2.ONE*1.35,FLAME,0.758,Profile.FLASH)
+		_pool_light(rocket,1.92,FLAME,0.269)
 
 func _particles(w: World, dt: float) -> void:
 	dust -= dt
@@ -827,7 +828,7 @@ func _particles(w: World, dt: float) -> void:
 		dust = 0.041
 		for orb in w.orbs:
 			if not orb.hostile:
-				var trail := orb.p-orb.v.normalized()*0.68
+				var trail := orb.visible_position()-orb.v.normalized()*0.68
 				_debris(trail,Vector3.UP*0.72,0.252,Color(0.63,0.55,0.51,0.08),0.33)
 				if not low:
 					_debris(trail,Vector3.DOWN*0.7,0.094,HONEY,0.19)

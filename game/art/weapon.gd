@@ -7,6 +7,8 @@ const Gun := Build.Gun
 const Mechanical := preload("kinetic_rigs.gd")
 const Power := preload("energy_rigs.gd")
 const Gadget := preload("device_rigs.gd")
+const Traverse := preload("traverse.gd")
+const Chambers := preload("chambers.gd")
 const SIDE := Vector3(0, PI / 2, 0)
 const TOP := Vector3(-PI / 2, 0, 0)
 const COAL := Color("1c182a")
@@ -33,6 +35,8 @@ static var _models: Dictionary[int, PackedScene] = {}
 static var _alloy: ShaderMaterial
 var _kind: int
 var stroke_no := 0
+var carrier: Traverse
+var fittings := Chambers.new()
 var _opposing: Node3D
 var _tip := 0.0
 var _glass: MeshInstance3D
@@ -51,9 +55,11 @@ var _rank := 0
 
 func _init(kind: int = 0) -> void:
 	_kind = kind
+	carrier = Traverse.new(kind)
 	name = Build.WEAPONS[kind][5]
 	var rig := _model(kind).instantiate()
 	add_child(rig)
+	fittings.connect_pins(rig,kind)
 	_jet = rig.get_node("Induction")
 	_glass = rig.get_node_or_null("Glass")
 	_action = rig.get_node(ACTIONS.get(kind,^"Servo"))
@@ -107,6 +113,7 @@ static func _model(kind: int) -> PackedScene:
 				Power.model(frame,rig,kind)
 			else:
 				Mechanical.model(frame,rig,kind)
+	Chambers.build(frame,rig,kind)
 	_suspension(frame, rig, kind)
 	frame.finish(rig, "Receiver")
 	_upgrades(rig, kind)
@@ -636,6 +643,7 @@ func pose(t: float, kick: float, charge: float) -> void:
 	# Fast slide return, then a small damped overshoot before locking.
 	var hit := stroke*stroke*(1.0+0.12*_rank)-0.126*sin(stroke*PI)
 	var fill := clampf(charge, 0.0, 1.0)
+	if not fittings.pieces.is_empty(): fittings.animate(_kind,t,hit,fill,_rank)
 	_jet.scale.y = 0.94 + 0.123 * sin(t * 13.7 + _kind) + 0.43 * hit
 	if _rank >= 1:
 		_trim.position.z = 0.062*fill-0.128*hit
@@ -650,8 +658,7 @@ func pose(t: float, kick: float, charge: float) -> void:
 	if _glass:
 		_glass.set_instance_shader_parameter("seconds",t+0.21*hit)
 	if _tassel:
-		_tassel.rotation.x = 0.189 + 0.213 * sin(5.4 * t + _kind) + 0.56 * hit
-		_tassel.rotation.z = -0.17 + 0.12 * sin(4.3 * t)
+		_tassel.rotation = Vector3(0.189+0.213*sin(5.4*t+_kind)+0.56*hit,0,-0.17+0.12*sin(4.3*t))
 	match _kind:
 		0:
 			_bore_heat.emission_energy_multiplier = 0.72 + 1.77*fill + 2.48*stroke
@@ -684,7 +691,7 @@ func pose(t: float, kick: float, charge: float) -> void:
 			_action.position.z = 0.044*fill - 0.088*hit
 		Gun.FROST:
 			_action.rotation.z = t*0.714 - 0.294*hit
-			_action.scale.x = 0.85 + 0.16*fill + 0.21*hit
+			_action.scale.x = 0.773 + 0.095*fill + 0.154*hit
 			_action.scale.y = _action.scale.x
 			_coils.position.z = 0.047*fill - 0.118*hit
 		Gun.GRAVITY:
@@ -705,6 +712,44 @@ func pose(t: float, kick: float, charge: float) -> void:
 				Power.pose(_kind,_action,_opposing,_coils,t,hit,fill)
 			else:
 				Mechanical.pose(_kind,_action,_opposing,_coils,t,hit,fill,stroke_no)
+
+
+func response(motion: Traverse) -> void:
+	# The chamber returns before the much lighter fins and ornaments.
+	var heat := motion.heat
+	var fire := motion.flash
+	var flex := motion.pressure-0.384*motion.after
+	_jet.rotation.x = 0.291*flex-0.16*motion.bank
+	_jet.scale.y += 0.134*motion.after
+	if _tassel:
+		_tassel.rotation.x += motion.after*0.59
+		_tassel.rotation.z -= motion.bank*0.827
+		_lift_silk()
+	if _rank>=2:
+		_fins.rotation.z = 0.077*motion.bank-0.111*motion.after
+		_vane_light.emission_energy_multiplier += fire*1.275
+	if _glow: _glow.emission_energy_multiplier += fire*1.12
+	if _kind==Gun.WHEEL:
+		_action.rotation.z = motion.spin
+		_bore_heat.emission_energy_multiplier += heat*1.36+fire*1.47
+
+
+func _lift_silk() -> void:
+	# Model the fringe as a rigid pendulum about its pin. Swing the
+	# threads out over the deck when a bank puts the knot close to it.
+	var y := position.y+(basis*_tassel.position).y
+	var size := basis.y.length()*_tassel.scale.y
+	if y>size*0.58: return
+	var up := basis.transposed().y.normalized()
+	var down := -_tassel.basis.y.normalized()
+	var limit := clampf((y-0.046-size*0.099)/(0.445*size),-0.5,1.0)
+	if -down.dot(up)<=limit: return
+	var away := down.slide(up)
+	if away.length_squared()<0.0001:
+		away = Vector3(-0.713,0,-0.52).slide(up)
+	if away.is_zero_approx(): away = Vector3.RIGHT
+	var swung := away.normalized()*sqrt(1.0-limit*limit)-up*limit
+	_tassel.basis = Basis(Quaternion(down,swung))*_tassel.basis
 
 
 func muzzle() -> Vector3:

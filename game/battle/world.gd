@@ -12,6 +12,8 @@ const Stations := preload("stations.gd")
 const ARENA := Vector2(68,46)
 const LIMIT := Vector3(ARENA.x*0.5-0.55,0,ARENA.y*0.5-0.55)
 const START := Vector3(0,0,-8.5)
+const HOVER := 1.08
+const BOB := 0.102
 const REACH := 14.2
 const DURATION := Campaign.DURATION
 const INTERVAL := Campaign.INTERVAL
@@ -88,6 +90,10 @@ class Orb:
 	var turn := Vector3.ZERO
 	var home := Vector3.ZERO
 	var recalled := false
+	var rise := 0.0
+
+	func visible_position() -> Vector3:
+		return p+Vector3.UP*rise*(1.0-smoothstep(0.0,0.11,time))
 
 class Cell:
 	var p: Vector3
@@ -179,6 +185,9 @@ func start_wave() -> void:
 		mounted[g.kind] = true
 		g.pos = anchor(i)
 		g.aim = Vector3(g.pos.x,0,g.pos.z).normalized()
+		g.previous = g.pos
+		g.previous_aim = g.aim
+		g.ignition = 0
 		g.cooldown = 0.1 + 0.05*i
 		g.charge = 0
 		g.recoil = 0
@@ -435,7 +444,7 @@ func anchor(i: int) -> Vector3:
 	var count := gear.guns.size()
 	var a := TAU*i/count + (0.46 if count < 3 else 0.0) + sin(elapsed*1.25)*0.11
 	var spread := count >= 5
-	return player + Vector3(cos(a)*(2.52 if spread else 2.1),1.08+sin(3.6*elapsed+2.0*i)*0.102,sin(a)*(2.82 if spread else 2.16))
+	return player + Vector3(cos(a)*(2.52 if spread else 2.1),HOVER+sin(3.6*elapsed+2.0*i)*BOB,sin(a)*(2.82 if spread else 2.16))
 
 func orb_motion(origin: Vector3,at: Vector3,v: Vector3,dt: float) -> Vector3:
 	var motion := v*dt

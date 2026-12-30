@@ -115,6 +115,41 @@ class Mount:
 	var heat := 0.0
 	var cover := false
 	var stroke := 0
+	# A follow-up shot may reacquire and fire before normal tracking runs
+	# on the very same tick. Keep its actual launch transform for rendering.
+	var ignition := 0
+	var release := Vector3.ZERO
+	var direction := Vector3.RIGHT
+	var previous := Vector3.ZERO
+	var previous_aim := Vector3.RIGHT
+	func discharge() -> void:
+		ignition += 1
+		release = pos
+		direction = aim
+		recoil = 1.0
+
+	static func gun_scale(grade: int) -> float:
+		return 0.92+grade*0.06
+
+	func length() -> float:
+		return MUZZLES[kind]*gun_scale(rank)
+
+	# Clearance under long barrels at the bottom of the hover. Lift the
+	# cradle only, leaving target selection, timing and hit tests intact.
+	func pivot(at: Vector3, axis: Vector3) -> Vector3:
+		var lift := smoothstep(0.10,0.84,absf(axis.y))
+		if lift>0.0:
+			var tall := kind in [Gun.FAN,Gun.DRAGON,Gun.THUNDER,Gun.SPIRE,Gun.AEGIS,Gun.KITE,Gun.DAWN,Gun.HOOK]
+			var level := (1.231 if tall else 1.111)+0.073*rank
+			at.y += maxf(0,level-at.y)*lift
+		return at
+
+	func physical_tip() -> Vector3:
+		return pos+aim*length()
+
+	func muzzle_origin() -> Vector3:
+		return pivot(pos,aim)+aim*length()
+
 	func _init(id: int) -> void:
 		kind = id
 
@@ -186,8 +221,11 @@ static func action_note(kind: int, rank: int) -> String:
 static func icon_path(kind: int) -> String:
 	return "res://ui/%s.png" % WEAPONS[kind][6]
 
-static func muzzle(kind: int, rank: int) -> float:
-	return MUZZLES[kind]*(0.92 + rank*0.06)
+static func tube_axis(direction: Vector3) -> Vector3:
+	var lateral := Vector3.UP.cross(direction)
+	if lateral.length_squared()<0.0000001:
+		return Vector3.RIGHT.slide(direction).normalized()
+	return lateral.normalized()
 
 func damage_for(kind: int) -> float:
 	return dealt.get(WEAPONS[kind][5],0.0)

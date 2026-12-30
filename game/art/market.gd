@@ -330,13 +330,17 @@ func _wet_surface() -> void:
 	add_child(batch)
 
 
-func reflect_units(guns: Array, enemies: Array, cells: Array) -> void:
+func reflect_units(guns: Array, enemies: Array, cells: Array, rigs: Dictionary = {}) -> void:
 	var slot := 0
 	for g in guns:
 		if slot == reflections.instance_count:
 			break
 		var jet: Vector3 = g.pos - g.aim * (0.08 if g.kind == 2 else 0.225)
 		var glow: float = 0.48 + 0.18 * g.charge + 0.21 * g.recoil
+		if rigs.has(g):
+			var mount: Node3D = rigs[g]
+			jet = mount._jet.global_position
+			glow += mount.carrier.pressure*0.144
 		_reflect(slot, jet, 1.23, 2.14, Color(0.005, 0.86, 0.69, glow))
 		slot += 1
 	for e in enemies:

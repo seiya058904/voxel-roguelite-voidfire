@@ -44,7 +44,7 @@ func shoot(w, g: Build.Mount, e, tip: Vector3, dir: Vector3, power: float) -> vo
 			_bolt(w,g,tip,dir,power,e)
 		Gun.BANK:
 			# The marble spends time in flight, and may come back to a previous target.
-			var travel := clampf(tip.distance_to(e.center())/39.0,0.075,0.32)
+			var travel := clampf(g.physical_tip().distance_to(e.center())/39.0,0.075,0.32)
 			w.fx.emit("bank",tip,e.center(),travel)
 			active.append(Stroke.new(g,e,tip,dir,power,travel,3+g.rank))
 		Gun.RAM:
@@ -124,13 +124,13 @@ func step(w,dt: float) -> void:
 
 static func _chamber(w,g: Build.Mount,e,power: float) -> void:
 	g.stroke += 1
-	g.recoil = 1.0
 	var aim := g.pos.direction_to(e.center())
 	if not aim.is_zero_approx():
 		g.aim = aim
-	var axis := Vector3.UP.cross(g.aim).normalized()
-	var offset := axis*(-0.194 if g.stroke%2 else 0.194)
-	var tip := g.pos+g.aim*Build.muzzle(g.kind,g.rank)+offset
+	g.discharge()
+	var axis := Build.tube_axis(g.aim)
+	var offset := axis*Build.Mount.gun_scale(g.rank)*(-0.194 if g.stroke%2 else 0.194)
+	var tip := g.muzzle_origin()+offset
 	w.fx.emit("twin",tip,e.center(),float(g.stroke%2))
 	w._hit(e,power,g.aim.slide(Vector3.UP).normalized(),1.34,g.kind)
 

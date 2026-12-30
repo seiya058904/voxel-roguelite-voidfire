@@ -19,6 +19,7 @@ const STRIDE_M := 1.038*SCALE_IN_GAME/PLANT
 const BEATS_PER_M := 1.0/(1.68*STRIDE_M)
 
 var trim := preload("tailor.gd").new()
+var handles := preload("wrist_drive.gd").new()
 var smile: MeshInstance3D
 var glance: MeshInstance3D
 var headset: Node3D
@@ -292,8 +293,9 @@ func _arm(side: int) -> void:
 	for i in 6:
 		var a := TAU*(i+0.5)/6.0
 		band.block(Vector3(0.36*sin(a),-0.087,0.36*cos(a)),Vector3(0.076,0.13,0.052),BRASS,0.009,Vector3(0,a,0))
-	band.finish(cuff,"Gyroscope")
-	core.finish(cuff,"Inlay",Vector3.ZERO,K.led(Color("00d297"),0.78))
+	handles.bands.append(band.finish(cuff,"Gyroscope"))
+	handles.leds.append(K.led(handles.REST,0.78))
+	core.finish(cuff,"Inlay",Vector3.ZERO,handles.leds.back())
 
 
 func _leg(side: int) -> void:
@@ -400,6 +402,7 @@ func _contacts() -> void:
 
 func reset_motion() -> void:
 	trim.reset()
+	handles.clear()
 	kick = Vector2.ZERO
 	kick_velocity = Vector2.ZERO
 	drive = 0.0

@@ -20,6 +20,7 @@ var actor := Node3D.new()
 var panda := Panda.new()
 var effects := Effects.new()
 var skate := preload("res://art/skate.gd").new()
+var inductor := preload("res://art/inductor.gd").new()
 var afterglow := preload("res://art/afterglow.gd").new()
 var recoil := Vector3.ZERO
 var recoil_speed := Vector3.ZERO
@@ -50,6 +51,7 @@ var lead := Vector3.ZERO
 var pivot_angle := 0.0
 var rack_origin := Vector3.ZERO
 var last_velocity := Vector3.ZERO
+var pose_time := 0.0
 
 func _ready() -> void:
 	market.setup(World.ARENA.x,World.ARENA.y)
@@ -65,6 +67,8 @@ func _ready() -> void:
 	add_child(effects)
 	add_child(skate)
 	skate.build(World.ARENA*0.5)
+	add_child(inductor)
+	inductor.build(World.ARENA*0.5)
 	add_child(afterglow)
 	afterglow.pigment.set_shader_parameter(&"apron",World.ARENA*0.5)
 	var eye := EYE.normalized()
@@ -92,6 +96,7 @@ func attach(sim: World, showroom := false) -> void:
 	w = sim
 	last_step = -1.0
 	last_velocity = Vector3.ZERO
+	pose_time = sim.elapsed
 	run_time = 0.0
 	step_time = 0.0
 	effort = 0.0
@@ -116,8 +121,12 @@ func attach(sim: World, showroom := false) -> void:
 	for enemy in markers.keys():
 		Warning.retire(markers,enemy,warning_bank)
 	barrels.clear()
+	for mount in w.gear.guns:
+		mount.previous = mount.pos
+		mount.previous_aim = mount.aim
 	effects.reset()
 	skate.clear()
+	inductor.clear()
 	afterglow.clear()
 	recoil = Vector3.ZERO
 	recoil_speed = Vector3.ZERO
@@ -220,7 +229,7 @@ func _enemies(dt: float) -> void:
 		model.pose(e.age,e.wind,e.flash,e.slam,e.tier,e.guard,e.frozen,change,gesture)
 		Warning.sync(self,markers,e,plane,warning_bank)
 
-func _guns() -> void:
+func _guns(blend := 1.0, clock := -1.0) -> void:
 	for g in barrels.keys():
 		if not w.gear.guns.has(g):
 			barrels[g].queue_free()
@@ -231,14 +240,24 @@ func _guns() -> void:
 			barrels[g] = Weapon.new(g.kind)
 			root.add_child(barrels[g])
 		var gun: Weapon = barrels[g]
-		gun.position = g.pos - g.aim*g.recoil*(0.155+0.024*g.rank)
+		if not menu:
+			var shot := gun.carrier.present(gun,g,w.elapsed if clock<0 else clock,blend,i)
+			var offset := actor.basis.inverse()*(gun.position-actor.position)
+			if shot:
+				gun.carrier.arm = actor.basis.inverse()*(g.release-actor.position)
+				panda.impulse(actor.basis.inverse()*-g.direction,0.45+2.97*gun.carrier.strength)
+			panda.handles.feed(i,gun.carrier,offset)
+			if w.final_clock<0: inductor.pulse(gun,g)
+			continue
+		gun.position = g.pos
 		if absf(g.aim.y) < 0.999:
 			gun.basis = Basis.looking_at(g.aim,Vector3.UP,true)
-		gun.scale = Vector3.ONE*(0.92 + g.rank*0.06)
+		gun.scale = Vector3.ONE*Build.Mount.gun_scale(g.rank)
 		gun.set_rank(g.rank)
 		gun.stroke_no = g.stroke
 		gun.pose(w.elapsed+0.68*i,g.recoil,g.charge)
-	market.reflect_units(w.gear.guns,w.enemies,w.cells)
+	inductor.submit()
+	market.reflect_units(w.gear.guns,w.enemies,w.cells,barrels)
 
 func accent(key: String, a: Vector3, b: Vector3, power: float, rank: int) -> void:
 	match key:
@@ -264,7 +283,6 @@ func accent(key: String, a: Vector3, b: Vector3, power: float, rank: int) -> voi
 				"dragon","solar","parry": force = 0.33
 				"gong","thunder": force = 0.51
 			force *= 1.0+rank*0.41
-			panda.impulse(actor.basis.inverse()*kick,0.89+force*1.43)
 			recoil_speed = (recoil_speed+kick*force).limit_length(4.8)
 
 func _camera(dt: float) -> void:
@@ -333,6 +351,7 @@ func update(dt: float) -> void:
 	# The post-step velocity can already include a hit, or a component can
 	# have been zeroed on a wall. Interpolate the two actual endpoints.
 	if last_step != w.elapsed:
+		pose_time = last_step if last_step>=0 else w.elapsed
 		rack_origin = w.previous_player if last_step>=0 else w.player
 		if rack_origin.distance_squared_to(w.player)>1.0: rack_origin = w.player
 		var delta_speed := w.velocity.length()-last_velocity.length()
@@ -354,10 +373,13 @@ func update(dt: float) -> void:
 	actor.rotation.y += clampf(turning*(1.0-exp(-dt*35.0)),-dt*31.4,dt*31.4)
 	var to_gun := w.gear.guns[0].aim
 	var cue := angle_difference(target,atan2(to_gun.x,to_gun.z))
+	var blend := Engine.get_physics_interpolation_fraction() if dt>0 and w.final_clock<0 else 1.0
+	_guns(blend,lerpf(pose_time,w.elapsed,blend)+maxf(0.0,w.final_clock))
 	panda.trim.slots = w.gear.guns.size()
 	panda.move_body(dt,run,pivot_angle,effort,clampf(cue,-0.88,0.88)*(1-0.71*run),
 		braking,clampf(turning*0.93,-1.0,1.0)*run)
 	panda.pose(run_time,run,w.hit_flash,step_time)
+	panda.handles.animate(panda,dt,run,w.hit_flash,w.final_clock>=0)
 	if w.final_clock>0.21:
 		var bow := w.final_clock-0.21
 		actor.rotation.y = lerp_angle(target,0.0,smoothstep(0.0,0.314,bow))
@@ -367,7 +389,6 @@ func update(dt: float) -> void:
 	if last_step != w.elapsed or w.final_clock>=0.0:
 		var step := 0.0 if last_step<0 else w.elapsed-last_step
 		_enemies(dt if w.final_clock>=0 else step)
-		_guns()
 		last_step = w.elapsed
 	skate.advance(dt,actor,panda,run,w.hit_flash,w.final_clock>=0,effects)
 	_camera(dt)
