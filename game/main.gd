@@ -116,8 +116,14 @@ func _effect(key: String, a: Vector3, b: Vector3, value: float) -> void:
 			ui.coronation = 1.09
 			ui.sun_phase = 0 if key=="arrival" else int(value)
 	if key=="hurt":
+		if not skipping:
+			ui.popup("-%d"%roundi(value),a+Vector3.UP*2.48,Display.RED,true)
 		ui.hurt=1
 		hit_stop=0.051
+	elif key=="mend" and not skipping:
+		ui.popup("+%d"%roundi(value),a+Vector3.UP*2.48,Display.JADE,true)
+	elif key=="parasol" and not skipping:
+		ui.popup("抵挡",a+Vector3.UP*2.68,Display.GOLD,true)
 	elif key=="critical" and not skipping:
 		ui.popup("%d!"%roundi(value),a,Display.GOLD,false)
 	elif key=="break" and World.Encounter.is_elite(int(value)):

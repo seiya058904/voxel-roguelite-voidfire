@@ -156,7 +156,7 @@ func _shoot(w, gear: Build, g: Build.Mount, e) -> void:
 	var force := Vector3(g.aim.x,0,g.aim.z).normalized()
 	if force.is_zero_approx():
 		force = Vector3.RIGHT
-	g.cooldown += gear.interval(g)
+	g.cooldown += w.interval(g)
 	g.recoil = 1
 	g.charge = 0
 	var power := gear.damage(g)

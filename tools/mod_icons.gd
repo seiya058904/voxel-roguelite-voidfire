@@ -9,6 +9,10 @@ const VIEWS := [
 	Vector3(0, 36, -90), Vector3(0, -14, 1), Vector3(0, -22, -5), Vector3(0, 15, -3),
 	Vector3(0, -45, 0), Vector3(0, 0, -45), Vector3(17, -18, -9), Vector3(0, -24, 6),
 	Vector3(0, -22,-27), Vector3(8, -13, 4), Vector3(0, -24, 0), Vector3(0, -30,-14),
+	Vector3(-4,-17,-5), Vector3(0,-18,7), Vector3(0,-18,-8), Vector3(6,-21,-23), Vector3(0,-15,5),
+	Vector3(0,-15,5), Vector3(0,-18,7), Vector3(0,-22,0), Vector3(0,-18,-13), Vector3(0,-16,-15),
+	Vector3(-3,-34,-8), Vector3(16,-22,10), Vector3(-18,-55,3), Vector3(0,-22,0), Vector3(16,-21,23),
+	Vector3(23,-40,0), Vector3(0,-9,0), Vector3(0,-19,0),
 ]
 
 
@@ -29,7 +33,7 @@ func _shoot() -> void:
 	env.background_color = Color.TRANSPARENT
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("cddaff")
-	env.ambient_light_energy = 0.42
+	env.ambient_light_energy = 0.36
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_white = 4.1
 	env.glow_enabled = true
@@ -42,10 +46,13 @@ func _shoot() -> void:
 	env.ssao_light_affect = 0.61
 	lens.environment = env
 	_sun(Vector3(4, 7, 5), Color("ffe6c7"), 1.94, true)
-	_sun(Vector3(-7, 2, 3), Color("ffcee2"), 0.76)
-	_sun(Vector3(-3, 5, -6), Color("84d7ff"), 1.33)
+	_sun(Vector3(-7, 2, 3), Color("ffcee2"), 0.55)
+	_sun(Vector3(-3, 5, -6), Color("84d7ff"), 1.55)
 	_sun(Vector3(4, 1, -5), Color("ffad60"), 1.31)
-	for i in VIEWS.size():
+	var args := OS.get_cmdline_user_args()
+	var first := int(args[args.find("--from")+1]) if args.has("--from") else 0
+	var last := int(args[args.find("--to")+1]) if args.has("--to") else VIEWS.size()-1
+	for i in range(first,last+1):
 		var model := Module.new(i)
 		studio.add_child(model)
 		model.rotation_degrees = VIEWS[i]

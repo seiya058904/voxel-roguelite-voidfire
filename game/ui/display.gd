@@ -42,7 +42,6 @@ func changed() -> void:
 	pickup_count = 0
 	if w:
 		shown_coins = w.gear.coins
-		previous_hp = w.gear.hp
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	banner_time = 0.0
 	# _process schedules the draw before presentation. Redrawing from physics
@@ -64,10 +63,6 @@ func _process(dt: float) -> void:
 			pickup_time = 0.68
 		pickup_time -= dt
 		shown_coins = w.gear.coins
-		if previous_hp != w.gear.hp:
-			var delta := w.gear.hp-previous_hp
-			popup("%+d"%delta,w.player+Vector3.UP*2.04,JADE if delta>0 else RED,true)
-			previous_hp = w.gear.hp
 		for i in range(recent.size()-1,-1,-1):
 			recent[i].age += dt
 			if recent[i].age>=0.56:
@@ -259,7 +254,7 @@ func _slots(at: Vector2, in_shop: bool, span := 102.0, cooldown := false) -> voi
 			if match_gun:
 				_text("合",Vector2(r.end.x-15,r.position.y+16),16,JADE,false,false,4)
 			if cooldown:
-				var f := clampf(1.0-g.cooldown/b.interval(g),0,1)
+				var f := clampf(1.0-g.cooldown/w.interval(g),0,1)
 				for j in 6:
 					var offset := j-2.5
 					var a := p+Vector2(offset*12,30.0-0.53*offset*offset)
@@ -300,7 +295,17 @@ func popup(label: String, at: Vector3, tint: Color, vital: bool) -> void:
 		for existing in recent:
 			if existing.at.distance_to(at)<2.45 and existing.age<0.32:
 				return
-	recent.append({"text":label, "at":at, "color":tint, "age":0.0, "vital":vital})
+	var shift := 0.0
+	if vital:
+		for existing in recent:
+			if existing.vital and existing.age<0.28 and existing.at.distance_to(at)<1.6:
+				if label.begins_with("+") and existing.text.begins_with("+"):
+					existing.text = "+%d"%(int(label)+int(existing.text))
+					existing.age = 0.0
+					return
+				existing.shift = -32.0
+				shift = 32.0
+	recent.append({"text":label, "at":at, "color":tint, "age":0.0, "vital":vital, "shift":shift})
 
 func _hits() -> void:
 	if not camera:
@@ -308,6 +313,7 @@ func _hits() -> void:
 	for hit in recent:
 		var p := camera.unproject_position(hit.at)
 		p.y -= 27+hit.age*84
+		p.x += hit.shift
 		if p.y<145 or p.y>950:
 			continue
 		var color: Color = hit.color
@@ -342,6 +348,34 @@ func _arrows() -> void:
 		draw_polyline(pts,Color("053031"),10,true)
 		draw_polyline(pts,ICE,5,true)
 
+func _indicators() -> void:
+	var boost := w.boosts
+	var ids := Build.Chip
+	var at := Vector2(173,136)
+	for id in [ids.PARASOL,ids.GOURD,ids.TRIPOD,ids.SKATES,ids.SWALLOW,ids.DRUM]:
+		if not w.gear.modules[id]:
+			continue
+		var f := 0.0
+		match id:
+			ids.PARASOL: f = 0 if boost.protected_once else 1
+			ids.GOURD: f = 0 if boost.treated else 1
+			ids.TRIPOD: f = boost.idle/0.5
+			ids.SKATES: f = boost.sprint
+			ids.SWALLOW: f = boost.gust
+			ids.DRUM: f = boost.beat
+		if f<=0.0:
+			if id==ids.SKATES: f = boost.travel/22.0
+			elif id==ids.DRUM: f = boost.combo/20.0
+			else:
+				at.x += 48
+				continue
+		var tint: Color = HUES[id]
+		_diamond(at,25,Color(INK,0.89))
+		_icon(PARTS[id],at,39)
+		draw_line(at+Vector2(-16,20),at+Vector2(16,20),INK,4)
+		draw_line(at+Vector2(-16,20),at+Vector2(-16+32*f,20),tint,3)
+		at.x += 48
+
 func _fight() -> void:
 	if hurt>0:
 		draw_rect(VIEW,Color(1,0.08,0.08,0.095*hurt))
@@ -349,8 +383,9 @@ func _fight() -> void:
 	_hits()
 	_arrows()
 	_health(Vector2(26,20))
+	_indicators()
 	if badge_time>0:
-		var p := Vector2(165-273*pow(maxf(0,badge_time-1.12)/0.2,3),188)
+		var p := Vector2(165-273*pow(maxf(0,badge_time-1.12)/0.2,3),211)
 		_panel(Rect2(p-Vector2(138,36),Vector2(276,72)),PANEL,JADE,2)
 		_icon(PARTS[module_badge],p-Vector2(92,0),74)
 		_text(Build.MODS[module_badge][0]+" ×"+str(w.gear.modules[module_badge]),p+Vector2(31,0),22,ICE)
@@ -594,7 +629,7 @@ func _shop() -> void:
 	_border(Rect2(1255,63,209,84),EDGE,15)
 	_chip(Vector2(1307,106),1.54)
 	_text(str(b.coins),Vector2(1392,106),42,JADE,true)
-	var refresh := "刷新  [R]   −%d" % b.reroll_cost
+	var refresh := "刷新  [R]   −%d" % b.reroll_cost if b.reroll_cost else "免费刷新  [R]"
 	if not b.can_reroll():
 		refresh = "差 %d 枚电池"%(b.reroll_cost-b.coins) if b.coins<b.reroll_cost else "暂无可刷新商品"
 	_button(Rect2(1489,64,308,83),refresh,"refresh",0,false,b.can_reroll(),26)
@@ -695,7 +730,7 @@ func _pause() -> void:
 	_text("击破  %d" % b.kills,Vector2(932,327),32,LIGHT)
 	_slots(Vector2(675,461),false,134)
 	_text("已装强化",Vector2(270,583),28,LIGHT,false,true)
-	_text("移速 %.2f   ·   暴击 %d%%   ·   拾取 %.2f m"%[b.speed(),roundi(b.crit_rate()*100),b.pickup_radius()],Vector2(871,583),22,JADE)
+	_text("移速 %.2f   ·   暴击 %d%%   ·   拾取 %.2f m"%[w.speed(),roundi(w.chance()*100),b.pickup_radius()],Vector2(871,583),22,JADE)
 	var slot := 0
 	var review := part_detail
 	var installed: Array[int] = []

@@ -2,6 +2,7 @@ extends Node3D
 ## Build.MODS order. Each assembly faces +Z and is also usable outside the icon studio.
 
 const K := preload("kit.gd")
+static var finish: ShaderMaterial
 const UP := Vector3(-PI / 2, 0, 0)
 const SIDE := Vector3(0, PI / 2, 0)
 const COAL := Color("1c1c34")
@@ -17,7 +18,9 @@ const SKY := Color("47b6ff")
 const MINT := Color("04ffba")
 const ICE := Color("29eaff")
 const NAMES := [&"Overclock", &"Prism", &"Magnet", &"Ceramic", &"Scope", &"Fusion", &"Jets", &"Recovery",
-	&"Shatter",&"CopperWing",&"Aftershock",&"Overpressure"]
+	&"Shatter",&"CopperWing",&"Aftershock",&"Overpressure",
+	&"Token",&"Abacus",&"Gourd",&"Parasol",&"IceLion",&"Heart",&"Skates",&"Tripod",&"Swallow",
+	&"Quiver",&"Die",&"Drum",&"Spyglass",&"Sickle",&"Thread",&"Drill",&"Firework",&"Pendulum"]
 
 
 func _init(kind := 0) -> void:
@@ -36,7 +39,11 @@ func _init(kind := 0) -> void:
 		9: _wing(body)
 		10: _reignite(body)
 		11: _pressure(body)
-	body.finish(self, "Enamel")
+		_: preload("charms.gd").new().make(self,kind,body)
+	if not finish:
+		finish = ShaderMaterial.new()
+		finish.shader = preload("tool_steel.gdshader")
+	body.finish(self, "Enamel",Vector3.ZERO,finish)
 
 
 func _light(part: K, tint: Color, energy := 1.65) -> void:

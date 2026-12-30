@@ -60,21 +60,10 @@ const TONES := {
 	Gun.LAMP: Color("cbfc34"), Gun.LOOM: Color("ff6adf"),
 }
 const EXPLOSIVES := [Gun.ROCKET, Gun.MORTAR, Gun.FUSE, Gun.CLUSTER, Gun.MINE]
-const MODS := [
-	["超频线圈", "全武器射速 +15%", 22],
-	["聚光棱镜", "全武器伤害 +18%", 23],
-	["磁吸背包", "拾取半径 +2 米，移速 +6%", 16],
-	["陶瓷装甲", "生命上限 +3，恢复 3 点", 19],
-	["鹰眼镜片", "双倍暴击概率 +12%", 20],
-	["聚变火芯", "爆炸半径 +35%，爆破武器伤害 +8%", 19],
-	["反推喷口", "移速 +13%，每波恢复 1 点", 19],
-	["回流电容", "每拾取 12 组电池，恢复 1 点", 22],
-	["裂冰锤", "冻结中的敌人受到伤害 +50%", 24],
-	["导电翼", "电弧多跳 2 次、保留 84%，雷网加宽", 20],
-	["复燃芯", "爆炸后追加一次 40% 伤害的余震", 26],
-	["贴身增压", "对 4.5 米内的敌人伤害 +40%", 26],
-]
-const LIMITS := [5,5,2,0,5,2,2,1,1,1,1,1]
+const Upgrades := preload("upgrades.gd")
+const Chip := Upgrades.Id
+const MODS := Upgrades.MODS
+const LIMITS := Upgrades.LIMITS
 const MOD_INCREMENT := 6
 const BASE_SPEED := 7.125
 const CLOSE_RANGE := 4.5
@@ -126,6 +115,8 @@ var max_hp := 12
 var picked := 0
 var reroll_cost := 3
 var mod_buys := 0
+var final_wave := false
+var previous_choices: Array[int] = []
 var undo_state := {}
 var dealt: Dictionary[StringName, float] = {}
 var base_speed := BASE_SPEED
@@ -239,6 +230,8 @@ func collect(amount: int) -> void:
 	coins += amount
 	xp += amount
 	picked += 1
+	if modules[Chip.ABACUS] and picked%6==0:
+		coins += 1
 	if picked % 12 == 0:
 		hp = mini(max_hp, hp + modules[7])
 
@@ -249,8 +242,27 @@ func roll_choices() -> void:
 		if not allowed(i):
 			continue
 		pool.append(i)
-	while choices.size() < 3 and not pool.is_empty():
-		choices.append(pool.pop_at(rng.randi_range(0, pool.size()-1)))
+	# Keep choices varied as the pool grows. At low life there is always a way
+	# to recover now or protect the next few seconds. Preserve the other two draws.
+	if hp*2<=max_hp:
+		var safety := [Chip.ARMOR,Chip.PARASOL,Chip.GOURD,Chip.RECOVERY].filter(func(id): return id in pool)
+		if not safety.is_empty():
+			var rescue: int = safety[rng.randi_range(0,safety.size()-1)]
+			choices.append(rescue)
+			pool.erase(rescue)
+	while choices.size()<3 and not pool.is_empty():
+		var weights := PackedFloat32Array()
+		for id in pool:
+			var weight := 1.0
+			if id in [Chip.COIL,Chip.PRISM,Chip.SCOPE,Chip.FUSION,Chip.SHATTER,Chip.WING,Chip.REIGNITE]:
+				weight = 1.85
+			if id in previous_choices:
+				weight *= 0.27
+			if id==Chip.ARMOR and choices.has(Chip.GOURD):
+				weight *= 0.55
+			weights.append(weight)
+		choices.append(pool.pop_at(rng.rand_weighted(weights)))
+	previous_choices.assign(choices)
 
 func choose(index: int) -> bool:
 	if index < 0 or index >= choices.size() or xp < needed or not allowed(choices[index]):
@@ -265,6 +277,8 @@ func choose(index: int) -> bool:
 
 func _install(id: int) -> void:
 	modules[id] += 1
+	if id==Chip.TOKEN:
+		reroll_cost = maxi(0,reroll_cost-3)
 	if id == 3:
 		max_hp += 3
 		hp += 3
@@ -281,6 +295,10 @@ func allowed(mod: int) -> bool:
 func requirement(mod: int) -> String:
 	if mod < 0 or mod >= MODS.size() or (LIMITS[mod] > 0 and modules[mod] >= LIMITS[mod]):
 		return "已达上限"
+	if mod in [Chip.TOKEN,Chip.ABACUS] and final_wave:
+		return "终战后不再进店"
+	if mod==Chip.THREAD and not guns.any(func(g): return g.kind!=guns[0].kind):
+		return "需装备两种不同武器"
 	if (mod == 5 or mod == 10) and not EXPLOSIVES.any(has_weapon):
 		return "需装备爆破武器"
 	if mod == 8 and not (has_weapon(Gun.FROST) or has_weapon(Gun.SPIRE) or has_weapon(Gun.HOOK,2)):
@@ -294,7 +312,7 @@ func open_shop() -> void:
 	hp = mini(hp + 3 + modules[6], max_hp)
 	var first := offers.is_empty()
 	coins += 12 if first else 8
-	reroll_cost = 3
+	reroll_cost = 3-3*modules[Chip.TOKEN]
 	if first:
 		offers.resize(GUN_SLOTS+1)
 		offers.fill(-1)
@@ -418,6 +436,7 @@ func _remember() -> void:
 	for gun in guns:
 		ranks.append(gun.rank)
 	undo_state = {"hp":hp, "max_hp":max_hp, "guns":guns.duplicate(), "ranks":ranks, "mod_buys":mod_buys,
+		"refresh":reroll_cost,
 		"modules":modules.duplicate(), "coins":coins, "offers":offers.duplicate(), "locked":locked.duplicate()}
 
 func undo() -> bool:
@@ -432,6 +451,7 @@ func undo() -> bool:
 		guns[i].rank = undo_state.ranks[i]
 	modules = undo_state.modules
 	mod_buys = undo_state.mod_buys
+	reroll_cost = undo_state.refresh
 	hp = undo_state.hp
 	max_hp = undo_state.max_hp
 	coins = undo_state.coins

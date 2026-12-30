@@ -19,9 +19,7 @@ const TONES := Catalog.TONES
 const VIEW := Rect2(0,0,1920,1080)
 const NIGHT := preload("night.png")
 const CLERK := preload("clerk.png")
-const HUES := [Color("ff9526"),Color("fb5787"),Color("fa6159"),Color("58b9ff"),
-	Color("ff4d52"),Color("ff8227"),Color("2fe6fc"),Color("40ffc2"),
-	Color("59d8ff"),Color("ad93ff"),Color("ff892e"),Color("ff5c4a")]
+const HUES := Catalog.Upgrades.HUES
 const BRASS := Color("b47830")
 const EDGE := Color("52837c")
 const ICE := Color("bffff1")

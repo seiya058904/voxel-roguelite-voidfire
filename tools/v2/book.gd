@@ -99,6 +99,8 @@ func _run() -> void:
 				await click("grade",2)
 				await shot("piece%d"%item,15)
 				await click("grade",0)
+			if section==1 and "--part%d"%item in args:
+				await shot("part%d"%item,17)
 			count += 1
 	check(count==World.Build.WEAPONS.size()+World.Build.MODS.size()+World.Encounter.NAMES.size(),"all items reachable")
 	await tap(KEY_ESCAPE)
@@ -109,12 +111,19 @@ func _run() -> void:
 	var b := w.gear
 	w.phase = World.Phase.CHOICE
 	b.choices.assign([6,1,4])
+	check_text()
+	if "--mix" in args:
+		b.choices.assign([World.Chip.SKATES,World.Chip.GOURD,World.Chip.LION])
+		b.hp = 4
 	u.changed()
 	await shot("choice",35)
 	w.phase = World.Phase.SHOP
 	b.coins = 51
 	b.open_shop()
 	b.offers.assign([8,0,2,World.Build.WEAPONS.size()+2])
+	if "--mix" in args:
+		b.offers.assign([28,0,29,World.Build.WEAPONS.size()+World.Chip.TOKEN])
+		b.choices.clear()
 	u.changed()
 	u.keyboard = "buy0"
 	await shot("shop",36)
@@ -126,6 +135,12 @@ func _run() -> void:
 	app.act("pause")
 	b.modules.fill(1)
 	await shot("pause",10)
+	if World.Build.MODS.size()>16:
+		await click("details",1)
+		check(u.detail_page==1,"pause second page")
+		await click("review",World.Chip.HEART)
+		check(u.part_detail==World.Chip.HEART,"review installed module")
+		if "--mix" in args: await shot("page_two",16)
 	app.act("pause")
 	for id in World.Build.WEAPONS:
 		b.record_damage(id,3000.0/(id+1))
@@ -146,3 +161,25 @@ func _run() -> void:
 	silhouette("happy")
 	print("CODEX ", "PASS" if not rc else "FAIL"," previews=",count)
 	quit(rc)
+
+func check_text() -> void:
+	var u := app.ui
+	var b := app.w.gear
+	var catalog := World.Build
+	var width := 0.0
+	for subject in [catalog.WEAPONS.values(),catalog.MODS]:
+		for info in subject:
+			var px := u.font.get_string_size(info[1],HORIZONTAL_ALIGNMENT_LEFT,-1,21).x
+			check(px<=399,"shop copy %s %.1f"%[info[0],px])
+			width = maxf(width,px)
+	for id in catalog.MODS.size():
+		var label: String = u.Advice.label(b,id)
+		var before: String = u.Advice.stat(b,id,false)
+		var after: String = u.Advice.stat(b,id,true)
+		var note: String = catalog.Upgrades.NOTES.get(id,b.requirement(id))
+		var detail := "%s  %s → %s" % [label,before,after]
+		var px := 18 if detail.length()>19 else 20
+		check(u.font.get_string_size(detail,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x<=340,"offer stat "+detail)
+		check(u.font.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x<=725,"library note "+note)
+		check(u.font.get_string_size(catalog.MODS[id][1],HORIZONTAL_ALIGNMENT_LEFT,-1,23).x<=443,"choice "+str(id))
+	print("Maximum shelf copy ",width)

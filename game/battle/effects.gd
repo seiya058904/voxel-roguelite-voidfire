@@ -5,6 +5,7 @@ const World := preload("world.gd")
 const Kinetic := preload("kinetic_fx.gd")
 const Energy := preload("energy_fx.gd")
 const Device := preload("device_fx.gd")
+const Boost := preload("boost_fx.gd")
 const Kit := preload("res://art/kit.gd")
 const MAX_CUBES := 6300
 const MAX_LIGHTS := 1000
@@ -235,6 +236,9 @@ func _sparks(p: Vector3, bias: Vector3, n: int, speed: float, c: Color) -> void:
 		_debris(p,v,rng.randf_range(0.046,0.094),c,rng.randf_range(0.127,0.259),17.0,true)
 
 func emit(key: String, a: Vector3, b: Vector3, power: float, rank := 0) -> void:
+	if Boost.LIFE.has(key):
+		Boost.emit(self,key,a,b,power)
+		return
 	if Device.LIFE.has(key):
 		Device.emit(self,key,a,b,power,rank)
 		return
@@ -711,7 +715,9 @@ func _draw_pulse(q: Pulse) -> void:
 		"pickup":
 			_pool_light(q.a,1.65+0.91*t,JADE,q.power*(1.0-t))
 		_:
-			if Device.LIFE.has(q.kind):
+			if Boost.LIFE.has(q.kind):
+				Boost.draw(self,q,t)
+			elif Device.LIFE.has(q.kind):
 				Device.draw(self,q,t)
 			elif Energy.LIFE.has(q.kind):
 				Energy.draw(self,q,t)
@@ -832,6 +838,7 @@ func draw_frame(w: World, dt: float) -> void:
 	Kinetic.held(self,w.arsenal.kinetics.active)
 	Energy.held(self,w.arsenal.elements)
 	Device.held(self,w.arsenal.devices)
+	Boost.held(self,w)
 	for e in w.enemies:
 		if e.age < 0.48:
 			_ring(e.p + Vector3.UP * 0.041,World.RADIUS[e.kind]*(1.65-e.age),Color(0.98,0.06,0.26,0.4),0.056,12)

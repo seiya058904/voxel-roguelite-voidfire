@@ -19,7 +19,6 @@ var recent: Array[Dictionary] = []
 var pickup_count := 0
 var pickup_time := 0.0
 var shown_coins := 0
-var previous_hp := 0
 var tray_offset := 0.0
 var lion_offset := 0.0
 signal command(key: String, n: int)
@@ -367,7 +366,7 @@ func _library() -> void:
 		action_text = info[1]
 		var limit: int = Build.LIMITS[subject]
 		stats = [["叠加上限",str(limit) if limit else "不限"],["基础售价",str(info[2])],["后续涨价","+%d"%Build.MOD_INCREMENT]]
-		notes = basis_gear.requirement(subject)
+		notes = Build.Upgrades.NOTES.get(subject,basis_gear.requirement(subject))
 		if notes.is_empty():
 			notes = "升级时可选，也可在商店购买"
 	else:

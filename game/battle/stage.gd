@@ -278,8 +278,8 @@ func update(dt: float) -> void:
 		market.sunset(3,w.final_clock)
 	elif w.boss and w.boss.kind==World.Encounter.FINAL:
 		market.sunset(w.boss.tier,dt)
-	var run := clampf(w.velocity.length()/w.gear.speed(),0,1)
-	run_time += dt * lerpf(0.63,1.67*w.gear.speed()/7.125,run)
+	var run := clampf(w.velocity.length()/w.speed(),0,1)
+	run_time += dt * lerpf(0.63,1.67*w.speed()/7.125,run)
 	# Interpolate from the previous fixed step without changing shots or AI.
 	if last_step != w.elapsed:
 		rack_origin = w.player-w.velocity*clampf(w.elapsed-last_step,0.0,1.0/60.0) if last_step>=0 else w.player

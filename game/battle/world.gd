@@ -1,6 +1,8 @@
 extends RefCounted
 ## Fixed-step combat simulation. All gameplay positions are on the XZ plane.
 const Build := preload("build.gd")
+const Chip := Build.Chip
+const Boosts := preload("boosts.gd")
 enum Phase { FIGHT, CHOICE, SHOP, CLEARED, LOST }
 enum Act { WALK, WIND, DASH, RECOVER }
 const Arsenal := preload("arsenal.gd")
@@ -52,6 +54,7 @@ class Enemy:
 	var etched := 0.0
 	var scald := 0.0
 	var recorded := 0.0
+	var last_gun := -1
 	var lift := 0.0
 	var lift_v := 0.0
 	func center() -> Vector3:
@@ -75,6 +78,7 @@ class Cell:
 	var age := 0.0
 
 var arsenal := Arsenal.new()
+var boosts := Boosts.new()
 var pending: Array[Vector3] = []
 var holes := PackedInt32Array()
 var links := PackedInt32Array()
@@ -127,6 +131,8 @@ func set_phase(mode: int) -> void:
 
 func start_wave() -> void:
 	gear.undo_state.clear()
+	gear.final_wave = wave==DURATION.size()-1
+	boosts.enter()
 	wave_kills = 0
 	arsenal.reset()
 	pending.clear()
@@ -283,18 +289,33 @@ func _spawn(dt: float) -> void:
 func _hurt(n: int, p: Vector3, source: int) -> void:
 	if invincible > 0.0 or gear.hp <= 0:
 		return
+	if boosts.absorb(self,p):
+		return
 	last_hit = source
 	gear.hp = maxi(0,gear.hp-n)
 	invincible = 0.85
 	hit_flash = 1.0
 	velocity += Vector3(p.x,0,p.z).direction_to(player) * 4
 	fx.emit("hurt",player,p,n)
+	boosts.respond(self)
 
-func _hit(e: Enemy, raw: float, dir: Vector3, force: float, weapon: int) -> void:
-	if e.hp <= 0:
+func speed() -> float:
+	return gear.speed()*(1.18 if boosts.gust>0 else 1.0)
+
+func chance() -> float:
+	return minf(1.0,gear.crit_rate()+(0.35 if boosts.sprint>0 else 0.0))
+
+func interval(g: Build.Mount) -> float:
+	return maxf(1.0/60.0,gear.interval(g)/boosts.tempo())
+
+func _hit(e: Enemy, raw: float, dir: Vector3, force: float, weapon: int, secondary := false) -> void:
+	if e.hp<=0 or raw<=0 or Encounter.damage_cap(e)<=0:
 		return
-	var crit := rng.randf() < gear.crit_rate()
-	var power := raw * gear.impact_bonus(e.frozen>0,player.distance_squared_to(e.p))
+	var crit := not secondary and boosts.roll(rng.randf()<chance(),gear.modules[Chip.DIE]>0)
+	var d2 := player.distance_squared_to(e.p)
+	var power := raw * gear.impact_bonus(e.frozen>0,d2)
+	if not secondary:
+		power = boosts.amplify(self,e,power,d2,weapon)
 	if e.etched>0 and weapon!=Build.Gun.DEW:
 		power *= 1.15
 	if e.guard > 0:
@@ -321,6 +342,7 @@ func _hit(e: Enemy, raw: float, dir: Vector3, force: float, weapon: int) -> void
 			boss = null
 			if e.kind == Encounter.FINAL:
 				final_clock = 0
+		boosts.finish(self,e,crit,weapon,secondary)
 
 func _reward(e: Enemy) -> void:
 	# Tokens refill with the wave clock. Banked rewards catch up on later kills.
@@ -381,6 +403,12 @@ func anchor(i: int) -> Vector3:
 	var spread := count >= 5
 	return player + Vector3(cos(a)*(2.52 if spread else 2.1),1.08+sin(3.6*elapsed+2.0*i)*0.102,sin(a)*(2.82 if spread else 2.16))
 
+func orb_motion(origin: Vector3,at: Vector3,v: Vector3,dt: float) -> Vector3:
+	var motion := v*dt
+	if gear.modules[Chip.PENDULUM] and origin.distance_squared_to(at)<=16.0:
+		motion *= 0.65
+	return motion
+
 func _hostiles(dt: float) -> void:
 	for i in range(orbs.size()-1,-1,-1):
 		var o := orbs[i]
@@ -388,7 +416,7 @@ func _hostiles(dt: float) -> void:
 			continue
 		var prev := Vector3(o.p.x,0,o.p.z)
 		o.time += dt
-		o.p += o.v*dt
+		o.p += orb_motion(prev,player,o.v,dt)
 		o.p.y = move_toward(o.p.y,0.76,dt*1.5)
 		var end := Vector3(o.p.x,0,o.p.z)
 		var at := prev if prev.is_equal_approx(end) else Geometry3D.get_closest_point_to_segment(player,prev,end)
@@ -419,8 +447,14 @@ func _pickups(dt: float) -> void:
 func collect_cell(index: int) -> void:
 	var c := cells[index]
 	cells.remove_at(index)
+	var income := gear.coins
+	var health := gear.hp
 	gear.collect(c.amount)
-	fx.emit("pickup",player,c.p,c.amount)
+	if gear.modules[Chip.SWALLOW]:
+		boosts.gust = 1.0
+	if gear.hp>health:
+		fx.emit("mend",player,player,gear.hp-health)
+	fx.emit("pickup",player,c.p,gear.coins-income)
 
 static func steer(current: Vector3, input: Vector3, speed: float, dt: float) -> Vector3:
 	var force := 95.0 if input.is_zero_approx() else (120.0 if input.dot(current)<0 else ACCELERATION)
@@ -446,12 +480,14 @@ func step(dt: float, input: Vector3) -> void:
 	elapsed += dt
 	invincible -= dt
 	hit_flash = maxf(0,hit_flash-dt*4.0)
-	velocity = steer(velocity,input,gear.speed(),dt)
+	var from := player
+	velocity = steer(velocity,input,speed(),dt)
 	velocity.y = 0
 	player = (player+velocity*dt).clamp(-LIMIT,LIMIT)
 	velocity = wall_slide(player,velocity)
 	if input.length_squared()>0.02:
 		facing = input.normalized()
+	boosts.tick(self,dt,from.distance_to(player))
 	if remaining()>0:
 		_spawn(dt)
 	_separate()

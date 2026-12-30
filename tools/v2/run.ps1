@@ -42,7 +42,7 @@ $oldProfile = $env:APPDATA
 $oldTarget = $env:VOIDFIRE_REVIEW
 # Scene photographs can share the isolated development shader cache. Profiling
 # and release executables always start with an independent profile.
-$shared = (!$Fresh -and !$Package -and ($Script -like 'tools/v2/*.gd' -or $Script -eq 'tools/portraits.gd') -and $Script -notmatch 'tour|perf|burn|bench')
+$shared = (!$Fresh -and !$Package -and ($Script -like 'tools/v2/*.gd' -or $Script -in @('tools/portraits.gd','tools/mod_icons.gd')) -and $Script -notmatch 'tour|perf|burn|bench')
 $profile = if ($shared) { "$work/review-cache" } else { "$dir/profile" }
 $timer = [Diagnostics.Stopwatch]::StartNew()
 try {

@@ -2,6 +2,7 @@ extends RefCounted
 ## Context-sensitive hints. All queries are read-only and never consume a run's RNG.
 const World := preload("res://battle/world.gd")
 const Build := preload("res://battle/build.gd")
+const Chip := Build.Chip
 const HAZARDS := World.Encounter.NAMES
 const HINTS := World.Encounter.HINTS
 
@@ -27,9 +28,31 @@ static func stat(b: Build, id: int, after: bool) -> String:
 				return "%.2f m" % (b.storm_width(extra)*2.0)
 			return "%d%%" % roundi(b.arc_retention(extra)*100)
 		10: return "%d%%" % (40*(b.modules[10]+step))
-		_: return "+%d%%" % (40*(b.modules[11]+step))
+		11: return "+%d%%" % (40*(b.modules[11]+step))
+	# Choice previews use the new level. During a purchase the level is unchanged.
+	var enabled := b.modules[id]>0 or after
+	var level := b.level+int(b.choices.has(id) and after)
+	match id:
+		Chip.TOKEN: return "免费" if enabled else "3 枚"
+		Chip.ABACUS,Chip.HEART: return "+1" if enabled else "0"
+		Chip.GOURD: return "+3" if enabled else "0"
+		Chip.PARASOL: return "1 次" if enabled else "0 次"
+		Chip.LION: return "1 秒" if enabled else "0 秒"
+		Chip.SKATES: return "%d%%" % mini(100,roundi(b.crit_rate()*100)+35*int(enabled))
+		Chip.TRIPOD: return "+32%" if enabled else "0%"
+		Chip.SWALLOW: return "%.2f m/s" % (b.speed()*(1.18 if enabled else 1.0))
+		Chip.QUIVER: return "%.1f" % Build.Upgrades.arrow(level) if enabled else "0"
+		Chip.DIE: return "第 5 击" if enabled else "无"
+		Chip.DRUM: return "+45%" if enabled else "0%"
+		Chip.SPYGLASS: return "200%" if enabled else "100%"
+		Chip.SICKLE: return "25%" if enabled else "0%"
+		Chip.THREAD: return "+27%" if enabled else "0%"
+		Chip.DRILL: return "+18%" if enabled else "0%"
+		Chip.FESTIVAL: return "%.1f" % Build.Upgrades.firework(level) if enabled else "0"
+		Chip.PENDULUM: return "65%" if enabled else "100%"
+	return ""
 
-const STATS := ["理论频率","各枪首击之和","拾取半径","生命","暴击率","爆炸半径","移速","每 12 组回复","冻结增伤","每跳保留","余震威力","近身增伤"]
+const STATS := Build.Upgrades.STATS
 static func label(b: Build, id: int) -> String:
 	if id==9 and b.has_weapon(Build.Gun.THUNDER) and not b.has_weapon(Build.Gun.ARC):
 		return "雷网宽度"
@@ -42,6 +65,34 @@ static func reason(w: World, id: int) -> String:
 			return "低生命 · 立即修复"
 		if id == 7:
 			return "低生命 · 持续回复"
+		if id==Chip.GOURD:
+			return "低生命 · 紧急治疗"
+		if id==Chip.PARASOL:
+			return "抵挡一次伤害"
+	match id:
+		Chip.TOKEN:
+			if w.wave<6: return "多刷新，找同款"
+		Chip.ABACUS:
+			if w.wave<5: return "积攒电池"
+		Chip.LION:
+			if b.modules[Chip.SHATTER]: return "受伤后冻住反击"
+		Chip.HEART,Chip.SKATES:
+			if b.modules[Chip.JETS] or b.modules[Chip.SWALLOW]:
+				return "走位回血" if id==Chip.HEART else "移动攒暴击"
+		Chip.SWALLOW:
+			if b.modules[Chip.MAGNET]: return "磁吸加速"
+		Chip.DIE:
+			if b.modules[Chip.FESTIVAL]: return "暴击引燃花火"
+		Chip.SPYGLASS:
+			if b.has_weapon(Build.Gun.RAIL) or b.has_weapon(Build.Gun.BOW): return "远程贯穿"
+		Chip.THREAD:
+			if b.guns.size()>=3: return "多枪集火"
+		Chip.DRILL:
+			if w.boss or w.wave>=6: return "突破重甲"
+		Chip.FESTIVAL:
+			if b.modules[Chip.SCOPE] or b.modules[Chip.DIE]: return "暴击清场"
+		Chip.PENDULUM:
+			if w.orbs.size()>3: return "减速躲避飞弹"
 	if id in [5,10] and b.allowed(id):
 		return "扩大爆破范围" if id==5 else "爆破追加余震"
 	if id == 8 and b.allowed(id):
@@ -67,8 +118,11 @@ static func reason(w: World, id: int) -> String:
 	return ""
 
 static func suggested(w: World) -> int:
-	for id in [3,7,8,9,10,11,5,6,2,0,1,4]:
+	for id in [3,Chip.GOURD,7,Chip.PARASOL,8,9,10,11,5,6,2,0,1,4]:
 		if w.gear.choices.has(id) and not reason(w,id).is_empty():
+			return id
+	for id in w.gear.choices:
+		if not reason(w,id).is_empty():
 			return id
 	return -1
 
@@ -85,7 +139,8 @@ static func escape(w: World) -> Vector3:
 			danger = e
 	if not danger:
 		return Vector3.ZERO
-	var speed := w.gear.speed()
+	var speed := w.speed()
+	var base := w.gear.speed()
 	var dt := 1.0/60.0
 	var steps := floori(danger.delay*(1-danger.wind)/dt)
 	var duration := steps*dt
@@ -101,14 +156,18 @@ static func escape(w: World) -> Vector3:
 		var velocity := w.velocity
 		var at := w.player
 		var blocked := false
+		var positions := PackedVector3Array()
+		for orb in crossing:
+			positions.append(Vector3(orb.p.x,0,orb.p.z))
 		for tick in steps:
-			velocity = World.steer(velocity,dir,speed,dt)
+			velocity = World.steer(velocity,dir,speed if tick*dt<w.boosts.gust else base,dt)
 			at = (at+velocity*dt).clamp(-World.LIMIT,World.LIMIT)
 			velocity = World.wall_slide(at,velocity)
 			# The game advances the player first, then sweeps each hostile orb.
-			for orb in crossing:
-				var a := Vector3(orb.p.x,0,orb.p.z)+orb.v*(dt*tick)
-				var b := a+orb.v*dt
+			for j in crossing.size():
+				var a := positions[j]
+				var b := a+w.orb_motion(a,at,crossing[j].v,dt)
+				positions[j] = b
 				var nearest := a if a.is_equal_approx(b) else Geometry3D.get_closest_point_to_segment(at,a,b)
 				if at.distance_to(nearest)<World.PLAYER_R+World.Encounter.SHOT_RADIUS+0.09:
 					blocked = true
@@ -129,8 +188,8 @@ static func escape(w: World) -> Vector3:
 				break
 		if not safe:
 			continue
-		for orb in w.orbs:
-			if orb.hostile and at.distance_to(Vector3(orb.p.x,0,orb.p.z)+orb.v*duration) < 0.82:
+		for point in positions:
+			if at.distance_to(point)<0.82:
 				safe = false
 				break
 		var score := gap+dir.dot(w.velocity.normalized())*0.36

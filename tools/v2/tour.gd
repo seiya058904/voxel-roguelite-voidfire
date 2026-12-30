@@ -45,11 +45,19 @@ func _run() -> void:
 	var sites: Array[int] = []
 	var duration := 12.0
 	var rack := PackedInt32Array()
+	var parts := PackedInt32Array()
 	var wave := 12
 	for arg in args:
 		if arg.is_valid_int(): sites.append(int(arg))
 		if arg.begins_with("--duration="): duration = float(arg.get_slice("=",1))
 		if arg.begins_with("--wave="): wave = int(arg.get_slice("=",1))-1
+		if arg.begins_with("--parts="):
+			for piece in arg.get_slice("=",1).split(","):
+				if not piece.is_valid_int() or int(piece)<0 or int(piece)>=World.Build.MODS.size():
+					push_error("Unregistered module "+piece)
+					quit(1)
+					return
+				parts.append(int(piece))
 		if arg.begins_with("--rack="):
 			for part in arg.get_slice("=",1).split(","):
 				if not part.is_valid_int() or not World.Build.WEAPONS.has(int(part)):
@@ -75,16 +83,22 @@ func _run() -> void:
 		var world := app.w
 		if not rack.is_empty():
 			# Deliberately specified late-game fixture. Level and modules start
-			# at default values, all subsequent choices use normal pilot logic.
+			# at defaults unless explicitly passed. Subsequent choices use the normal pilot.
 			world.gear.guns.clear()
 			for kind in rack:
 				var g := World.Build.Mount.new(kind)
 				g.rank = World.Build.MAX_RANK
 				world.gear.guns.append(g)
 			world.wave = wave
+			for id in parts:
+				if not world.gear.allowed(id):
+					push_error("Unavailable module "+str(id))
+					quit(1)
+					return
+				world.gear._install(id)
 			world.start_wave()
 			app.field.attach(world)
-			print("FIXTURE wave=",wave+1," rank=III rack=",rack," seed=",world.seed_value)
+			print("FIXTURE wave=",wave+1," rank=III rack=",rack," parts=",parts," seed=",world.seed_value)
 		while world.time<duration:
 			await process_frame
 			var now := Time.get_ticks_usec()
