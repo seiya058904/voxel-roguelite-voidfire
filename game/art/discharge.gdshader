@@ -191,15 +191,22 @@ void fragment() {
 			light *= smoothstep(0.09,0.35,r)*(1.0-smoothstep(0.53,1.0,r))*
 				(0.16+twist*1.68*grainy+crest*0.57);
 		} else {
-			float r = sqrt(d2);
+			// MSAA helper lanes can cross primitives at the quad diagonal.
+			// A bad derivative must never turn the entire seam into an edge.
+			float r = 1.17*sqrt(d2);
 			float wave = 1.0 - (1.0 - t) * (1.0 - t);
 			float delta = r - wave;
-			float aa = 0.55 * fwidth(r);
-			float width = 0.007 + 0.018 * (1.0 - t);
-			float rim = 1.0 - smoothstep(width - aa, width + aa, abs(delta));
-			float glow = exp(-71.0 * delta * delta);
-			float wash = exp(-3.1 * d2 - 4.0 * t);
-			light *= 1.92 * rim + texture_light * (glow * 0.42 + wash * 0.72);
+			float aa = clamp(0.55*fwidth(r),0.001,0.036);
+			float bearing = atan(p.y,p.x+0.00001);
+			float stroke = fract(bearing*1.4323945+0.29*t);
+			float joint = smoothstep(0.013,0.063,stroke)*(1.0-smoothstep(0.86,1.0,stroke));
+			float width = 0.006+0.029*(1.0-t)*joint;
+			float rim = 1.0 - smoothstep(width-aa,width+aa,abs(delta));
+			float rim2 = 1.0-smoothstep(0.006-aa,0.006+aa,abs(delta-0.078*wave));
+			float glow = exp(-83.0 * delta * delta);
+			float wash = exp(-3.1 * r * r - 4.0 * t);
+			light *= rim*(1.34+1.56*joint)+rim2*(1.0-joint)*1.69+texture_light*(glow*0.55+wash*0.72);
+			light *= 1.0-smoothstep(1.09,1.16,r);
 		}
 	}
 	ALBEDO = light;

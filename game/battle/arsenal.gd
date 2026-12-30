@@ -38,10 +38,15 @@ var refresh := PackedFloat32Array()
 # shell travel time remain available independently to the sound and VFX code.
 var firing_rank := 0
 var firing_mount: Build.Mount
+# A delayed blast can arrive long after a different mount has fired.
+var burst_source := -1
+var burst_echo := false
 
 func reset() -> void:
 	firing_mount = null
 	firing_rank = 0
+	burst_source = -1
+	burst_echo = false
 	pulses.clear()
 	kinetics.reset()
 	elements.reset()
@@ -289,7 +294,13 @@ func _explode(w, kind: int, p: Vector3, damage: float, radius: float, echo := fa
 		if e.hp>0 and e.p.distance_to(at) < radius + w.RADIUS[e.kind]:
 			hits += 1
 			w._hit(e,damage,at.direction_to(e.p),4.5,kind)
+	var previous := burst_source
+	var repeat := burst_echo
+	burst_source = kind
+	burst_echo = echo
 	w.fx.emit("burst",p,Vector3.UP,radius)
+	burst_source = previous
+	burst_echo = repeat
 	if not echo:
 		links.blast(w,kind,at,damage,radius,hits)
 	if not echo and w.gear.modules[10]:

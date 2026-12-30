@@ -2,6 +2,11 @@ extends Node3D
 ## Bounded batches. Solids write depth, pickup meshes keep the lightning
 ## emblem legible, and soft light blends underneath hostile warning decals.
 const World := preload("world.gd")
+const Combustion := preload("res://art/combustion.gd")
+const Form := Combustion.Form
+const Gun := World.Build.Gun
+const CROWNS := {Gun.ROCKET:Form.LOTUS,Gun.MORTAR:Form.FLUE,Gun.FUSE:Form.SQUIB,
+	Gun.CLUSTER:Form.CLUSTER,Gun.MINE:Form.MINE}
 const Ammunition := preload("res://art/munitions.gd")
 const MAX_IN_FLIGHT := 96
 const Gunfire := preload("gunfire.gd")
@@ -99,6 +104,7 @@ var spare_pulses: Array[Pulse] = []
 var ring_frames: Dictionary = {}
 var rng := RandomNumberGenerator.new()
 var brush := Brush.new()
+var fire := Combustion.new()
 var batch := MultiMesh.new()
 var missiles := MultiMesh.new()
 var shells := MultiMesh.new()
@@ -122,9 +128,11 @@ var soft := ShaderMaterial.new()
 func _init() -> void:
 	# A probe may replace the effects node before it enters the tree.
 	add_child(brush)
+	add_child(fire)
 
 func _ready() -> void:
 	rng.seed = 1677
+	fire.setup(MAX_PULSES)
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://art/pulse.gdshader")
 	_pool(batch, BoxMesh.new(), mat, MAX_CUBES)
@@ -176,6 +184,7 @@ func _battery_mesh() -> ArrayMesh:
 
 func reset() -> void:
 	brush.clear()
+	fire.clear()
 	spare_particles.append_array(particles)
 	for q in pulses: q.mount = null
 	spare_pulses.append_array(pulses)
@@ -288,7 +297,8 @@ func _sparks(p: Vector3, bias: Vector3, n: int, speed: float, c: Color) -> void:
 		v = (bias+v).normalized()*speed*rng.randf_range(0.59,1.25)
 		_debris(p,v,rng.randf_range(0.046,0.094),c,rng.randf_range(0.127,0.259),17.0,true)
 
-func emit(key: String, a: Vector3, b: Vector3, power: float, rank := 0, boss := -1) -> void:
+func emit(key: String, a: Vector3, b: Vector3, power: float, rank := 0, boss := -1,
+		source := -1, echo := false) -> void:
 	if Regents.LIFE.has(key):
 		Regents.emit(self,key,a,b,power)
 		return
@@ -333,7 +343,7 @@ func emit(key: String, a: Vector3, b: Vector3, power: float, rank := 0, boss := 
 			var crit := key == "critical"
 			var force := 0.38 + 0.24 * smoothstep(4.0,33.0,power)
 			_sparks(a,b*0.48,7 if crit else 4,6.8 if crit else 5.7,HONEY)
-			_pulse("impact",a,b,0.143 if crit else 0.101,force*(1.48 if crit else 1.0),int(crit))
+			_pulse("impact",a,b,0.233 if crit else 0.101,force*(1.48 if crit else 1.0),int(crit))
 		"break":
 			var is_boss := World.Encounter.is_elite(int(power))
 			var paint: Color = FRAGMENTS[int(power)]
@@ -349,7 +359,7 @@ func emit(key: String, a: Vector3, b: Vector3, power: float, rank := 0, boss := 
 				_sparks(a,b*1.39,8,9.0,WHITE)
 			_illuminate(a,FLAME,3 if is_boss else 0.9,2.35)
 			if is_boss:
-				_pulse("burst",a,b,0.52,3.8)
+				_pulse("burst",a,b,0.723,3.8,Form.PYRE)
 				shake = 0.19
 				_pulse("nova",a,b,1.04,7.0 if World.Encounter.is_boss(int(power)) else 4.0)
 				if Regents.COURT.has(int(power)):
@@ -360,7 +370,8 @@ func emit(key: String, a: Vector3, b: Vector3, power: float, rank := 0, boss := 
 				_sparks(a,b,63,16.0,HONEY)
 				_spray(a,Vector3.UP*4,27,Color(0.16,0.07,0.12,0),true)
 		"burst","slam":
-			_pulse(key,a,b,0.425 if key == "burst" else 0.345,power)
+			_pulse(key,a,b,(0.589 if echo else 0.651) if key=="burst" else 0.345,power,CROWNS.get(source,Form.FLUE))
+			pulses.back().trigger = int(echo)
 			_illuminate(a,FLAME,5.2,4.35)
 			_sparks(a,Vector3.ZERO,18,10.0,FLAME)
 			_spray(a,Vector3.UP,9,HONEY)
@@ -418,6 +429,8 @@ func _cube(pos: Vector3, size: Vector3, color: Color, axes := Basis.IDENTITY) ->
 func _light(p: Vector3, axes: Basis, size: Vector2, color: Color, energy: float, shape: Profile, phase := 0.0, inner := 0.0) -> void:
 	if glints >= MAX_LIGHTS or energy <= 0.01:
 		return
+	# Leave transparent bleed around the pressure front at its full radius.
+	if shape==Profile.BLAST: size *= 1.17
 	var plane := axes.scaled_local(Vector3(size.x,size.y,1))
 	glow.set_instance_transform(glints,Transform3D(plane,p))
 	glow.set_instance_color(glints,Color(color,energy))
@@ -549,33 +562,31 @@ func _discharge(q: Pulse, t: float) -> void:
 
 func _blast(q: Pulse, t: float) -> void:
 	var base := Vector3(q.a.x,0.03,q.a.z)
-	var slam := q.kind == "slam"
+	var slam := q.kind=="slam"
 	var tint := RED if slam else FLAME
-	var fade := 1.0-t
-	_light(base,GROUND,Vector2.ONE*(q.power*2.0),tint,1.0-smoothstep(0.12,1,t),Profile.BLAST,t)
-	_light(q.a,face,Vector2.ONE*(3.38+t*1.93),tint,fade*fade,Profile.FLASH)
-	if not slam and t<0.53:
+	# Damage range and timing of the ground signal stay independent of smoke.
+	var u := t if slam else minf(1.0,t*q.full/(0.52 if q.rank==Form.PYRE else 0.425))
+	var fade := 1.0-u
+	_light(base,GROUND,Vector2.ONE*(q.power*2.0),tint,1.0-smoothstep(0.12,1,u),Profile.BLAST,u)
+	_light(q.a,face,Vector2.ONE*(3.38+u*1.93),tint,fade*fade*(1.0 if slam else 0.47),Profile.FLASH)
+	if slam: return
+	var echo := q.trigger!=0
+	var size := minf(q.power*0.78,2.41)*(0.73 if echo else 1.0)
+	var at := q.a+Vector3.UP*maxf(0.0,0.35-q.a.y)
+	fire.crown(at,face,size,t,q.rank,echo)
+	if u<0.59:
+		var fan := q.rank in [Form.LOTUS,Form.SQUIB]
 		for i in 12:
-			var rot := Basis(Vector3.UP,i*2.39996)
-			var tip := base+rot.z*q.power*(0.3+0.78*t)+Vector3.UP*t*(1.5+1.3*absf(sin(i*0.7)))
-			_line(tip-rot.z*q.power*0.27*fade,tip,0.074*fade,HONEY)
-			_light(tip,face,Vector2.ONE*0.86,FLAME,fade*0.63,Profile.HALO)
-	if slam:
-		return
-	# Short flare, then independently tumbling, cooling voxel fireballs.
-	var count_petals := 5 if low else 8
-	for i in count_petals:
-		var angle := i*2.39996
-		var outward := Vector3(cos(angle),0,sin(angle))
-		var radius := minf(q.power*0.62,1.61)*(0.62+0.38*absf(sin(angle*3)))
-		var at := q.a+outward*radius*(1.0-fade*fade*fade)
-		at.y += (1.53+1.13*cos(i*2.6))*t - 1.31*t*t
-		var size := (0.373+0.257*absf(cos(angle)))*fade*(0.44+0.56*smoothstep(0,0.16,t))
-		var tone := WHITE.lerp(FLAME,smoothstep(0.0,0.24,t+0.029*(i%4)))
-		tone = tone.lerp(MIST,smoothstep(0.28,0.71,t))
-		_cube(at,Vector3.ONE*size,tone,Basis(outward,angle+t*2.15))
-		if not low and t < 0.59:
-			_light(at,face,Vector2.ONE*1.75,FLAME,fade*0.73,Profile.HALO)
+			var a := i*2.39996
+			var radius := q.power*(0.269+0.934*u)*(0.91+0.139*sin(a*3.0))
+			var away := Vector3(cos(a),0,sin(a))
+			if fan: away *= Vector3(1.27,1.0,0.71)
+			var tip := at+away*radius+Vector3.UP*u*(0.739+(1.07 if fan else 3.97)*absf(sin(i*0.7)))
+			var tail := tip-at.direction_to(tip)*q.power*(0.311+0.133*sin(a))*fade
+			brush.stroke(Mark.SPARK,tail,tip,0.194*fade,HONEY,fade+0.266,t,0.366*sin(a))
+			_light(tip,face,Vector2.ONE*0.863,FLAME,fade*0.59,Profile.HALO)
+			if not low and i<8:
+				_light(at.lerp(tip,0.577),face,Vector2.ONE*1.59,FLAME,fade*fade*0.28,Profile.HALO)
 
 func _ribbon(a: Vector3, b: Vector3, color: Color, width: float, gain: float, phase: float) -> void:
 	var d := a.direction_to(b)
@@ -827,6 +838,7 @@ func _draw_pulse(q: Pulse) -> void:
 			var frame := _shot_axes(q.b)
 			_light(at,frame,Vector2(6.22,4.39)*radius,HONEY,1.0-t,Profile.MUZZLE)
 			if q.rank:
+				fire.crack(at,frame,q.power*(0.78 if q.a.y>1.4 else 1.09),t)
 				var slash := (frame.x+frame.y*0.57)*radius
 				_line(at-slash,at+slash,0.096*(1.0-t),WHITE)
 				_line(at-frame.y*radius*0.69,at+frame.y*radius*0.69,0.079*(1.0-t),HONEY)
@@ -966,6 +978,7 @@ func draw_frame(w: World, dt: float, marker := Vector3.INF) -> void:
 		face = camera.global_basis
 	hero = w.player if marker==Vector3.INF else marker
 	brush.begin(face,hero)
+	fire.begin(hero)
 	soft.set_shader_parameter(&"hero_focus",hero+Vector3.UP*0.91)
 	clock += dt
 	count = 0
@@ -1024,6 +1037,7 @@ func draw_frame(w: World, dt: float, marker := Vector3.INF) -> void:
 	_cells(w)
 	_particles(w,dt)
 	brush.end()
+	fire.end()
 	missiles.visible_instance_count = m_count
 	shells.visible_instance_count = s_count
 	cutters.visible_instance_count = discs
