@@ -11,6 +11,7 @@ const GOLD := Color("ffb638")
 const WOOD := Color("902c23")
 const SILK := Color("e8280a")
 const AMBER := Color("ff961f")
+var moon: MeshInstance3D
 var mass := K.new()
 var glow := K.new()
 var cogs: Array[Node3D] = []
@@ -67,7 +68,7 @@ func build(parent: Node3D, half: Vector2, lights: ShaderMaterial, stalls: RefCou
 			wax.block(Vector3((left+right)*0.5,1.914+y,-2.02),Vector3(right-left,0.094,0.09),Color("df872a"),0.009)
 	for point in [Vector2(0.24,1.87),Vector2(0.61,2.15),Vector2(0.38,2.29)]:
 		wax.block(Vector3(point.x,point.y,-2.01),Vector3(0.113,0.112,0.08),Color("8ff2f5"),0.006,Vector3(0,0,PI/4))
-	var moon := wax.finish(pier,"AmberMoon",Vector3.ZERO,lights)
+	moon = wax.finish(pier,"AmberMoon",Vector3.ZERO,lights)
 	west.add_child(moon.duplicate())
 	var west_dial := dial.duplicate() as Node3D
 	west.add_child(west_dial)

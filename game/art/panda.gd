@@ -19,7 +19,37 @@ var headset: Node3D
 var cloth := ShaderMaterial.new()
 var pads: Array[Node3D] = []
 var wrists: Array[Node3D] = []
+var ears: Array[Node3D] = []
+var brows: Array[Node3D] = []
+var hems: Array[Node3D] = []
+var antenna: Node3D
+var mood: MeshInstance3D
+var cheer: MeshInstance3D
+var kick := Vector2.ZERO
+var kick_velocity := Vector2.ZERO
+var drive := 0.0
+var bank := 0.0
+var shift := 0.0
+var gaze := 0.0
 
+
+func _tailoring() -> void:
+	for s in [-1,1]:
+		var panel := K.new()
+		var seam := K.new()
+		var joint := K.pivot(torso,"CoatTail",Vector3(s*0.39,0.243,-0.141))
+		hems.append(joint)
+		panel.block(Vector3(s*0.123,-0.118,0),Vector3(0.243,0.356,0.843),GARNET,0.045)
+		panel.block(Vector3(s*0.182,-0.132,0),Vector3(0.182,0.344,0.898),SCARLET,0.043)
+		panel.block(Vector3(s*0.067,-0.092,0.461),Vector3(0.403,0.344,0.216),SCARLET,0.045)
+		seam.block(Vector3(s*0.081,-0.251,0.472),Vector3(0.405,0.058,0.239),HONEY,0.013)
+		seam.block(Vector3(-s*0.121,-0.097,0.531),Vector3(0.053,0.316,0.112),HONEY,0.009)
+		seam.block(Vector3(s*0.242,-0.249,-0.025),Vector3(0.071,0.068,0.933),HONEY,0.01)
+		for k in 3:
+			seam.block(Vector3(s*(0.074+0.036*k),-0.169+0.037*k,0.575),
+				Vector3(0.161-0.032*k,0.017,0.016),HONEY,0.004)
+		panel.finish(joint,"Fold")
+		seam.finish(joint,"Brocade")
 
 func _ready() -> void:
 	phase_offset = 0.5 # Start the stride with the far paw leading.
@@ -27,6 +57,7 @@ func _ready() -> void:
 	_jacket()
 	_face()
 	_earpiece()
+	_tailoring()
 	for side in [-1, 1]:
 		_arm(side)
 		_leg(side)
@@ -43,51 +74,67 @@ func _face() -> void:
 	var mask := K.new()
 	var irises := K.new()
 	var pupils := K.new()
-	fur.block(Vector3(0, 0.552, -0.02), Vector3(1.537, 1.072, 1.126), FUR, 0.085, Vector3.ZERO, 0.027)
+	fur.block(Vector3(0, 0.552, -0.02), Vector3(1.537, 1.117, 1.126), FUR, 0.148, Vector3.ZERO, 0.049)
 	fur.block(Vector3(0, 0.238, 0.042), Vector3(1.383, 0.451, 1.078), SNOW, 0.079)
-	fur.block(Vector3(0, 1.147, -0.068), Vector3(0.296, 0.172, 0.308), SNOW, 0.01)
-	fur.block(Vector3(-0.172, 1.093, -0.021), Vector3(0.136, 0.126, 0.218), FUR, 0.008)
 	# Layer the dark eye surrounds and separate brow ridges over the white face.
 	var patch := PackedVector2Array([
 		Vector2(0.118, 0.392), Vector2(0.645, 0.337), Vector2(0.698, 0.38),
-		Vector2(0.698, 0.829), Vector2(0.592, 0.884), Vector2(0.118, 0.666)])
+		Vector2(0.684, 0.746), Vector2(0.574, 0.792), Vector2(0.118, 0.704)])
 	var brow := PackedVector2Array([
-		Vector2(0.114, 0.546), Vector2(0.602, 0.81), Vector2(0.602, 0.97), Vector2(0.114, 0.679)])
+		Vector2(0.136, 0.712), Vector2(0.536, 0.878), Vector2(0.525, 0.974), Vector2(0.137, 0.817)])
 	for s in [1, -1]:
 		fur.block(Vector3(s * 0.749, 0.364, 0.131), Vector3(0.183, 0.435, 0.815), FUR, 0.041)
 		fur.block(Vector3(s * 0.677, 0.241, 0.505), Vector3(0.201, 0.239, 0.246), SNOW, 0.028)
 		fur.block(Vector3(s * 0.475, 0.242, 0.592), Vector3(0.189, 0.063, 0.026), Color("ffc4b5"), 0.023)
+		var outer := K.new()
 		# Stepped ears with a thin shadow line around the inner block.
-		mask.block(Vector3(s * 0.652, 1.14, -0.274), Vector3(0.456, 0.421, 0.285), COAL, 0.013)
-		mask.block(Vector3(s * 0.652, 1.347, -0.274), Vector3(0.287, 0.142, 0.276), SOOT, 0.012)
-		mask.block(Vector3(s * 0.883, 1.155, -0.274), Vector3(0.141, 0.239, 0.273), COAL, 0.01)
-		mask.block(Vector3(s * 0.665, 1.149, -0.129), Vector3(0.263, 0.249, 0.038), SHADOW, 0.036)
-		mask.block(Vector3(s * 0.675, 1.128, -0.108), Vector3(0.179, 0.174, 0.026), SOOT, 0.015)
-		mask.block(Vector3(s * 0.679, 1.151, -0.085), Vector3(0.118, 0.094, 0.029), Color("753643"), 0.014)
-		mask.block(Vector3(s * 0.679, 1.197, -0.077), Vector3(0.064, 0.026, 0.033), Color("b26045"), 0.004)
+		outer.block(Vector3(s * 0.652, 1.14, -0.274), Vector3(0.456, 0.421, 0.285), COAL, 0.013)
+		outer.block(Vector3(s * 0.652, 1.347, -0.274), Vector3(0.287, 0.142, 0.276), SOOT, 0.012)
+		outer.block(Vector3(s * 0.883, 1.155, -0.274), Vector3(0.141, 0.239, 0.273), COAL, 0.01)
+		outer.block(Vector3(s * 0.665, 1.149, -0.129), Vector3(0.263, 0.249, 0.038), SHADOW, 0.036)
+		outer.block(Vector3(s * 0.675, 1.128, -0.108), Vector3(0.179, 0.174, 0.026), SOOT, 0.015)
+		outer.block(Vector3(s * 0.679, 1.151, -0.085), Vector3(0.118, 0.094, 0.029), Color("753643"), 0.014)
+		outer.block(Vector3(s * 0.679, 1.197, -0.077), Vector3(0.064, 0.026, 0.033), Color("b26045"), 0.004)
+		var ear := K.pivot(head,"Ear",Vector3(s*0.631,0.958,-0.284))
+		outer.finish(ear,"Auricle",-ear.position)
+		ears.append(ear)
 		if s < 0:
 			for outline in [patch, brow]:
 				for i in outline.size():
 					outline[i].x *= -1
 				outline.reverse()
 		mask.profile(Vector3(0, 0, 0.579), patch, 0.107, COAL)
-		mask.profile(Vector3(0, 0, 0.674), brow, 0.093, SHADOW)
-		irises.block(Vector3(s * 0.315, 0.009, 0), Vector3(0.224, 0.271, 0.027), JADE, 0.021)
-		pupils.block(Vector3(s * 0.275, 0.007, 0.016), Vector3(0.109, 0.144, 0.024), SHADOW, 0.019)
-		pupils.block(Vector3(s * 0.303, 0.049, 0.033), Vector3(0.046, 0.048, 0.013), SNOW, 0.002)
+		var ridge := K.new()
+		ridge.profile(Vector3(0,0,0.61),brow,0.089,SHADOW,Vector3.ZERO,0.018)
+		var pivot := K.pivot(head,"Brow",Vector3(s*0.33,0.813,0.61))
+		ridge.finish(pivot,"Arch",-pivot.position)
+		brows.append(pivot)
+		irises.block(Vector3(s * 0.337, 0.009, 0), Vector3(0.21, 0.257, 0.027), JADE, 0.021)
+		pupils.block(Vector3(s * 0.319, -0.009, 0.016), Vector3(0.108, 0.168, 0.024), SHADOW, 0.019)
+		pupils.block(Vector3(s * 0.349, 0.051, 0.033), Vector3(0.065, 0.062, 0.013), SNOW, 0.002)
 	# Muzzle, nose and open grin are real depth layers, readable from the side.
-	fur.block(Vector3(0, 0.24, 0.63), Vector3(0.541, 0.439, 0.245), SNOW, 0.068)
-	mask.profile(Vector3(0, 0, 0.781), PackedVector2Array([
+	fur.block(Vector3(0, 0.24, 0.602), Vector3(0.576, 0.439, 0.179), SNOW, 0.09)
+	mask.profile(Vector3(0, 0, 0.732), PackedVector2Array([
 		Vector2(-0.084, 0.334), Vector2(0.089, 0.334), Vector2(0.132, 0.425),
 		Vector2(-0.132, 0.425)]), 0.096, SHADOW)
-	mask.block(Vector3(0, 0.309, 0.767), Vector3(0.037, 0.097, 0.044), SHADOW, 0.003)
+	mask.block(Vector3(0, 0.309, 0.708), Vector3(0.037, 0.097, 0.044), SHADOW, 0.003)
 	var grin := K.new()
 	grin.profile(Vector3.ZERO, PackedVector2Array([
 		Vector2(-0.157, -0.151), Vector2(-0.10,-0.197), Vector2(0.084,-0.197),
 		Vector2(0.142,-0.172), Vector2(0.211,-0.023), Vector2(-0.219,0.01)]), 0.038, SHADOW)
 	grin.block(Vector3(-0.021,-0.148,0.023), Vector3(0.217,0.078,0.019), Color("ff4766"), 0.031)
 	grin.block(Vector3(0.116,-0.046,0.024), Vector3(0.054,0.051,0.026), SNOW, 0.015)
-	smile = grin.finish(head,"Grin",Vector3(0,0.289,0.759))
+	smile = grin.finish(head,"Grin",Vector3(0,0.289,0.702))
+	var ouch := K.new()
+	var smile_eyes := K.new()
+	for s in [-1,1]:
+		for k in [-1,1]:
+			ouch.block(Vector3(s*0.349,k*0.061,0.0),Vector3(0.211,0.053,0.025),FUR,
+				0.011,Vector3(0,0,s*k*0.58))
+			smile_eyes.block(Vector3(s*0.343+k*0.063,0.027,0.0),Vector3(0.066,0.19,0.024),FUR,
+				0.02,Vector3(0,0,k*0.76))
+	mood = ouch.finish(head,"Flinch",Vector3(0,0.546,0.654),K.led(FUR,1.5))
+	cheer = smile_eyes.finish(head,"Delight",Vector3(0,0.536,0.654),K.led(JADE,1.65))
 	fur.finish(head, "Fur")
 	mask.finish(head, "Markings")
 	eyes = K.pivot(head, "Eyes", Vector3(0, 0.546, 0.644))
@@ -99,17 +146,34 @@ func _earpiece() -> void:
 	# A single brass receiver leaves both ear silhouettes intact from above.
 	var shell := K.new()
 	var jade := K.new()
-	var at := Vector3(0.776,0.598,-0.232)
-	shell.wheel(at,0.274,0.116,COAL,SIDE,10)
-	shell.wheel(at + Vector3.RIGHT*0.075,0.231,0.085,BRASS,SIDE,10)
-	shell.wheel(at + Vector3.RIGHT*0.123,0.194,0.065,HONEY,SIDE,10)
-	shell.wheel(at + Vector3.RIGHT*0.155,0.146,0.035,SHADOW,SIDE,10)
-	jade.wheel(at + Vector3.RIGHT*0.174,0.093,0.032,JADE,SIDE,10)
+	var at := Vector3(0.794,0.644,-0.136)
+	shell.wheel(at,0.347,0.14,COAL,SIDE,10)
+	shell.wheel(at + Vector3.RIGHT*0.075,0.313,0.119,BRASS,SIDE,10)
+	shell.wheel(at + Vector3.RIGHT*0.123,0.266,0.077,HONEY,SIDE,10)
+	shell.wheel(at + Vector3.RIGHT*0.155,0.206,0.051,SHADOW,SIDE,10)
+	jade.wheel(at + Vector3.RIGHT*0.203,0.115,0.041,JADE,SIDE,10)
 	shell.block(Vector3(0.817,0.444,0.057),Vector3(0.067,0.108,0.287),COAL,0.019)
 	shell.block(Vector3(0.844,0.405,0.267),Vector3(0.082,0.146,0.278),HONEY,0.03)
 	shell.block(Vector3(0.852,0.401,0.368),Vector3(0.093,0.141,0.154),COAL,0.024)
 	jade.block(Vector3(0.89,0.414,0.354),Vector3(0.027,0.065,0.087),JADE,0.01)
 	headset = K.pivot(head,"Receiver")
+	for i in 10:
+		var a := i*TAU/10.0
+		var spoke := at+Vector3(0.147,cos(a)*0.285,sin(a)*0.285)
+		shell.block(spoke,Vector3(0.094,0.066,0.075),HONEY if i%2 else BRASS,0.012,Vector3(a,0,0))
+		if i%2==0:
+			shell.wheel(spoke+Vector3.RIGHT*0.053,0.019,0.016,COAL,SIDE,6)
+	shell.wheel(at+Vector3.RIGHT*0.181,0.159,0.031,BRASS,SIDE,10)
+	antenna = K.pivot(headset,"Aerial",Vector3(0.874,0.857,-0.32))
+	var pole := K.new()
+	pole.block(Vector3(0,0.086,0),Vector3(0.143,0.253,0.131),SCARLET)
+	pole.wheel(Vector3.UP*0.333,0.032,0.488,HONEY,TOP)
+	pole.wheel(Vector3.UP*0.22,0.057,0.071,BRASS,TOP)
+	pole.wheel(Vector3.UP*0.554,0.061,0.091,HONEY,TOP)
+	pole.finish(antenna,"Mast")
+	var beacon := K.new()
+	beacon.wheel(Vector3.UP*0.60,0.044,0.037,JADE,TOP)
+	beacon.finish(antenna,"Beacon",Vector3.ZERO,K.led(JADE,1.48))
 	shell.finish(headset,"Brass")
 	jade.finish(headset,"Charge",Vector3.ZERO,K.led(JADE,1.39))
 
@@ -121,8 +185,8 @@ func _jacket() -> void:
 	body.block(Vector3(0, 0.443, 0.367), Vector3(0.548, 0.543, 0.089), FUR)
 	body.block(Vector3(0, 0.718, 0.011), Vector3(0.91, 0.277, 0.804), COAL, 0.061)
 	body.block(Vector3(0, 0.429, 0.409), Vector3(0.014, 0.39, 0.014), K.PEARL, 0.002)
-	for i in 2:
-		var y := 0.324 + i * 0.177
+	for i in 3:
+		var y := 0.298 + i * 0.151
 		body.block(Vector3(0, y, 0.431), Vector3(0.295, 0.069, 0.052), HONEY, 0.013)
 		for s in [-1, 1]:
 			body.block(Vector3(s * 0.123, y, 0.451), Vector3(0.069, 0.098, 0.053), K.GOLD, 0.009)
@@ -191,7 +255,18 @@ func _arm(side: int) -> void:
 	hand.block(Vector3(0,-0.204,0),Vector3(0.459,0.066,0.504),BRASS,0.011)
 	hand.block(Vector3(0,-0.079,0.275),Vector3(0.258,0.147,0.057),COAL,0.031)
 	hand.block(Vector3(0,-0.082,0.311),Vector3(0.154,0.077,0.029),JADE,0.014)
-	wrists.append(hand.finish(arm, "Cuff", Vector3(0, -0.376, 0)))
+	var cuff := hand.finish(arm, "Cuff", Vector3(0, -0.376, 0))
+	wrists.append(cuff)
+	var band := K.new()
+	var core := K.new()
+	for y in [-0.029,-0.147]:
+		band.wheel(Vector3.UP*y,0.374,0.045,HONEY,TOP,12)
+	core.wheel(Vector3.UP*-0.086,0.369,0.082,JADE,TOP,12)
+	for i in 6:
+		var a := TAU*(i+0.5)/6.0
+		band.block(Vector3(0.36*sin(a),-0.087,0.36*cos(a)),Vector3(0.076,0.13,0.052),BRASS,0.009,Vector3(0,a,0))
+	band.finish(cuff,"Gyroscope")
+	core.finish(cuff,"Inlay",Vector3.ZERO,K.led(Color("00d297"),0.78))
 
 
 func _leg(side: int) -> void:
@@ -220,6 +295,10 @@ func _leg(side: int) -> void:
 	var glow := K.new()
 	glow.block(Vector3(0, -0.054, 0.565), Vector3(0.372, 0.099, 0.02), JADE, 0.011)
 	glow.block(Vector3(0, -0.245, 0.33), Vector3(0.331, 0.012, 0.148), JADE, 0.004)
+	for s in [-1,1]:
+		glow.block(Vector3(s*0.317,-0.15,0.094),Vector3(0.035,0.073,0.598),JADE,0.014)
+	for i in 3:
+		glow.block(Vector3(0,-0.242,0.257-i*0.239),Vector3(0.43,0.018,0.068),JADE,0.006)
 	glow.wheel(Vector3(0, -0.013, -0.443), 0.114, 0.033, JADE)
 	glow.finish(boots[-1], "Jets", Vector3.ZERO, K.led(JADE, 2.0))
 	var pad := MeshInstance3D.new()
@@ -235,6 +314,10 @@ func _leg(side: int) -> void:
 
 func pose(time: float, run := 1.0, hurt := 0.0) -> void:
 	var movement := clampf(run, 0.0, 1.0)
+	position.x = 0.0
+	for i in 2:
+		thighs[i].rotation = Vector3.ZERO
+		boots[i].rotation = Vector3.ZERO
 	super.pose(time, movement)
 	var impact := clampf(hurt,0.0,1.0)
 	cloth.set_shader_parameter("hit",impact)
@@ -249,28 +332,174 @@ func pose(time: float, run := 1.0, hurt := 0.0) -> void:
 	head.rotation.z = head.rotation.z * movement - impact * 0.136 + 0.042 * stretch
 	torso.rotation.x -= impact * 0.272
 	eyes.scale.y *= 1.0 - 0.84 * impact
-	glance.position.x = 0.016 * idle * sin(time * 2.7)
+	torso.rotation.x += shift*0.247+drive*0.094+kick.y
+	torso.rotation.z -= bank*0.214+kick.x
+	torso.rotation.y += gaze*0.18
+	head.rotation.y += gaze*0.32+bank*0.179
+	head.rotation.x -= shift*0.183+drive*0.077+0.59*kick.y
+	head.rotation.z += bank*0.137+0.46*kick.x
+	_expression(time,movement,impact)
 	smile.scale.y = lerpf(0.955 + stretch*0.076,0.543,movement) * (1.0 - impact * 0.816)
 	for i in 2:
+		arms[i].position.y = 0.588
 		arms[i].rotation.z = (2 * i - 1) * (lerpf(0.223 + stretch*0.021, 0.675, movement) + impact * 0.218)
 		arms[i].rotation.x = lerpf(0.038 - stretch*0.098, arms[i].rotation.x * 0.76, movement)
+		arms[i].rotation.y += bank*(0.352-0.1*i)
+		arms[i].rotation.z += bank*0.185+(2*i-1)*absf(kick.y)*0.74
+		arms[i].rotation.x += 0.21*shift - 0.38*impact - absf(kick.x)*0.67
+		wrists[i].rotation = Vector3(0,0,0.273*bank)
 		wrists[i].rotation.x = lerpf(-0.643 + stretch*0.073,-0.945,movement) - impact*0.41
+	_contacts()
+
+func _contacts() -> void:
+	for i in 2:
 		var sole := thighs[i].transform * shins[i].transform * boots[i].position
 		pads[i].position = Vector3(sole.x,0.015-position.y,sole.z+0.058)
 		var ground := 1.0 - smoothstep(0.26,0.779,position.y+sole.y)
-		pads[i].scale = Vector3(0.58,1.0,0.721) * (0.375 + ground*0.625)
+		pads[i].scale = Vector3(0.741,1.0,0.856) * (0.375 + ground*0.625)
 
+
+func reset_motion() -> void:
+	kick = Vector2.ZERO
+	kick_velocity = Vector2.ZERO
+	drive = 0.0
+	bank = 0.0
+	shift = 0.0
+	gaze = 0.0
+
+func impulse(local: Vector3, amount: float, hurt := false) -> void:
+	var force := Vector2(local.x,local.z)
+	if force.length_squared()<0.02:
+		force = Vector2(0,-0.5)
+	kick_velocity = (kick_velocity+force.normalized()*amount).limit_length(11.0 if hurt else 5.2)
+
+func move_body(dt: float,run: float,turn: float,throttle: float,look: float) -> void:
+	# A critically damped two-axis harness. It can be hit again mid-recovery
+	# without starting another clip or delaying the first moving frame.
+	var spring := kick_velocity+kick*19.0
+	var decay := exp(-19.0*dt)
+	kick = (kick+spring*dt)*decay
+	kick_velocity = (kick_velocity-spring*19.0*dt)*decay
+	drive = lerpf(drive,run,1.0-exp(-dt*26.0))
+	bank = lerpf(bank,turn,1.0-exp(-dt*17.0))
+	shift = lerpf(shift,throttle,1.0-exp(-dt*21.0))
+	gaze = lerpf(gaze,look,1.0-exp(-dt*12.0))
+
+func _expression(time: float, run: float, impact: float) -> void:
+	mood.visible = impact>0.51
+	eyes.visible = not mood.visible
+	cheer.visible = false
+	var beat := sin(4.7*time)
+	var twitch := smoothstep(0.65,0.99,cos(time*1.63+0.4))
+	var flick := sin(time*35.0)*pow(twitch,3.0)
+	var glance_at := tanh(5.0*sin(time*1.12))
+	glance.position.x = 0.019*(1.0-run)*glance_at + 0.038*clampf(gaze,-0.6,0.6)
+	glance.position.y = 0.011*cos(time*1.34)*(1.0-run)
+	antenna.rotation = Vector3(-0.37-run*0.52+0.054*beat+kick.y,-0.084, -0.17+bank*0.23+0.027*flick)
+	for i in 2:
+		var s := 1-2*i
+		ears[i].rotation.z = -s*(0.089+0.027*beat+0.43*impact+0.038*run)+0.073*flick
+		ears[i].rotation.x = -0.19*run+0.045*sin(time*8.0-0.55*i)-kick.y
+		brows[i].rotation.z = s*(-0.18+run*0.118+impact*0.21)
+		brows[i].position.y = 0.813+0.024*beat+0.063*twitch*float(i)-0.024*run
+		hems[i].rotation = Vector3(0.076+0.23*run+0.117*run*sin(time*10.556+s*1.34)-kick.y*0.5,
+			0.043*s*run+bank*0.141, -s*(0.16+0.14*run+0.037*beat)+bank*0.108)
+
+func _stance(spread: float, offset: float, y: float, step: float) -> void:
+	# Solve the out-of-plane angle first, then reuse the two-link leg solver.
+	# Unroll the boot so both feet stay flat while the hips shift sideways.
+	position.y = y
+	position.x = offset
+	var down := y-0.251
+	for i in 2:
+		var s := 2*i-1
+		var out := s*spread-offset
+		var roll := atan2(out,down)
+		var z := -s*step
+		var reach := Vector2(out,down).length()
+		position.y = reach+0.251
+		_place_foot(i,Vector3(z,0.251,0))
+		var hip := thighs[i].rotation.x
+		var bend := shins[i].rotation.x
+		var flare := Basis(Vector3.BACK,roll)
+		thighs[i].basis = flare*Basis(Vector3.RIGHT,hip)
+		boots[i].basis = Basis(Vector3.RIGHT,-hip-bend)*flare.inverse()*Basis(Vector3.UP,s*0.252)
+	position.y = y
+	_contacts()
 
 func inspect_gun(time: float) -> void:
-	# A short greeting directed at the gun, layered onto the idle stance.
-	var beat := fposmod(time,7.0)
-	var lift := smoothstep(1.48,2.05,beat)*(1.0-smoothstep(2.98,3.74,beat))
-	head.rotation.y += lift*0.72
-	head.rotation.x -= lift*0.082
-	torso.rotation.y += lift*0.21
-	arms[1].rotation.z += lift*(0.99+sin(beat*8.1)*0.094)
-	arms[1].rotation.x -= lift*0.56
-	wrists[1].rotation.z -= lift*0.36
+	# Guard, acknowledge the receiver, return to guard. One continuous breath.
+	var beat := fposmod(time,8.8)
+	var signal_in := smoothstep(2.44,2.98,beat)*(1.0-smoothstep(4.08,4.75,beat))
+	var glance_in := smoothstep(2.23,2.69,beat)*(1.0-smoothstep(3.97,4.56,beat))
+	var nod := smoothstep(3.22,3.35,beat)*(1.0-smoothstep(3.36,3.67,beat))
+	var swing := sin(time*2.69)
+	var reach := (1.0-signal_in)*smoothstep(0.0,0.49,beat)*(1.0-smoothstep(8.14,8.8,beat))
+	_stance(0.49-0.14*signal_in,0.061*swing+0.039*signal_in,0.981+0.019*swing+0.139*signal_in,0.181)
+	torso.rotation = Vector3(0.097+0.045*swing,-0.117+0.16*signal_in,0.079+0.084*reach)
+	head.rotation = Vector3(-0.11+nod*0.189+0.018*swing,-0.172*reach+0.033*glance_in,-0.116-0.137*glance_in)
+	glance.position.x = -0.021+0.044*glance_in
+	brows[0].position.y += 0.057*glance_in
+	ears[0].rotation.x -= 0.314*glance_in
+	antenna.rotation.z -= 0.148*nod
+	arms[0].rotation = Vector3(-0.658-0.212*reach,0.14,-0.96+0.46*signal_in+0.04*swing)
+	wrists[0].rotation = Vector3(-0.63+0.27*reach,0.27,0.014+0.063*cos(time*3.3))
+	arms[1].rotation = Vector3(-0.4,0.089,0.81+0.05*swing)
+	wrists[1].rotation = Vector3(-0.87,-0.19,-0.096)
+	if signal_in>0.0:
+		_listen(signal_in)
+	smile.scale.y *= 0.83-0.57*glance_in
+
+const EAR_CONTACT := Vector3(1.184,0.494,0.002)
+
+func _listen(weight: float) -> void:
+	# Two links to the lower rim of the brass receiver. Bias the elbow
+	# forwards so the glove does not pass behind the cheek during the nod.
+	var arm := arms[1]
+	var cuff := wrists[1]
+	arm.position.y += 0.149*weight
+	var delta := head.transform*EAR_CONTACT-arm.position
+	var a := cuff.position.length()
+	var b := 0.363
+	var distance := clampf(delta.length(),0.1,a+b-0.001)
+	var dir := delta.normalized()
+	var pole := Vector3(1.21,-0.76,1.25).slide(dir).normalized()
+	var along := (a*a-b*b+distance*distance)/(2.0*distance)
+	var elbow := dir*along+pole*sqrt(maxf(0.0,a*a-along*along))
+	var shoulder := Basis(Quaternion(Vector3.DOWN,elbow.normalized()))
+	var glove := Basis(Quaternion(Vector3.DOWN,(dir*distance-elbow).normalized()))
+	arm.basis = arm.basis.slerp(shoulder,weight)
+	cuff.basis = cuff.basis.slerp(shoulder.inverse()*glove,weight)
+
+func finish_pose(time: float, win: bool) -> float:
+	pose(time,0.0)
+	var settle := smoothstep(0.0,0.45,time)
+	if win:
+		var t := clampf((time-0.12)/0.61,0.0,1.0)
+		var lift := 4.0*t*(1.0-t)
+		var crouch := sin(PI*clampf(time/0.16,0,1))+sin(PI*clampf((time-0.698)/0.227,0,1))
+		_stance(0.133,0,1.211-0.176*crouch,0.088)
+		eyes.visible = false
+		cheer.visible = true
+		head.rotation.x -= lift*0.19
+		for i in 2:
+			arms[i].rotation.z = (2*i-1)*(0.36+1.29*settle+0.842*lift)
+			arms[i].rotation.x -= lift*0.76
+			thighs[i].rotation.x -= lift*(0.591+0.228*i)
+			pads[i].position.y -= lift*0.71/0.682
+		return lift*0.71
+	_stance(0.32,0.043*settle,1.19-0.249*settle,0.093)
+	torso.rotation.x += 0.383*settle
+	head.rotation.x += 0.423*settle
+	head.rotation.z += 0.211*settle
+	eyes.visible = false
+	mood.visible = true
+	smile.scale.y = 0.18
+	for i in 2:
+		ears[i].rotation.z -= (1-2*i)*0.407*settle
+		arms[i].rotation.x -= 0.74*settle
+		arms[i].rotation.z += (2*i-1)*0.41*settle
+	return 0.0
 
 func _stride(index: int, p: float, run: float) -> void:
 	# The 1.038-unit stance sweep at 0.682 scale and 1.68 * 1.67 cycles/sec
@@ -282,6 +511,8 @@ func _stride(index: int, p: float, run: float) -> void:
 
 func _place_foot(index: int, f: Vector3) -> void:
 	# The wider pumps need a shallower roll than the runner's short shoes.
+	# More toe clearance in recovery without lifting the planted phase.
+	f.y += maxf(0.0,f.y-0.251)*0.19
 	f.z *= 0.68
 	f.y = maxf(f.y,0.251*cos(f.z) + maxf(0.511*sin(f.z),-0.367*sin(f.z)))
 	super._place_foot(index, f)

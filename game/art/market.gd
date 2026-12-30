@@ -29,6 +29,10 @@ var gates := preload("moongate.gd").new()
 var rim := DirectionalLight3D.new()
 var dusk := 0.0
 var corona := 0.0
+var festival := preload("festival.gd").new()
+var tide := preload("tide_clock.gd").new()
+var sky := ShaderMaterial.new()
+var ocean := ShaderMaterial.new()
 
 
 func setup(width: float, depth: float) -> void:
@@ -42,6 +46,7 @@ func _ready() -> void:
 	_orbit()
 	_landing_pad()
 	_wet_surface()
+	tide.build(self,half)
 	Luna.new().build(self, half)
 	berths.build(self, lights, half)
 	var stalls := Stalls.new()
@@ -50,7 +55,17 @@ func _ready() -> void:
 	_lanterns(stalls)
 	quay.build(self, half, lights)
 	gates.build(self,half,lights,stalls,lamps)
+	festival.build(self,half,atmosphere,tiles)
 
+
+func display(show: bool) -> void:
+	festival.display(show)
+	gates.moon.visible = not show
+	gates.dials[0].visible = not show
+	quay.display(show)
+	sun.light_energy = 1.28 if show else 1.48
+	rim.light_energy = 1.47 if show else 0.82
+	lights.set_shader_parameter(&"intensity",2.35 if show else 3.3)
 
 func _light_rig() -> void:
 	var world := WorldEnvironment.new()
@@ -75,14 +90,14 @@ func _light_rig() -> void:
 	atmosphere.glow_strength = 1.06
 	atmosphere.glow_hdr_threshold = 1.14
 	add_child(sun)
-	sun.look_at_from_position(Vector3(3.5, 9.0, 4.0), Vector3.ZERO)
+	sun.look_at_from_position(Vector3(6.3, 8.0, 3.0), Vector3.ZERO)
 	sun.light_energy = 1.48
 	sun.light_color = Color("ffe2cb")
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 50
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.shadow_bias = 0.036
-	sun.shadow_normal_bias = 0.55
+	sun.shadow_normal_bias = 0.41
 	sun.shadow_blur = 0.86
 	add_child(rim)
 	rim.look_at_from_position(Vector3(-7, 3.5, -5), Vector3.ZERO)
@@ -109,7 +124,7 @@ func _orbit() -> void:
 	backdrop.mesh = sheet
 	backdrop.position = -view * 38
 	backdrop.basis = Basis(Vector3.RIGHT, up, view)
-	var field := ShaderMaterial.new()
+	var field := sky
 	field.shader = preload("sky.gdshader")
 	var center := Vector2(-13.784, 5.344 + half.y * view.y)
 	field.set_shader_parameter("center", center)
@@ -123,7 +138,6 @@ func _orbit() -> void:
 	planet.mesh = orb
 	planet.position = -view * 25.0 + up * center.y + Vector3.RIGHT * center.x
 	planet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var ocean := ShaderMaterial.new()
 	ocean.shader = preload("planet.gdshader")
 	planet.material_override = ocean
 	add_child(planet)
@@ -146,6 +160,7 @@ func _landing_pad() -> void:
 	var floor_node := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = span
+	floor_node.layers = 2
 	floor_node.mesh = plane
 	tiles.shader = preload("deck.gdshader")
 	tiles.set_shader_parameter("bounds", half)
@@ -153,9 +168,10 @@ func _landing_pad() -> void:
 	add_child(floor_node)
 	var shell := K.new()
 	var power := K.new()
-	shell.block(Vector3(0, -0.66, 0), Vector3(span.x + 1.30, 1.23, span.y + 1.30), COAL, 0.22)
-	shell.block(Vector3(0, -1.36, 0), Vector3(span.x + 0.78, 0.42, span.y + 1.07), SHADOW, 0.10)
-	shell.block(Vector3(0, -1.85, 0), Vector3(span.x + 0.46, 0.76, span.y + 0.63), COAL, 0.22)
+	shell.block(Vector3(0, -2.52, 0), Vector3(span.x + 0.46, 0.58, span.y + 0.63), COAL, 0.16)
+	for side in [-1,1]:
+		shell.block(Vector3(side*(half.x+0.24),-1.16,0),Vector3(0.78,2.23,span.y+1.01),COAL,0.109)
+		shell.block(Vector3(0,-1.16,side*(half.y+0.25)),Vector3(span.x,2.23,0.79),COAL,0.109)
 	# Break the front apron into ribbed, bolted sections over a warm service line.
 	for i in int(half.x):
 		var x := 1.0 - half.x + 2.0 * i
@@ -195,7 +211,7 @@ func _landing_pad() -> void:
 		_sconce(shell, power, Vector3(sign * (half.x - 0.01), 0.0, -half.y - 0.279))
 	var matte := K.enamel.duplicate() as StandardMaterial3D
 	matte.roughness = 0.65
-	shell.finish(self, "ServiceDeck", Vector3.ZERO, matte)
+	shell.finish(self, "ServiceDeck", Vector3.ZERO, matte).layers = 2
 	power.finish(self, "PositionLights", Vector3.ZERO, lights)
 
 
@@ -247,6 +263,7 @@ func _wet_surface() -> void:
 	reflections.custom_aabb = AABB(Vector3(-half.x, -0.2, -half.y), Vector3(span.x, 0.4, span.y))
 	var batch := MultiMeshInstance3D.new()
 	batch.name = "ReflectedLight"
+	batch.layers = 2
 	batch.multimesh = reflections
 	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(batch)
@@ -306,11 +323,16 @@ func sunset(tier: int, delta: float, reset := false) -> void:
 	atmosphere.ambient_light_color = Color("d1d1ff").lerp(Color("b8a1ff"),dusk)
 	atmosphere.tonemap_exposure = 1.02-0.13*dusk+0.12*corona
 	tiles.set_shader_parameter(&"eclipse",Vector2(dusk,corona))
+	tide.sunset(Vector2(dusk,corona))
 	lights.set_shader_parameter(&"intensity",3.3-1.73*dusk+0.74*corona)
 
 func _process(dt: float) -> void:
 	clock += dt
 	tiles.set_shader_parameter("clock",clock)
+	tide.advance(clock)
+	festival.move(clock)
+	sky.set_shader_parameter(&"clock",clock)
+	ocean.set_shader_parameter(&"clock",clock)
 	quay.move(clock)
 	gates.move(clock)
 	berths.spin(clock)

@@ -17,6 +17,8 @@ const AQUA := Color("32dbfa")
 var train: Array[Node3D] = []
 var district_half := 32.0
 var freight_z := 42.0
+var close := false
+var track: Array[Node3D] = []
 var loads: Array[Node3D] = []
 var district := K.new()
 var neon := K.new()
@@ -27,6 +29,7 @@ func build(parent: Node3D, extent: Vector2, lights: ShaderMaterial) -> void:
 	var shore := K.pivot(parent, "NorthQuay", Vector3(0,0,-extent.y))
 	_track(shore, lights)
 	_batch(shore,lights,"SkyLine")
+	track.assign([shore.get_node("SkyLine"),shore.get_node("SkyLineLamps")])
 	for side in [-1,1]:
 		_crane(shore, lights, side, extent.x)
 		_canals(side)
@@ -345,6 +348,11 @@ func _crane(parent: Node3D, lights: ShaderMaterial, side: int, edge: float) -> v
 	status.finish(load,"CargoSeal",Vector3.ZERO,lights)
 	loads.append(load)
 
+func display(show: bool) -> void:
+	close = show
+	for piece in track:
+		piece.position.y = -2.239 if show else 0.0
+
 func move(clock: float) -> void:
 	for i in train.size():
 		var side := 1 if i%2 else -1
@@ -353,7 +361,7 @@ func move(clock: float) -> void:
 		car.visible = t>0.0 and t<24.0
 		if not car.visible:
 			continue
-		car.position = _route(side,t) + Vector3.UP*0.769
+		car.position = _route(side,t)+Vector3.UP*(-1.47 if close else 0.769)
 		car.basis = Basis.looking_at(_route(side,t+0.535)-_route(side,t-0.535),Vector3.UP,true)
 	for i in loads.size():
 		loads[i].rotation.z = 0.107 * sin(clock * 1.31 + 0.73 + i * 0.9)

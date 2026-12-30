@@ -41,6 +41,7 @@ var fall_center := Vector3.ZERO
 var lead := Vector3.ZERO
 var pivot_angle := 0.0
 var rack_origin := Vector3.ZERO
+var last_velocity := Vector3.ZERO
 
 func _ready() -> void:
 	market.setup(World.ARENA.x,World.ARENA.y)
@@ -77,10 +78,14 @@ func quality(low: bool) -> void:
 func attach(sim: World, showroom := false) -> void:
 	w = sim
 	last_step = -1.0
+	last_velocity = Vector3.ZERO
+	panda.reset_motion()
 	if fall:
 		fall.queue_free()
 		fall = null
 	menu = showroom
+	market.display(menu)
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE if menu else Camera3D.PROJECTION_ORTHOGONAL
 	lead = Vector3.ZERO
 	rack_origin = w.player
 	pivot_angle = 0.0
@@ -192,6 +197,8 @@ func _guns() -> void:
 
 func accent(key: String, a: Vector3, b: Vector3, power: float, rank: int) -> void:
 	match key:
+		"hurt":
+			panda.impulse(actor.basis.inverse()*(a-b),10.0,true)
 		"critical":
 			afterglow.strike(a,b,power)
 		"break":
@@ -204,6 +211,7 @@ func accent(key: String, a: Vector3, b: Vector3, power: float, rank: int) -> voi
 		"rail","scatter","salvo","mortar","round":
 			var kick := (a-b).slide(Vector3.UP).normalized()
 			var force := (0.17 if key=="round" else 1.34) * (1.0+rank*0.41)
+			panda.impulse(actor.basis.inverse()*kick,0.89+force*1.43)
 			recoil_speed = (recoil_speed+kick*force).limit_length(4.8)
 
 func _camera(dt: float) -> void:
@@ -261,7 +269,6 @@ func update(dt: float) -> void:
 		market.sunset(w.boss.tier,dt)
 	var run := clampf(w.velocity.length()/w.gear.speed(),0,1)
 	run_time += dt * lerpf(0.63,1.67*w.gear.speed()/7.125,run)
-	panda.pose(run_time,run,w.hit_flash)
 	# Interpolate from the previous fixed step without changing shots or AI.
 	if last_step != w.elapsed:
 		rack_origin = w.player-w.velocity*clampf(w.elapsed-last_step,0.0,1.0/60.0) if last_step>=0 else w.player
@@ -270,8 +277,21 @@ func update(dt: float) -> void:
 	var target := atan2(w.facing.x,w.facing.z)
 	pivot_angle = lerpf(pivot_angle,clampf(angle_difference(actor.rotation.y,target),-1.0,1.0)*run,1-exp(-dt*17))
 	actor.rotation.y = lerp_angle(actor.rotation.y,target,1.0-exp(-dt*29.0))
-	actor.rotation.z = -pivot_angle*0.145
-	actor.position.y = sin(w.hit_flash*PI)*0.14
+	# The feet follow the exact floor. Only the articulated upper body banks.
+	var accel := w.velocity-last_velocity
+	var rate := clampf(accel.dot(w.facing)/(maxf(dt,1.0/120.0)*World.ACCELERATION),-1,1)
+	if dt>0:
+		last_velocity = w.velocity
+	var to_gun := w.gear.guns[0].aim
+	var cue := angle_difference(target,atan2(to_gun.x,to_gun.z))
+	panda.move_body(dt,run,pivot_angle,rate,clampf(cue,-0.88,0.88)*(1-0.71*run))
+	panda.pose(run_time,run,w.hit_flash)
+	if w.final_clock>0.21:
+		var bow := w.final_clock-0.21
+		actor.rotation.y = lerp_angle(target,0.0,smoothstep(0.0,0.314,bow))
+		actor.position.y = panda.finish_pose(bow,true)
+	else:
+		actor.position.y = sin(w.hit_flash*PI)*0.14
 	if last_step != w.elapsed or w.final_clock>=0.0:
 		var step := 0.0 if last_step<0 else w.elapsed-last_step
 		_enemies(dt if w.final_clock>=0 else step)
@@ -285,16 +305,14 @@ func _showcase(dt: float) -> void:
 	market.set_process(true)
 	w.elapsed += dt
 	# The title diorama is rendered from the same 3D level, character and guns.
-	var aim := Vector3(23.67,1.81,4.0-World.ARENA.y/2)
-	camera.size = 5.89
-	camera.look_at_from_position(aim+Vector3(0,6.2,22),aim)
-	actor.position = Vector3(25.75,0,4.18-World.ARENA.y/2)
-	actor.rotation.y = -0.44+sin(w.elapsed*0.67)*0.17
+	market.festival.look(camera,w.elapsed)
+	actor.position = Vector3(26.31,0,4.48-World.ARENA.y/2)
+	actor.rotation.y = -0.61+sin(w.elapsed*0.67)*0.11
 	panda.pose(w.elapsed,0.0)
 	panda.wrists[1].rotation.z = 0.0
 	panda.inspect_gun(w.elapsed)
 	var g := w.gear.guns[0]
-	g.pos = actor.position+Vector3(1.75,1.47+0.072*sin(w.elapsed*3.5),0.0)
-	g.aim = Vector3(-0.77,0.15,0.63).normalized()
+	g.pos = actor.position+Vector3(-1.77,1.32+0.059*sin(w.elapsed*3.5),-0.20)
+	g.aim = Vector3(-0.73,0.12+0.06*sin(w.elapsed*1.71),0.73).normalized()
 	g.charge = sin(w.elapsed*3)*0.35+0.5
 	_guns()

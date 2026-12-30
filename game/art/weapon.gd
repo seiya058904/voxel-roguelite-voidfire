@@ -38,6 +38,7 @@ var _hatches: Array[Node3D] = []
 var _trim: Node3D
 var _fins: Node3D
 var _vane_light: StandardMaterial3D
+var _bore_heat: StandardMaterial3D
 var _rank := 0
 
 
@@ -51,7 +52,9 @@ func _init(kind: int = 0) -> void:
 	_trim = rig.get_node("Gilding")
 	_fins = rig.get_node("Fins")
 	_vane_light = (_fins.get_node("VaneLight") as MeshInstance3D).material_override
-	if kind == 1:
+	if kind == 0:
+		_bore_heat = (_action.get_node("HotBores") as MeshInstance3D).material_override
+	elif kind == 1:
 		_coils = rig.get_node("Coils")
 		_glow = (_coils as MeshInstance3D).material_override
 	elif kind == 2:
@@ -248,7 +251,16 @@ static func _gatling(frame: K, rig: Node3D) -> void:
 		rotary.wheel(p + Vector3(0, 0, 0.784), 0.093, 0.039, GOLD)
 		rotary.wheel(p + Vector3(0, 0, 0.801), 0.064, 0.021, COAL)
 	rotary.wheel(Vector3(0, 0, 0.764), 0.088, 0.057, BRASS)
-	rotary.finish(rig, "Rotor")
+	var rotor := rotary.finish(rig,"Rotor")
+	var inlay := K.new()
+	for i in 6:
+		var v := Vector3(cos(TAU*i/6),sin(TAU*i/6),0)
+		inlay.wheel(v*0.178+Vector3.BACK*0.814,0.044,0.009,GOLD)
+		frame.block(Vector3(0.335*v.x,0.335*v.y,0.083),Vector3(0.066,0.096,0.207),BRASS,
+			0.014,Vector3(0,0,TAU*i/6))
+	var light := K.led(Color("ff6c0e"),1.61)
+	light.resource_local_to_scene = true
+	inlay.finish(rotor,"HotBores",Vector3.ZERO,light)
 
 
 static func _rail(frame: K, rig: Node3D) -> void:
@@ -594,6 +606,7 @@ func pose(t: float, kick: float, charge: float) -> void:
 		_tassel.rotation.z = -0.17 + 0.12 * sin(4.3 * t)
 	match _kind:
 		0:
+			_bore_heat.emission_energy_multiplier = 0.72 + 1.77*fill + 2.48*stroke
 			_action.rotation.z = t * (5.74+1.42*_rank) - hit * 0.285
 			_action.position.z = -0.061 * hit
 			_tip = 0.822 + _action.position.z
