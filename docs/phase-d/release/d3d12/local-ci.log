@@ -1,0 +1,219 @@
+game/test/combat_test passed
+COMBAT_TEST checks=112 failures=0
+game/test/arsenal_test passed
+ARSENAL PASS checks=811 errors=0
+game/test/encounter_test passed
+ENCOUNTER_TEST checks=3681 failures=0
+tools/d_fx_test passed
+D_FX checks=690 failures=0
+tools/d_fx_salvo passed
+D_SALVO 10 guns x 3 ranks, 20, 30, 60, 120 Hz and pool reset OK
+tools/ui_sounds passed
+Passed mixer cue, cooldown, mute, track and shutdown checks.
+tools/d_audit passed
+AUDIT passed=23 failures=[]
+tools/campaign_test passed
+SIMULATIONS 3/3
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+OK test profile isolated
+OK load game entry scene
+OK entry scene created its interface
+Viewport [P: (0.0, 0.0), S: (1920.0, 1080.0)] final=[X: (0.033333, 0.0), Y: (0.0, 0.033333), O: (0.0, 14.0)] zones=6
+OK title has clickable controls and normal input
+OK catalog artwork loaded before title input
+OK dragging outward cancels Start
+REVERSE FIRST focused=mute0 last=mute0
+OK Shift+Tab from no focus selects last control
+OK mouse motion alone clears keyboard focus
+OK Tab focuses first gun without selecting it
+OK right arrow previews railgun
+OK Shift+Tab reverses focus
+OK Enter confirms focused railgun without starting combat
+POINTER TAKEOVER key=start_gun2 pointer=(579.0, 653.0)
+OK moving over missile art transfers the highlight from keyboard to mouse
+OK one-pixel motion takes over at the event position
+OK mouse confirms the illustrated missile after keyboard navigation
+OK mouse chooses railgun
+OK Enter starts railgun
+OK D moves right
+OK arrow moves down
+OK Esc pause freezes position and clock
+OK paused Tab focuses Resume without zooming
+OK down arrow moves pause focus to audio
+OK up arrow returns to Resume
+OK Enter resumes
+OK pause button
+OK same seed restart
+OK P then Home button
+OK 3 and click Start open missiles
+OK Tab panorama
+OK Tab returns to default
+OK wheel up zoom
+OK wheel down zoom
+OK Space pause
+OK M mute mirrored by audio mixer
+OK pause mute button
+OK shake button
+OK graphics quality button
+OK guidance button
+OK motion-off preference saved
+OK isolated preferences persisted
+OK resume button
+OK 1 and Enter open machinegun
+OK upgrade count at level 1
+OK Enter does not skip mandatory choice
+OK drag off upgrade card and release cancels the choice
+OK card center upgrade 1
+OK equipped badge displays the chosen module during combat
+OK upgrade count at level 2
+OK number badge center upgrade 3
+WAVE seed=384779104 wave=1 phase=SHOP time=25.02 hp=12 kills=49 coins=45 guns=1 level=3
+OK wave one reaches shop after multiple upgrades
+OK first real shop offers an affordable starter pair
+FIXTURE shop=1 wallet=180 temporary build; no combat
+OK lock all four offers
+OK all locked prevents refresh billing
+OK R cannot charge for locked stock
+SINGLE FREE SLOT before=[9, 1, 0, 12] after=[9, 1, 3, 12] charged=3
+OK one unlocked gun draws from the larger pool, charging only for a real change
+OK two unlocked guns change without duplicating visible stock
+OK R changes module, preserves locked item and reports the correct price
+OK unlock clicked item
+OK mouse-down registers the original offer
+OK release after Escape cancels held purchase
+OK mouse-down registers the original offer
+OK release after reroll cancels held purchase
+OK Tab reaches the advertised shop purchase
+OK purchase previews the first empty slot
+AFTER PURCHASE focused=slot1 live=["refresh0", "lock1", "buy1", "lock2", "buy2", "lock3", "buy3", "undo0", "slot0", "slot1", "next0"]
+OK keyboard purchase transfers focus to the new mount
+OK buy duplicate machinegun
+OK purchase shows the correct sold item, debit and transfer
+OK second Enter inspects the new mount and cannot leave shop
+OK sold out slot cannot charge twice
+OK visible second weapon selects its slot
+OK right click deselects the gun and clears focus without a transaction
+OK click second equipped gun
+OK Escape clears shop selection without leaving or spending
+OK merge selected duplicate
+OK merge animation carries the resulting tier and no debit
+OK last gun cannot be sold
+OK buy railgun
+OK sell railgun for 14
+OK sale animation and credit match the railgun refund
+OK undo clears sale animation and reverses credit
+OK undo sale without granting a second undo
+OK missile purchase uses its original slot
+OK buy armor at quoted price, raise later module prices
+OK undo restores health, stock and the module price tier
+RESTORED live build coins=45 guns=1 shelf=[1, 6, 0, 16]
+OK fixture stock and wallet do not enter wave two
+OK lock real module across waves
+OK Next button preserves currency
+OK paused build shows installed modules
+OK click installed module to review it
+OK disable interface effects from pause
+OK review clears when combat resumes
+OK upgrade count at level 3
+OK hover raises the intended card before testing its top edge
+OK raised hover edge upgrade 3
+OK upgrade count at level 4
+OK keyboard upgrade 2
+WAVE seed=384779104 wave=2 phase=SHOP time=28.02 hp=12 kills=144 coins=65 guns=2 level=5
+OK wave two reaches shop
+OK locked item still available in next shop
+FIXTURE shop=2 wallet=380 temporary build; no combat
+OK preview new gun 3 in slot two
+OK match preview after buying gun 3
+OK undo new gun 3 and revalidate conditional stock
+OK preview new gun 4 in slot two
+OK match preview after buying gun 4
+OK undo new gun 4 and revalidate conditional stock
+OK preview new gun 5 in slot two
+OK match preview after buying gun 5
+OK undo new gun 5 and revalidate conditional stock
+OK preview new gun 6 in slot two
+OK match preview after buying gun 6
+OK frost gun enables matching module
+OK undo new gun 6 and revalidate conditional stock
+OK preview new gun 7 in slot two
+OK match preview after buying gun 7
+OK undo new gun 7 and revalidate conditional stock
+OK preview new gun 8 in slot two
+OK match preview after buying gun 8
+OK undo new gun 8 and revalidate conditional stock
+OK preview new gun 9 in slot two
+OK match preview after buying gun 9
+OK undo new gun 9 and revalidate conditional stock
+OK mouse refresh clears purchase stamps and replenishes sold slots
+OK reach full inventory through purchases
+OK full rack rejects unmatched weapon
+OK preview shows exact fusion target when full
+OK buy and fuse moon blade at full capacity
+OK full fusion respects interface motion setting while preserving debit and stamp
+OK Ctrl+Z restores the full fusion
+OK locked rank III offer previews two base guns on the matching mount
+OK rank III preview matches debit, slot, feedback and damage
+OK undo rank III restores lock, item, rank and entire payment
+RESTORED live build coins=65 guns=2 shelf=[2, 9, 1, 16]
+OK Enter starts wave three
+OK re-enable interface effects before wave three
+OK upgrade count at level 5
+OK number badge lower edge upgrade 1
+WAVE seed=384779104 wave=3 phase=SHOP time=40.0 hp=12 kills=363 coins=68 guns=4 level=6
+OK complete live wave 3
+OK upgrade count at level 6
+OK arrow keys preview upgrade without zooming the battle
+OK Tab, arrows and Enter upgrade 2
+WAVE seed=384779104 wave=4 phase=SHOP time=26.02 hp=12 kills=534 coins=70 guns=6 level=7
+OK complete live wave 4
+OK upgrade count at level 7
+OK mouse upgrade 1
+WAVE seed=384779104 wave=5 phase=SHOP time=28.02 hp=15 kills=757 coins=80 guns=6 level=8
+OK complete live wave 5
+OK upgrade count at level 8
+OK keyboard upgrade 3
+WAVE seed=384779104 wave=6 phase=SHOP time=34.0 hp=15 kills=973 coins=72 guns=6 level=9
+OK complete live wave 6
+WAVE seed=384779104 wave=7 phase=SHOP time=29.02 hp=15 kills=1244 coins=80 guns=6 level=9
+OK complete live wave 7
+OK upgrade count at level 9
+OK mouse upgrade 2
+WAVE seed=384779104 wave=8 phase=SHOP time=28.02 hp=15 kills=1528 coins=64 guns=6 level=10
+OK complete live wave 8
+OK upgrade count at level 10
+OK keyboard upgrade 2
+WAVE seed=384779104 wave=9 phase=SHOP time=35.0 hp=15 kills=1852 coins=69 guns=6 level=11
+OK complete live wave 9
+OK upgrade count at level 11
+OK mouse upgrade 2
+WAVE seed=384779104 wave=10 phase=SHOP time=29.02 hp=15 kills=2192 coins=83 guns=6 level=12
+OK complete live wave 10
+WAVE seed=384779104 wave=11 phase=SHOP time=30.02 hp=15 kills=2595 coins=69 guns=6 level=12
+OK complete live wave 11
+OK upgrade count at level 12
+OK keyboard upgrade 2
+WAVE seed=384779104 wave=12 phase=SHOP time=34.0 hp=15 kills=3065 coins=105 guns=6 level=13
+OK complete live wave 12
+WAVE seed=384779104 wave=13 phase=SHOP time=31.02 hp=15 kills=3635 coins=82 guns=6 level=13
+OK complete live wave 13
+OK upgrade count at level 13
+OK mouse upgrade 2
+WAVE seed=384779104 wave=14 phase=SHOP time=32.0 hp=15 kills=4188 coins=107 guns=6 level=14
+OK complete live wave 14
+WAVE seed=384779104 wave=15 phase=CLEARED time=22.77 hp=15 kills=4453 coins=52 guns=6 level=14
+OK final boss defeated and full live campaign cleared via InputEvent
+OK all nine UI sound events dispatched, missing []
+OK victory retry starts clean with a new seed
+OK upgrade count at level 1
+OK keyboard upgrade 3
+WAVE seed=3588610684 wave=1 phase=LOST time=15.55 hp=0 kills=21 coins=15 guns=1 level=2
+OK stationary challenge reaches defeat
+OK defeat Enter restarts same seed at full HP
+INPUT PASS passed=170 failures=[]
+
+Evidence [local profile omitted]
+COMPLETE 1 CLEARED hp 12 kills 4502 time 451.754166666585
+REPLAY {"average_fps":358.61636967614,"boss_phases":[0,1,2],"charge_seen":true,"choices":13,"crowd_floor":0,"cycles":1,"elapsed":451.754166666585,"frames":1745,"gpu":"","guns":6,"hp":12,"kills":4502,"level":14,"low_1pct_fps":179.865101174119,"memory_static_peak_mib":0.0,"min_crowd":0,"mode":"fast","over_16_67ms":0,"p100_ms":6.349,"p50_ms":2.723,"p95_ms":4.245,"p99_ms":5.159,"peak_batch":1380,"peak_crowd":78,"peak_orbs":38,"phase":"CLEARED","seed":41037,"shops":14,"steps":29444,"stomp_seen":true,"video_peak_mib":0.0,"wall_ms":5702,"wave":15}
+Windows x64 archive passed

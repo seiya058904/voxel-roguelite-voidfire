@@ -24,4 +24,14 @@ VK_EXT_device_fault 返回 No fault detected，未提供有效出错地址。驱
 同一次图形超时涉及两个 Vulkan 进程。分别为 17:23:28 启动的 16 轮耐久试验与 17:24:44 启动的独立单轮试验。二者并发，均未完成，记录见 raw/failed-endurance-D 与 raw/failed-single-D。首次进程早期还与其他复验重叠。不能据此认定某一波次、特效或单进程必然导致故障。
 
 后续处理
-同一可执行程序使用 --rendering-driver d3d12 的五倍时钟功能复验通过 15 波。依据 Godot 4.7 Windows 图形驱动设置，改用 Direct3D 12 作为 Windows 默认后端，保留 Forward+。从 a3ace45 到 c3e518c 的 game 目录只有 project.godot 的一行变化。未关闭任何高级效果。默认驱动变化属于兼容性处理，未证明已消除 Vulkan 故障的根因。若系统不支持该后端，引擎可能回退，详见 https://docs.godotengine.org/en/4.7/classes/class_projectsettings.html#class-projectsettings-property-rendering-rendering-device-driver-windows 。正式后端的性能对照对旧、新两版都显式指定同一驱动，检查启动日志，长时战役直接检验发行包默认值。
+同一可执行程序使用 --rendering-driver d3d12 的五倍时钟功能复验通过 15 波。依据 Godot 4.7 Windows 图形驱动设置，改用 Direct3D 12 作为 Windows 默认后端，保留 Forward+。从 a3ace45 到 c3e518c 的 game 目录只有 project.godot 的一行变化。未关闭任何高级效果。默认驱动变化属于兼容性处理，未证明已消除 Vulkan 故障的根因。若系统不支持该后端，引擎可能回退，详见 https://docs.godotengine.org/en/4.7/classes/class_projectsettings.html#class-projectsettings-property-rendering-rendering-device-driver-windows 。
+
+17:26:25　重新导出的 Windows 包独立启动。D3D12 12_0，Forward+，无其他游戏窗口并行。普通速度，战役截图开启。
+17:33:25　已写入第 13 波 late.png，后续未能完成。
+17:33:50、17:33:52　Windows Error Reporting 1001，分别为 141 和 LKD_0x142_Tdr:6_IMAGE_amdkmdag.sys-SCH。
+17:34:00、17:34:05　应用程序异常，随后出现另一条 141 事件。
+
+日志先报告无法创建 960 字节的缓冲区，错误 0x887A0005 对应 DXGI_ERROR_DEVICE_REMOVED，随后出现反复的无效缓冲区引用，最后截图读回失败。未得到完整 run.json。参考 https://learn.microsoft.com/en-us/windows/win32/direct3ddxgi/dxgi-error 。d3d12/failed-single.log.gz 保存移除个人目录后无损压缩的日志，d3d12/failed-single.csv 保存完整进程采样。错误行数包含同一故障发生后的连锁错误。
+
+结论
+两种后端都出现过设备丢失。机器使用 1920 × 1080、320 Hz 的显示配置。现有证据不能证明故障由某一后端、某个技能或该显示配置引发。不能以一轮成功、加速通关、无窗口长测或者固定步进录制替代正常速度的图形稳定性保证。保留风险提示并建议受影响用户在开始前保存其他工作。

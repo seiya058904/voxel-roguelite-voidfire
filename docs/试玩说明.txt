@@ -3,7 +3,7 @@ Voxel Roguelite: Voidfire
 月面夜市  ·  1.0.0  ·  Windows x64
 
 完整解压后双击 Voidfire.exe，请把 Voidfire.pck 留在同一目录。建议使用支持 Direct3D 12 的显卡驱动和中文系统字体。
-Windows 默认使用 Direct3D 12。遇到图形故障时请先保存其他工作，检查显卡驱动。本机旧版 AMD 驱动在 Vulkan 压测时曾发生图形超时。
+Windows 默认使用 Direct3D 12。本机 RX 7900 XT（驱动 31.0.24033.1003）在 Direct3D 12 和 Vulkan 下都曾出现图形超时，可能导致游戏退出和桌面中断。启动前请保存其他工作。若反复出现超时，请停止游玩并检查驱动。
 首次启动需要准备画面。选一把起始武器，带着熊猫机修员守完 15 波，击败蚀日金乌。
 
 操作

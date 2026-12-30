@@ -1,0 +1,5 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Evidence [local profile omitted]
+COMPLETE 1 CLEARED hp 12 kills 4502 time 451.754166666585
+REPLAY {"average_fps":358.61636967614,"boss_phases":[0,1,2],"charge_seen":true,"choices":13,"crowd_floor":0,"cycles":1,"elapsed":451.754166666585,"frames":1745,"gpu":"","guns":6,"hp":12,"kills":4502,"level":14,"low_1pct_fps":179.865101174119,"memory_static_peak_mib":0.0,"min_crowd":0,"mode":"fast","over_16_67ms":0,"p100_ms":6.349,"p50_ms":2.723,"p95_ms":4.245,"p99_ms":5.159,"peak_batch":1380,"peak_crowd":78,"peak_orbs":38,"phase":"CLEARED","seed":41037,"shops":14,"steps":29444,"stomp_seen":true,"video_peak_mib":0.0,"wall_ms":5702,"wave":15}

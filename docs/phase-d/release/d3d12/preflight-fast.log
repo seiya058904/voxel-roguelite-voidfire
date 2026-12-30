@@ -1,0 +1,33 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+D3D12 12_0 - Forward+ - Using Device #0: AMD - AMD Radeon RX 7900 XT
+
+Evidence [local profile omitted]
+Captured title = 0
+Captured first = 0
+Captured market = 0
+Captured choice = 0
+Captured shop = 0
+Captured second = 0
+Captured second-shop = 0
+Captured lion = 0
+Captured charge = 0
+Captured stomp = 0
+Captured ring = 0
+Captured overview = 0
+Captured late-choice = 0
+Captured six = 0
+Captured fox = 0
+Captured bells = 0
+Captured overdrive = 0
+Captured late = 0
+Captured rush = 0
+Captured final-shop = 0
+Captured sunrise = 0
+Captured eclipse-0 = 0
+Captured eclipse-1 = 0
+Captured eclipse-2 = 0
+Captured eclipse-wings = 0
+Captured last-light = 0
+COMPLETE 1 CLEARED hp 12 kills 4502 time 451.754166666585
+Captured end = 0
+REPLAY {"average_fps":199.289282430345,"boss_phases":[0,1,2],"charge_seen":true,"choices":13,"crowd_floor":0,"cycles":1,"elapsed":451.754166666585,"frames":1725,"gpu":"AMD Radeon RX 7900 XT","guns":6,"hp":12,"kills":4502,"level":14,"low_1pct_fps":79.4323236602415,"memory_static_peak_mib":0.0,"min_crowd":0,"mode":"fast","over_16_67ms":1,"p100_ms":36.761,"p50_ms":4.764,"p95_ms":7.055,"p99_ms":9.077,"peak_batch":1380,"peak_crowd":78,"peak_orbs":38,"phase":"CLEARED","seed":41037,"shops":14,"steps":29444,"stomp_seen":true,"video_peak_mib":539.79296875,"wall_ms":23982,"wave":15}

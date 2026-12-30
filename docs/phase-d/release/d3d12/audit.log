@@ -1,0 +1,34 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Evidence [local profile omitted]
+PASS number key selects railgun and Enter starts
+PASS contact with lethal clockwork mouse reaches defeat
+HOME elapsed=0.03333333333333 -> 0.23333333333333 hold=0.0
+PASS returning from defeat animates the title diorama
+PASS wave completion opens four live offers
+PASS direction key selects first purchase
+ROLL old=0 new=3 mounts=1 -> 1 wallet=147
+PASS refresh and confirm in same input batch cannot purchase unseen stock
+PASS no third-tier action one battery short
+PASS third-tier action enabled at two base prices
+PASS keyboard previews the second-tier commission
+PASS full-rack commission spends exact price and keeps six mounts
+PASS Ctrl+Z restores commission, mount and price
+PASS Escape pauses combat
+PAUSE focus=review4 selected_frames=1
+PASS pause shows only one active module frame
+PASS Escape resumes combat
+PASS overtime elite kill opens the shop
+OVERTIME wave=4 time=0.13333333333333 hold=0.0 slow=0.0
+PASS new wave starts at full speed after overtime elite defeat
+CAMERA positions=840 outside=0 HUD_overlap=0 min_head_y=152.717636108398 viewport=[P: (0.0, 0.0), S: (1920.0, 1080.0)]
+PASS eyes and feet remain inside the viewport under boss pull
+PASS eyes and feet avoid core HUD under settled boss pull
+ECLIPSE tiers=[0, 1, 2] casts={ 0: 11, 1: 13, 2: 12 } fall=true final_clock=1.159
+PASS damage gates survive an oversized hit
+PASS each committed cast creates matching warning meshes and the final volley fires
+PASS death performance finishes and clears projectiles and markers
+PASS title resets eclipse light and music
+REUSE nodes_by_cycle=[309, 309, 309, 309, 309] reserve=8 spares=850/128
+PASS foe, pulse and debris reuse is bounded across five forced reopens
+AUDIT passed=23 failures=[]

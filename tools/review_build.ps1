@@ -2,6 +2,7 @@
 param(
     [string] $Executable = (Join-Path $PSScriptRoot '..\build\1.0.0\Voidfire.exe'),
     [switch] $Pressure,
+    [switch] $Headless,
     [ValidateRange(0,419)][int] $Crowd = 0,
     [ValidateRange(1,100)][int] $Cycles = 1,
     [ValidateSet('default','d3d12','vulkan')][string] $RenderingDriver = 'default',
@@ -17,6 +18,10 @@ $exe = (Resolve-Path -LiteralPath $Executable).Path
 $options = '--windowed --resolution 1920x1080 --audio-driver Dummy --log-file "' + $log + '" '
 if ($RenderingDriver -ne 'default') { $options += "--rendering-driver $RenderingDriver " }
 if ($Crowd -gt 0) { $Pressure = $true }
+if ($Headless) {
+    if ($Pressure -or $RenderingDriver -ne 'default') { throw 'Headless endurance cannot measure a rendering driver or graphics pressure.' }
+    $options = '--headless --audio-driver Dummy --log-file "' + $log + '" '
+}
 if ($Pressure) { $options += '--disable-vsync --max-fps 0 -- --replay --pressure' }
 else { $options += "--max-fps 120 -- --replay --cycles=$Cycles" }
 if ($Crowd -gt 0) { $options += " --crowd=$Crowd" }

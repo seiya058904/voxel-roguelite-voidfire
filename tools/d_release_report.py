@@ -130,6 +130,6 @@ def endurance(name):
 if __name__ == '__main__':
     timed()
     startup()
-    for sample in ('single-D','endurance-D'):
+    for sample in ('single-D','endurance-D','endurance-logic'):
         if (raw/(sample+'.json')).exists() or (raw/(sample+'.json.gz')).exists():
             endurance(sample)

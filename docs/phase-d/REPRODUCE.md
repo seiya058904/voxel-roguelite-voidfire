@@ -19,9 +19,10 @@ $dir = [IO.Directory]::CreateDirectory("$PWD/output/replay").FullName
 $exe = Join-Path $dir 'Voidfire.exe'
 ./tools/review_build.ps1 -Executable $exe -Cycles 1 -Name single-D
 ./tools/review_build.ps1 -Executable $exe -Cycles 16 -Name endurance-D
+./tools/review_build.ps1 -Executable $exe -Cycles 16 -Headless -Name endurance-logic
 ```
 
-Both runs use the packaged program, windowed at 1920 × 1080, with its default high-quality preset, the Dummy sound driver, seed 41037 and a ceiling of 120 FPS. Single runs save images. Multiple runs stay in one process and restart through the scene's retry command. The pilot steers, visits shops and chooses upgrades. It does not set a loadout. Reports under `output/` include frame intervals, per-run results, engine probes and Windows memory samples. The game prints the screenshot location in its log. Replays bypass normal preferences.
+Run these independently. The first two use a 1920 × 1080 window with the default high-quality preset. The third omits graphics to check memory and restarts independently of the display driver. All use the packaged program, the Dummy sound driver, seed 41037 and a ceiling of 120 FPS. Single rendered runs save images. Multiple runs stay in one process and restart through the scene's retry command. The pilot steers, visits shops and chooses upgrades. It does not set a loadout. Reports under `output/` include frame intervals, per-run results, engine probes and Windows memory samples. The game prints the screenshot location in its log. Replays bypass normal preferences.
 
 ## Frame time
 
