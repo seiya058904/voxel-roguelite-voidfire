@@ -3,6 +3,7 @@ extends Node3D
 ## including each individual volley heading and the two rounded caps of a dash.
 const World := preload("res://battle/world.gd")
 const Encounter := preload("res://battle/encounter.gd")
+static var course_strip: PlaneMesh
 var parts: Array[MeshInstance3D] = []
 var pieces: Array[MeshInstance3D] = []
 
@@ -59,7 +60,7 @@ static func sync(parent: Node3D,markers: Dictionary,e: World.Enemy,plane: PlaneM
 			var path: Encounter.Zone = e.zones[e.segment]
 			if e.segment>0: markers[e].parts[e.segment-1].visible = false
 			_track(markers[e].parts[e.segment],e.p,path.b)
-	if e.kind in [Encounter.Kind.ORCA,Encounter.Kind.CONDUCTOR]:
+	if Encounter.Regents.delayed(e.kind):
 		var time := e.delay+e.beat if delayed else e.delay*e.wind
 		for i in e.zones.size():
 			var z: Encounter.Zone = e.zones[i]
@@ -69,6 +70,8 @@ static func sync(parent: Node3D,markers: Dictionary,e: World.Enemy,plane: PlaneM
 			part.set_instance_shader_parameter(&"charge",minf(1.0,time/(e.delay+z.offset)))
 			if z.form==Encounter.Form.TRACK:
 				part.set_instance_shader_parameter(&"passed",z.remaining_rail())
+			elif z.form==Encounter.Form.COURSE:
+				part.set_instance_shader_parameter(&"passed",clampf(z.cursor-z.orbit.pad,0.0,1.0))
 		return
 	for part: MeshInstance3D in markers[e].parts:
 		part.set_instance_shader_parameter(&"charge",1.0 if moving else e.wind)
@@ -84,11 +87,11 @@ static func _track(lane: MeshInstance3D,from: Vector3,to: Vector3) -> void:
 func _piece(plane: PlaneMesh) -> MeshInstance3D:
 	if parts.size()>=pieces.size():
 		var shape := MeshInstance3D.new()
-		shape.mesh = plane
 		shape.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(shape)
 		pieces.append(shape)
 	var part := pieces[parts.size()]
+	if part.mesh!=plane: part.mesh = plane
 	part.visible = true
 	parts.append(part)
 	return part
@@ -98,6 +101,15 @@ func _add_zone(z: Encounter.Zone,plane: PlaneMesh) -> void:
 	var length := vector.length()
 	if z.form == Encounter.Form.SHOT and length < 0.06:
 		return
+	if z.form==Encounter.Form.COURSE:
+		# Two extra rows form the round caps. Each strip costs one instance,
+		# regardless of the number of steps in the locked collision path.
+		if not course_strip or course_strip.material!=plane.material:
+			course_strip = PlaneMesh.new()
+			course_strip.size = Vector2.ONE
+			course_strip.subdivide_depth = Encounter.Arc.STEPS+1
+			course_strip.material = plane.material
+		plane = course_strip
 	var m := _piece(plane)
 	m.position = z.a.lerp(z.b,0.5) + Vector3.UP*0.045
 	m.rotation.y = atan2(vector.x,vector.z) if length > 0.0001 else 0.0
@@ -108,6 +120,14 @@ func _add_zone(z: Encounter.Zone,plane: PlaneMesh) -> void:
 	if z.form==Encounter.Form.GONG:
 		m.rotation.y = atan2(z.axis.x,z.axis.z)
 		extent = z.gong_opening()/z.radius
+	elif z.form==Encounter.Form.COURSE:
+		var path := z.orbit
+		width = 2.0*(maxf(path.start,path.finish)+1.54*path.width)
+		along = width
+		length = absf(path.sweep)*(path.start+path.finish)*0.5
+		m.rotation.y = atan2(z.axis.x,z.axis.z)
+		m.set_instance_shader_parameter(&"orbit",Vector4(path.start/width,path.finish/width,path.sweep,path.width/width))
+		m.set_instance_shader_parameter(&"passed",0.0)
 	elif z.form==Encounter.Form.TRACK:
 		width = 2.0*(absf(z.inner)+z.radius)
 		extent = signf(z.inner)*length/width

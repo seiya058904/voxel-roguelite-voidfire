@@ -458,6 +458,62 @@ def timetable():
                   [(.147,1.274,111,1713,.144),(.278,1.093,879,3177,.047)],.32)
 
 
+def eclipse():
+    # Single vowel howl bending up before a natural break down an octave.
+    path, floor = compose("starhowl", 1.829, [(0,59,.669,.84,1.936),(.057,103,.739,.54,.641)],
+                          [(0,89,1053,.627,.71),(.036,653,4673,.314,.23)])
+    t = np.arange(floor.size)/RATE
+    pitch = 1+.039*np.sin(2*np.pi*4.317*t)
+    pitch *= 146+88*np.tanh(t*4.14)-102*(1+np.tanh((t-1.12)*6.71))*.5
+    phase = (2*np.pi/RATE)*np.cumsum(pitch)
+    song = sum(np.sin(phase*i)*(.73/i+.174*np.exp(-((i*pitch-784)/201)**2))
+               for i in range(1,10))
+    chorus = song+.63*np.sin(phase*.504)+.33*np.sin(phase*1.012)
+    bed = floor*.921+13120*chorus*np.sin(t/1.829*np.pi)**1.44
+    yield sustain((path,bed),[(.19,73.416,1.39,.37,.278,-.147,.01)],
+                  [(.017,1.394,193,2072,.107)],.259)
+    thud = compose("pounce", .663, [(0,57,.538,1.413,3.217),(.011,119,.298,.583,2.477),
+                   (.017,336,.311,.48,.179),(.062,1473,.32,.27,.237)],
+                   [(0,96,1446,.419,.873),(.007,1643,9316,.163,.611)])
+    yield sustain(thud,[],[(.018,.412,105,789,.22)],.093)
+    yield compose("pad", .262, [(0,93,.221,.923,1.177),(.006,234,.187,.511,1.929),
+                  (.009,587,.169,.449,.013)],[(0,453,3631,.129,.794)])
+    teeth = compose("fangs", .917, [(d,f,.173,g,b) for d in (0,.164,.328,.492)
+                    for f,g,b in ((121,.686,1.227),(248,.514,.838),(1117,.327,-.467))],
+                    [(d,1331,9637,.144,.762) for d in (0,.164,.328,.492)])
+    yield sustain(teeth,[(i*.164,f,.271,.149,.023,.116,.01)
+                  for i,f in enumerate((739.99,622.25,554.36,369.99))],echo=.112)
+    cut = compose("crescent", 1.487, [(d,f,.457,g,b) for d in (0,.346)
+                  for f,g,b in ((146.8,.693,-.591),(345,.388,-.441),(2361,.346,.53))],
+                  [(d,971,6391,.369,.483) for d in (0,.346)])
+    yield sustain(cut,[(d,f*k,.911,.263/k,.171,-.711,.047)
+                  for d,f in ((0,369.994),(.346,277.182)) for k in (.502,1.0,2.009)],
+                  [(.096,.904,117,2718,.123),(.442,.887,2435,8594,.082)],.164)
+    # Two opposed tones, one orbit. Land just before the final star folds.
+    spin = compose("stardive", 2.116, [(0,72,1.641,1.107,1.732),(.071,554,.553,.711,-.476)],
+                   [(0,283,1773,.489,.693)])
+    path, data = spin
+    t = np.arange(data.size)/RATE
+    phase = (2*np.pi/RATE)*np.cumsum((74+93*t**1.74)*(1+.049*np.sin(2*np.pi*t*4.11)))
+    cross = np.sin(phase)+np.sin(phase*.504)+.421*np.sin(phase*2.297)
+    loop = np.maximum(0,np.sin(t*np.pi/1.917))**.74
+    bed = data*.614+10761*cross*loop
+    yield sustain((path,bed),[(.17*i,f,.692,.132,.151,-.111,.004)
+                  for i,f in enumerate((277,369,554,622,740,1108,740,554,369))],
+                  [(.117,1.784,77,687,.217),(.742,1.197,751,7041,.143)],.261)
+    yield compose("afterstar", .466, [(0,89,.252,.84,1.091),(.011,831,.391,.47,.033),
+                  (.093,1244,.258,.25,.001)],[(0,789,4937,.183,.68)])
+    end = compose("starfall", .943, [(0,59,.837,1.297,2.179),(.031,148,.451,.729,2.519),
+                  (.049,293,.661,.556,.079)],[(0,74,877,.682,.775),(.024,647,7831,.326,.315)])
+    yield sustain(end,[(.054,55*k,.754,.536/k,.043,.519,.064) for k in range(1,6)],
+                  [(.056,.619,159,1744,.264)],.263)
+    silence = compose("darkfall", 2.191, [(0,48,1.151,1.871,2.236),(.091,107,.71,.487,1.247)],
+                      [(0,86,739,.984,.981),(.097,1599,9003,.65,.393)])
+    yield sustain(silence,[(i*.147,f*k,1.43,.289/k,.091,.103,.019) for k in (.5,1,2.004)
+                  for i,f in enumerate((369.994,277.182,246.942,184.997,138.591))],
+                  [(.013,1.317,93,1461,.184),(.437,1.496,472,3619,.057)],.294)
+
+
 def render(bank, verify: bool) -> None:
     seen = set()
     for cue, expected in bank:
@@ -484,6 +540,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--verify', action='store_true')
     args = parser.parse_args()
+    render(eclipse(), args.verify)
     render(timetable(), args.verify)
     render(regents(), args.verify)
     render(parade(), args.verify)

@@ -2,7 +2,7 @@ extends Node3D
 ## Feet at Y=0, local +Z toward the player. Geometry is immutable across spawns.
 
 const Fight := preload("res://battle/encounter.gd")
-const Parts := preload("signal_mesh.gd")
+const Parts := preload("hound_mesh.gd")
 const RegentMotion := preload("regent_motion.gdshader")
 const Motion := preload("foe_motion.gdshader")
 const NAMES := [
@@ -15,7 +15,8 @@ const NAMES := [
 	&"LanternBarge",&"ForgeOx",&"PetalSpider",&"AuroraStag",&"RaccoonExpress",
 	&"OrreryTurtle",&"Masquerade",
 	&"BellDragon",&"LotusRegent",
-	&"Icebreaker",&"Timekeeper"
+	&"Icebreaker",&"Timekeeper",
+	&"EclipseHound"
 ]
 
 static var meshes: Dictionary[int, ArrayMesh] = {}
@@ -29,6 +30,8 @@ var _slam := false
 var _surface := Vector4.ZERO
 var _train := false
 var _walk := false
+var _dog := false
+var _axis := Vector2.ZERO
 var _odometer := 0.0
 var _stride := 0.0
 var _previous_position := Vector3.ZERO
@@ -44,7 +47,8 @@ var _last_time := -1.0
 func _init(kind: int = 0) -> void:
 	_small = not Fight.is_elite(kind)
 	_train = kind==Fight.Kind.ENGINE
-	_walk = kind==Fight.Kind.CONDUCTOR
+	_dog = kind==Fight.Kind.HOUND
+	_walk = _dog or kind==Fight.Kind.CONDUCTOR
 	_solar = Fight.is_boss(kind)
 	_regent = Fight.Regents.PHASES.has(kind)
 	if not meshes.has(kind):
@@ -66,6 +70,9 @@ func reset_pose() -> void:
 	_previous = 0.0
 	_released = -10.0
 	_held_time = 0.0
+	_axis = Vector2.ZERO
+	_stride = 0.0
+	if _dog: body.set_instance_shader_parameter(&"muzzle",0.0)
 	if _fold != 0.0:
 		_fold = 0.0
 		body.set_instance_shader_parameter(&"fold",0.0)
@@ -78,6 +85,11 @@ func protect_player(player: Vector3,eye: Vector3) -> void:
 	# Fold the halo towards the crow's back when it is between the camera
 	# and the player. The projected distance is independent of camera zoom.
 	var delta := position-player
+	if _dog:
+		# Give the space between the forepaws to the player on touchdown.
+		var chin := delta+basis.z.normalized()*2.643
+		var tilt := 1.0-smoothstep(1.06,2.027,chin.length())
+		body.set_instance_shader_parameter(&"muzzle",tilt)
 	var up := Vector3(0,eye.z,-eye.y).normalized()
 	var across := Vector2(delta.x,delta.dot(up)+2.43)
 	var amount := smoothstep(0.45,1.88,delta.z)*(1.0-smoothstep(1.77,3.76,across.length()))
@@ -97,7 +109,15 @@ func pose(t: float, windup: float, flash: float, slam := false, tier := 0, guard
 	if _walk:
 		var travel := 0.0
 		if _last_time>=0 and t>_last_time:
-			travel = position.distance_to(_previous_position)
+			var delta := position-_previous_position
+			if _dog:
+				delta.y = 0.0
+				if gesture==1 and windup>=0.45: delta = Vector3.ZERO
+				if not delta.is_zero_approx():
+					var aim := basis.orthonormalized().transposed()*delta.normalized()
+					_axis = _axis.lerp(Vector2(aim.x,aim.z),1.0-exp(-29.0*(t-_last_time)))
+					body.set_instance_shader_parameter(&"trot_axis",_axis)
+			travel = delta.length()
 			_odometer += minf(travel,0.35)*3.167
 		else:
 			_odometer = 0.0

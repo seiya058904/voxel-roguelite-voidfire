@@ -1,25 +1,28 @@
 extends RefCounted
 ## Immutable, ground-space attack geometry is shared by the renderer, escape
-## advice and hit tests. The only moving hazards are dashes and projectiles.
+## advice and hit tests. Moving attacks advance along this locked geometry.
+const Arc := preload("orbit_path.gd")
 const Regents := preload("regents.gd")
 const Wardens := preload("wardens.gd")
 const Coast := preload("coast.gd")
 const District := preload("district.gd")
 const Kind := District.Kind
 const ELITES := [Kind.LION,Kind.FOX,Kind.BELL,Kind.BARGE,Kind.BULL,Kind.WEAVER,Kind.STAG,Kind.ENGINE,Kind.ORRERY,Kind.MASK]
-enum Form { LANE, DISK, SHOT, SUPPORT, BEAM, RING, GONG, PETAL, TRACK }
+enum Form { LANE, DISK, SHOT, SUPPORT, BEAM, RING, GONG, PETAL, TRACK, COURSE }
 enum Art { IDLE, DASH, VOLLEY, STOMP, BOMB, RAIN, WARD, PINCER, CALL, FORK, BELLS, SEAL, FEATHER, CORONA,
 	WHIRL, CROSS, LEAP, SPILL, BLOOM, SCISSORS, POLLEN,
 	CARVE, CHIME, RETURN, PUNCH, HASTE, PARCEL, PEARLS, TWIN, ECHO,
 	BROADSIDE, FESTOON, FURROW, FORGE, WEB, HATCH, ANTLER, RIME, FREIGHT, SIGNALBOX, ORBIT, TRANSIT, FAN, SWAP,
 	TONGS, POUR, COALS, CARILLON, LILIES, PLUMES, SCATTERSEED, ROSETTE,
-	HARPOONS, PACKICE, ANCHORS, SNOWFLAKE, BARRIER, RAILWAY, WHISTLE, MINUTE }
+	HARPOONS, PACKICE, ANCHORS, SNOWFLAKE, BARRIER, RAILWAY, WHISTLE, MINUTE,
+	POUNCE, FANGS, SICKLE, VORTEX }
 const ARTS := ["","冲锋","齐射","震地","引爆","墨雨","护甲","合钳","召援","分光","落钟","日印","金羽","日冕",
 	"旋刃","对射","跃击","浇铸","花鸣","合斩","飞孢",
 	"折线","钟鸣","折返","票印","加速","空投","珠阵","镜击","回响",
 	"双舷","挂灯","开炉","锻打","织网","破茧","分岔","霜环","出站","道岔","连珠","凌日","开扇","变脸",
 	"重锤","熔流","炉火","钟鸣","莲池","飞翎","撒种","花轮",
-	"冰枪","冰浪","落锚","雪晶","落闸","弯轨","汽笛","报时"]
+	"冰枪","冰浪","落锚","雪晶","落闸","弯轨","汽笛","报时",
+	"追爪","星牙","弦月","双星"]
 const NAMES := [
 	"发条鼠","冲锋饭团","巡游飞碟","机械醒狮","疾风兔","爆竹灯","飞剪鱼",
 	"墨雨伞","铜甲鼎","锯钳蟹","拨浪鼓","百面狐","悬钟判官","蚀日金乌",
@@ -30,7 +33,8 @@ const NAMES := [
 	"灯楼鲲","铸鼎牛","锦绣蛛","极光鹿","巡线狸",
 	"星仪龟","千面傀",
 	"赤炉烛龙","青翎莲君",
-	"巡灯鲸王","终点站长"
+	"巡灯鲸王","终点站长",
+	"蚀星天犬"
 ]
 const TAGS := [
 	"追击","短冲","远射","冲锋 · 震地","包抄","近爆","扇射",
@@ -42,7 +46,8 @@ const TAGS := [
 	"双舷烟火","踏炉裂地","织花网","鹿角分岔","三轨齐发",
 	"行星连珠","变脸换位",
 	"锤阵 · 熔流 · 天钟","叠莲 · 尾翎 · 花轮",
-	"冰枪 · 双锚 · 六棱雪","闸门 · 弯轨 · 时针"
+	"冰枪 · 双锚 · 六棱雪","闸门 · 弯轨 · 时针",
+	"爪印 · 弦月 · 双星"
 ]
 const HINTS := [
 	"绕开鼠群，持续移动","从冲锋带侧面离开","横移避开飞碟的弹道","侧闪冲锋，再远离砸地红圈",
@@ -57,7 +62,8 @@ const HINTS := [
 	"穿过两舷弹幕，中间通道最宽","让开冲锋路线，及时离开拳印","细丝闭合时站在网格空隙里","注意两侧弧线，穿过角枝之间","认准空轨，避开车头和两节车厢",
 	"越过行星间的缝隙，躲开同心环","面具轮转后，跟着空白扇区走",
 	"躲开锤印，钟鸣时走两侧断口或留在环间","莲环中心可站，花轮绽开时走进花瓣内",
-	"冰浪按次序落下，踏进雪心或从缺口离开","跟着车尾过弯，时针依亮起次序落下"
+	"冰浪按次序落下，踏进雪心或从缺口离开","跟着车尾过弯，时针依亮起次序落下",
+	"让过落爪和新月，跟在彗尾后穿过星轨"
 ]
 const TITLES := ["逐光","分冕","日蚀"]
 const FINAL := Kind.CROW
@@ -69,7 +75,8 @@ const LIFE := [11.0,26.0,17.0,2950.0,12.0,20.0,19.0,18.0,39.0,32.0,28.0,5300.0,8
 	6100.0,8400.0,7760.0,7230.0,8900.0,
 	9550.0,9700.0,
 	40500.0,40500.0,
-	40500.0,40500.0
+	40500.0,40500.0,
+	40500.0
 ]
 const SPEED := [2.16,1.5,1.9,1.79,3.61,2.9,2.37,1.48,1.64,2.06,1.56,3.73,2.61,3.58,
 	3.5,2.21,2.43,4.48,1.96,
@@ -79,7 +86,8 @@ const SPEED := [2.16,1.5,1.9,1.79,3.61,2.9,2.37,1.48,1.64,2.06,1.56,3.73,2.61,3.
 	2.89,3.4,3.06,3.71,3.68,
 	2.126,3.121,
 	3.13,3.47,
-	3.24,3.46
+	3.24,3.46,
+	3.62
 ]
 const RADIUS := [0.42,0.54,0.51,1.37,0.41,0.49,0.51,0.55,0.63,0.64,0.55,1.33,1.46,1.77,
 	0.49,0.48,0.43,0.337,0.674,
@@ -89,7 +97,8 @@ const RADIUS := [0.42,0.54,0.51,1.37,0.41,0.49,0.51,0.55,0.63,0.64,0.55,1.33,1.4
 	1.58,1.372,1.432,1.245,1.39,
 	1.578,1.187,
 	2.07,1.79,
-	2.17,1.86
+	2.17,1.86,
+	2.03
 ]
 const HIT_Y := [0.46,0.61,1.14,1.55,0.50,0.87,0.89,0.91,0.59,0.49,0.75,1.43,1.52,2.02,
 	0.55,1.07,0.77,0.373,0.474,
@@ -99,7 +108,8 @@ const HIT_Y := [0.46,0.61,1.14,1.55,0.50,0.87,0.89,0.91,0.59,0.49,0.75,1.43,1.52
 	1.61,1.128,1.307,1.326,1.145,
 	1.23,1.64,
 	2.52,2.34,
-	2.53,2.21
+	2.53,2.21,
+	2.12
 ]
 const DROPS := [1,2,2,12,1,1,2,2,3,2,2,16,20,30,
 	1,2,2,1,3,
@@ -109,7 +119,8 @@ const DROPS := [1,2,2,12,1,1,2,2,3,2,2,16,20,30,
 	12,12,12,12,12,
 	12,12,
 	30,30,
-	30,30
+	30,30,
+	30
 ]
 const SHOT_RADIUS := 0.19
 const THRESHOLDS := [0.68,0.35]
@@ -131,6 +142,7 @@ class Zone:
 	var cursor := 0.0
 	var offset := 0.0
 	var spent := false
+	var orbit: Arc
 
 	func _init(shape: int, start: Vector3, end: Vector3, width: float, hole := 0.0) -> void:
 		form = shape
@@ -221,6 +233,7 @@ class Zone:
 
 	func clearance(at: Vector3, margin: float) -> float:
 		if spent: return INF
+		if form==Form.COURSE: return orbit.closest(at,maxf(0.0,cursor-orbit.pad),1.0)-margin
 		if form==Form.TRACK: return track_gap(at,remaining_rail(),1.0)-margin
 		if form == Form.SHOT or form == Form.SUPPORT:
 			return INF
@@ -521,9 +534,9 @@ static func _finish(w,e) -> void:
 static func _strike(w,e) -> void:
 	# Fixed area tests happen once. A dash uses the swept travel segment.
 	e.wind = 0.0
-	if e.kind in [Kind.ORCA,Kind.CONDUCTOR]:
+	if Regents.delayed(e.kind):
 		e.state = w.Act.SEQUENCE
-		if Regents.Line.play(w,e,0.0): _finish(w,e)
+		if Regents.play(w,e,0.0): _finish(w,e)
 		return
 	if e.attack in [Art.FURROW,Art.FREIGHT]:
 		Wardens.release(w,e)
@@ -713,6 +726,7 @@ static func ai(w,e,dt: float) -> void:
 		_walk(w,e,dt)
 	elif e.state == w.Act.WIND:
 		e.wind = minf(1.0,e.wind+dt/e.delay)
+		if e.attack==Art.POUNCE: Regents.Eclipse.jump(e)
 		if e.attack==Art.PARCEL:
 			e.p = e.departure.lerp(e.echo,smoothstep(0.0,1.0,e.wind))
 		if e.attack==Art.LEAP:
@@ -722,7 +736,7 @@ static func ai(w,e,dt: float) -> void:
 	elif e.state == w.Act.DASH:
 		_dash(w,e,dt)
 	elif e.state==w.Act.SEQUENCE:
-		if Regents.Line.play(w,e,dt): _finish(w,e)
+		if Regents.play(w,e,dt): _finish(w,e)
 	elif e.cd <= 0:
 		e.state = w.Act.WALK
 		e.attack = Art.IDLE

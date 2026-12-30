@@ -144,6 +144,8 @@ static func _impact(e: World.Enemy,at: Vector3) -> float:
 		var due := lead+z.offset
 		if z.form==World.Encounter.Form.TRACK:
 			due += z.rail_entry(at,World.PLAYER_R)/World.Encounter.Regents.Line.SPEED
+		elif z.form==World.Encounter.Form.COURSE:
+			due += z.orbit.arrival(at,World.PLAYER_R,maxf(0.0,z.cursor-z.orbit.pad))
 		earliest = minf(earliest,maxf(0.0,due))
 	return earliest
 

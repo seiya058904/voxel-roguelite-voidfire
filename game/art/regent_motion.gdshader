@@ -204,6 +204,7 @@ void peacock(inout vec3 p, inout vec3 n, inout float glow, int j, float t,
 
 #define REGALIA
 #include "signal_motion.gdshaderinc"
+#include "hound_motion.gdshaderinc"
 
 void vertex() {
 	enamel_at = VERTEX;
@@ -221,7 +222,8 @@ void vertex() {
 	if (joint<660) foundry(p,n,glow,joint,t,prep,kick,rebound,hit);
 	else if (joint<720) peacock(p,n,glow,joint,t,prep,kick,rebound,hit);
 	else if (joint<780) orca(p,n,glow,joint,t,prep,kick,rebound,hit);
-	else conductor(p,n,glow,joint,t,prep,kick,rebound,hit);
+	else if (joint<840) conductor(p,n,glow,joint,t,prep,kick,rebound,hit);
+	else hound(p,n,glow,joint,t,prep,kick,rebound,hit);
 	p.y *= 1.0 - hit*0.026;
 	p.z -= 0.022*hit*max(0.0,p.y);
 	VERTEX = p;

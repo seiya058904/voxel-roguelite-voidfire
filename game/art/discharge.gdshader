@@ -28,6 +28,7 @@ float grain(vec2 p) {
 #include "parade.gdshaderinc"
 #include "ceremony.gdshaderinc"
 #include "timetable.gdshaderinc"
+#include "eclipse.gdshaderinc"
 
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
@@ -36,7 +37,9 @@ void fragment() {
 	float t = profile.y;
 	if (profile.x>25.5) {
 		if (abs(deck.x)>apron.x || abs(deck.y)>apron.y) discard;
-		if (profile.x>36.5) {
+		if (profile.x>40.5) {
+			light = dogstar(p,profile.x,t,profile.w,light);
+		} else if (profile.x>36.5) {
 			light = timetable(p,profile.x,t,profile.w,light);
 		} else if (profile.x>32.5) {
 			light = ceremony(p,profile.x,t,profile.w,light);

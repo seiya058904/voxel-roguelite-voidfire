@@ -97,6 +97,15 @@ func _boundaries() -> void:
 						_check(is_inf(z.clearance(z.a,w.PLAYER_R)),"support is non-damaging")
 						continue
 					damage_zones += 1
+					if z.form==Fight.Form.COURSE:
+						for u in [0.125,0.5,0.875]:
+							var cross := Vector3.UP.cross(z.orbit.tangent(u))
+							for s in [-1,1]:
+								for delta in [-0.02,0.02]:
+									var p: Vector3 = z.orbit.at(u)+cross*float(s)*(z.radius+w.PLAYER_R+delta)
+									_check((z.clearance(p,w.PLAYER_R)<0)==(delta<0),"both comet edges")
+									_check(is_finite(z.orbit.arrival(p,w.PLAYER_R,0.0))==(delta<0),"arrival agrees")
+						continue
 					if z.form==Fight.Form.TRACK:
 						var cross := Vector3.UP.cross(z.a.direction_to(z.b))*signf(z.inner)
 						var half_way := z.rail_point(0.5)

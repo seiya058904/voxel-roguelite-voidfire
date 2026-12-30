@@ -18,7 +18,8 @@ const PANELS := {
 	K.FOUNDRY:[Vector2(7.96,2.96),Vector2(8.23,3.1),Vector2(10.77,4.40)],
 	K.PEACOCK:[Vector2(7.16,3.1),Vector2(7.38,3.13),Vector2(11.93,3.93)],
 	K.ORCA:[Vector2(8.31,3.03),Vector2(8.84,2.84),Vector2(11.1,3.91)],
-	K.CONDUCTOR:[Vector2(7.52,2.86),Vector2(7.48,2.85),Vector2(9.94,4.08)]
+	K.CONDUCTOR:[Vector2(7.52,2.86),Vector2(7.48,2.85),Vector2(9.94,4.08)],
+	K.HOUND:[Vector2(8.61,2.93),Vector2(8.78,3.01),Vector2(8.97,3.09)]
 }
 var lens := Camera3D.new()
 var model: Node3D
@@ -126,6 +127,7 @@ func select(subject: int, id: int, grade: int) -> void:
 				if id==K.PEACOCK: yaw = -0.196
 				if id==K.CONDUCTOR: yaw = -0.232
 				if id==K.ORCA: yaw = -0.342
+				if id==K.HOUND: yaw = -0.419
 		Subject.RESULT:
 			model = Panda.new()
 			yaw = 0.273

@@ -61,6 +61,7 @@ func _ready() -> void:
 	var eye := EYE.normalized()
 	afterglow.eye = Basis(Vector3.RIGHT,eye.cross(Vector3.RIGHT),eye)
 	indicator.shader = preload("res://art/warning.gdshader")
+	indicator.set_shader_parameter(&"apron",World.ARENA*0.5)
 	plane.size = Vector2.ONE
 	plane.material = indicator
 	Warning.preheat(self,warning_bank,plane)
@@ -118,6 +119,7 @@ func attach(sim: World, showroom := false) -> void:
 # The solar bird projects radial casts. Bank the wings toward the target
 # without turning them edge-on and hiding the detached pieces of its halo.
 func _yaw(e: World.Enemy) -> float:
+	if e.kind==World.Encounter.Kind.HOUND: return atan2(e.dir.x,e.dir.z)
 	return e.dir.x*0.61 if World.Encounter.is_boss(e.kind) else atan2(e.dir.x,e.dir.z)
 
 func _take(kind: int) -> Foe:
@@ -183,6 +185,10 @@ func _enemies(dt: float) -> void:
 					model.position.y = 0.183+0.126*sin(e.age*2.868)+0.718*(1.0-rise)
 				World.Encounter.Kind.ORCA:
 					model.position.y = 0.432+0.216*sin(2.719*e.age)+1.556*(1.0-rise)
+				World.Encounter.Kind.HOUND:
+					model.position.y = e.lift+2.429*(1.0-rise)
+					model.rotation.z = 0.0
+					model.scale.y *= 1.0-0.173*sin(PI*smoothstep(0.512,0.798,e.age))
 				World.Encounter.Kind.CONDUCTOR:
 					model.position.y = 3.218*(1.0-rise)
 					model.rotation.z = 0.0

@@ -12,7 +12,21 @@ void fragment() {
 	if (UV.x>=600.0) guard = UV.x<660.0 ? vec3(1.0,0.31,0.03) : vec3(0.14,0.91,0.72);
 #ifdef REGALIA
 	if (UV.x>=720.0) guard = UV.x<780.0 ? vec3(0.08,0.73,1.0) : vec3(1.0,0.36,0.05);
-	if (COLOR.a<0.7) {
+	if (UV.x>=840.0) guard = vec3(0.79,0.14,1.0);
+	if (UV.x>=840.0 && COLOR.a<0.23) {
+		ALBEDO = enamel*0.17;
+		METALLIC = 0.0;
+		ROUGHNESS = 1.0;
+		EMISSION = vec3(1.0,0.196,0.008)*rim*0.36;
+	} else if (UV.x>=840.0 && COLOR.a<0.45) {
+		vec3 local = enamel_at*vec3(5.6,5.1,6.13);
+		float salt = dot(floor(local),vec3(0.359,0.837,0.451));
+		float stars = fract(sin(salt)*311.41);
+		float nebula = sin(local.y*0.534+0.357*local.z+0.284*sin(1.314*local.x)-motion.x*2.074);
+		float light = smoothstep(0.928,1.0,stars)*(1.0+cos(4.146*motion.x+salt));
+		EMISSION += vec3(0.184,0.053,0.616)*(0.183*nebula+rim+0.157)+vec3(1.0,0.67,0.967)*light;
+		ROUGHNESS = 0.29;
+	} else if (COLOR.a<0.7) {
 		vec3 v = enamel_at*vec3(2.9,2.14,4.63);
 		float split = dot(floor(v*1.427),vec3(0.179,0.32,0.721));
 		float line = abs(fract(v.y + 0.547*v.x + 0.172*v.z + sin(split)*0.095)-0.5);

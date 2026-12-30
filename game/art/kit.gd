@@ -58,6 +58,7 @@ func finish(parent: Node3D, label: String, at := Vector3.ZERO, material: Materia
 
 func block(at: Vector3, size: Vector3, paint: Color, cut := 0.035,
 		rotation := Vector3.ZERO, bevel := 0.014) -> void:
+	assert(size.x>0.0 and size.y>0.0 and size.z>0.0,"Block has empty or inverted faces at %s"%at)
 	var x := size.x * 0.5
 	var y := size.y * 0.5
 	var c := minf(cut, minf(x, y) * 0.9)

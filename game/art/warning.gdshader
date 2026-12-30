@@ -8,9 +8,31 @@ instance uniform float aperture = 0.0;
 instance uniform float passed = 0.0;
 instance uniform float delay_beat = 0.0;
 
+instance uniform vec4 orbit = vec4(0.0);
+uniform vec2 apron = vec2(32.0,21.0);
+varying vec2 comet;
+varying vec2 deck;
+
 #include "contours.gdshaderinc"
 
+// 128 centreline steps plus one row for each round end of the course.
+void vertex() {
+	comet = vec2(0.0);
+	if (form == 9) {
+		float row = round(UV.y*130.0)-1.0;
+		float u = max(passed,clamp(row/128.0,0.0,1.0));
+		float radius = mix(orbit.x,orbit.y,u);
+		vec2 axis = vec2(sin(u*orbit.z),cos(u*orbit.z));
+		vec2 tangent = normalize(axis*(orbit.y-orbit.x)+vec2(axis.y,-axis.x)*orbit.z*radius);
+		float cap = row-clamp(row,0.0,128.0);
+		VERTEX.xz = radius*axis+orbit.w*(tangent*cap+vec2(tangent.y,-tangent.x)*(UV.x*2.0-1.0));
+		comet = vec2(u,cap);
+	}
+	deck = (MODEL_MATRIX*vec4(VERTEX,1.0)).xz;
+}
+
 void fragment() {
+	if (abs(deck.x)>apron.x || abs(deck.y)>apron.y) discard;
 	vec2 p = UV * 2.0 - 1.0;
 	float d = length(vec2(p.x,max(0.0,abs(p.y)*(extent+1.0)-extent)));
 	if (form == 6) d = gong_distance(p,extent,aperture);
@@ -25,6 +47,10 @@ void fragment() {
 		float theta = clamp(atan(axis.y,axis.x),(passed*2.0-1.0)*angle,angle);
 		d = length(axis-vec2(cos(theta),sin(theta))*(root+bow))/aperture;
 		route = theta/(2.0*angle)+0.5;
+	}
+	if (form == 9) {
+		d = length(vec2(p.x,comet.y));
+		route = comet.x;
 	}
 	if (d > 1.0) discard;
 	float aa = max(0.003, fwidth(d));
@@ -80,6 +106,14 @@ void fragment() {
 		ring = max(outstroke,1.0-smoothstep(0.036,0.089+aa,abs(d-0.622)));
 		lead = stripe*(1.0-smoothstep(0.42,0.58,d));
 		alpha = 0.219 + 0.183*ties + 0.427*lead + 0.138*heat;
+	} else if (form == 9) {
+		float teeth = route*repeats*0.59-charge*1.68;
+		float arrow = abs(fract(teeth+d*0.31)-0.5);
+		stripe = (1.0-smoothstep(0.072,0.119,arrow))*(1.0-smoothstep(0.49,0.67,d));
+		float spark = 1.0-smoothstep(0.0,0.046,abs(route-passed));
+		ring = max(outstroke,spark*0.36);
+		lead = max(stripe*0.96,spark*0.85);
+		alpha = 0.178+0.132*heat+0.59*stripe+0.212*spark;
 	} else if (form >= 6) {
 		float along = form == 6 ? atan(abs(p.y),abs(p.x))*0.63662 : UV.y;
 		float tick = step(0.83,fract(along*(form == 6 ? 12.0 : 7.0)));

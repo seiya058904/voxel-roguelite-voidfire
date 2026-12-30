@@ -157,11 +157,13 @@ func _try(at: Vector3,delta: Vector3,incoming: Vector3,k: int,tier: int,cycle: i
 		var last := first.rotated(Vector3.UP,PI/4*change)
 		var ticks := ceili(e.delay/DT)
 		var tail := 80 if e.zones.any(func(z): return z.form==E.Form.SHOT) else 4
-		if k in [K.ORCA,K.CONDUCTOR]:
+		if E.Regents.delayed(k):
 			for z: E.Zone in e.zones:
 				var time := z.offset
 				if z.form==E.Form.TRACK:
 					time += (z.rail_length()+z.TRAIN_LENGTH)/E.Regents.Line.SPEED
+				elif z.form==E.Form.COURSE:
+					time += z.orbit.span*(1.0+z.orbit.pad)
 				tail = maxi(tail,ceili(time/DT)+(82 if z.form==E.Form.SHOT else 5))
 		for tick in ticks+tail:
 			w.step(DT,incoming if tick<12 else (first if tick<ticks/2+6 else last))

@@ -16,7 +16,7 @@ static func steer(w: World) -> Vector3:
 			for i in e.zones.size():
 				var z: World.Encounter.Zone = e.zones[i]
 				if z.clearance(w.player,World.PLAYER_R)>=0.6: continue
-				if z.form in [World.Encounter.Form.GONG,World.Encounter.Form.PETAL,World.Encounter.Form.TRACK] or e.kind in [World.Encounter.Kind.ORCA,World.Encounter.Kind.CONDUCTOR]:
+				if z.form in [World.Encounter.Form.GONG,World.Encounter.Form.PETAL,World.Encounter.Form.TRACK] or World.Encounter.Regents.delayed(e.kind):
 					# Score the complete outline. One petal alone can lead straight
 					# into its neighbour, particularly near the centre of a flower.
 					var best := -INF

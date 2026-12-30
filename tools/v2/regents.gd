@@ -48,7 +48,7 @@ func scene(id: int,tier: int,cycle: int,visited: Dictionary) -> int:
 	var after := 0
 	var delay := 7
 	var kind := -1
-	for tick in 154:
+	for tick in 200:
 		w.elapsed += DT
 		w.time += DT
 		E.ai(w,v,DT)
@@ -59,9 +59,18 @@ func scene(id: int,tier: int,cycle: int,visited: Dictionary) -> int:
 			match kind:
 				E.Art.PLUMES,E.Art.SCATTERSEED,E.Art.COALS,E.Art.HARPOONS: delay = 24
 				E.Art.RAILWAY,E.Art.WHISTLE: delay = 48
-				E.Art.BARRIER,E.Art.ANCHORS: delay = 16
+				E.Art.BARRIER,E.Art.ANCHORS,E.Art.POUNCE: delay = 16
+				E.Art.VORTEX: delay = 47
+				E.Art.SICKLE,E.Art.FANGS: delay = 35
 				E.Art.SNOWFLAKE,E.Art.MINUTE,E.Art.PACKICE: delay = 29
 		field.update(DT)
+		if "--flight" in args and id==K.HOUND and tier==0 and cycle==0 and tick in [27,53,65,78,85,92]:
+			var pos := v.p+Vector3.UP*3.386
+			field.camera.size = 11.61
+			field.camera.look_at_from_position(pos+Vector3(17,5,13),pos)
+			field.effects.draw_frame(w,0)
+			await shot("flight%d"%tick,2)
+			print("FLIGHT ",tick," lift=",v.lift," phase=",v.wind," position=",v.p)
 		if index==1 and v.state!=w.Act.WIND: after += 1
 		if index==0 and v.wind<=0.742: continue
 		if index==1 and after!=delay: continue
@@ -76,6 +85,7 @@ func scene(id: int,tier: int,cycle: int,visited: Dictionary) -> int:
 		field.camera.size = (13.0 if tier==2 else 10.451) if hero else (26.278 if tier==2 else 21.58)
 		field.camera.look_at_from_position(at+(Vector3(-6,10,22) if hero else field.EYE),at)
 		if "--all" in args or hero or label in args:
+			field.effects.draw_frame(w,0)
 			await shot(label,5)
 		if active: break
 	if index<2:
