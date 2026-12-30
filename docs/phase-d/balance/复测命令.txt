@@ -1,0 +1,71 @@
+复核既有记录
+
+在仓库根目录打开 PowerShell。Python 脚本只依赖标准库，读取本目录原始记录，检查种子、余额、终战阶段、重复试验与位置指纹。
+
+py -X utf8 docs/phase-d/balance/audit.py
+
+重跑 1.0.0
+
+需要 Godot 4.7.2 stable 控制台版和已导入的 game 工程。以下命令把新记录放入 output 下的新目录。保留原始样本时，请勿复用已有目录。单独运行，不与实机性能测量或录像并行。
+
+$g = $env:GODOT_BIN
+$root = Join-Path $PWD ('output/balance-' + (Get-Date -Format yyyyMMdd-HHmmss))
+[void][System.IO.Directory]::CreateDirectory($root)
+$run = (Resolve-Path tools/d_balance.gd).Path
+$fixed = (Resolve-Path tools/d_balance_modules.gd).Path
+$probe = (Resolve-Path tools/d_balance_probe.gd).Path
+& $g --headless --single-threaded-scene --path game --script $run -- final 6 0 planned $root
+& $g --headless --single-threaded-scene --path game --script $run -- final-casual 6 6 casual $root
+& $g --headless --single-threaded-scene --path game --script $run -- opening 24 6 opening $root
+& $g --headless --single-threaded-scene --path game --script $fixed -- "$root/modules.jsonl"
+& $g --headless --single-threaded-scene --path game --script $fixed -- "$root/extremes.jsonl" extreme
+& $g --headless --single-threaded-scene --path game --script $fixed -- "$root/wing.jsonl" wing
+& $g --headless --single-threaded-scene --path game --script $probe -- "$root/final-probe-1.json"
+foreach ($suite in 'combat_test','arsenal_test','encounter_test') {
+    & $g --headless --path game --script "res://test/$suite.gd"
+}
+
+独立种子枪架复测
+
+以下片段将已读取的测试脚本写到同一输出目录，使用旧枪架间距。正式工程保持原样。先比较 space-prior 与 compact-final-casual 的前三行，再对第 60 至 71 号种子分别执行两组。
+
+$compact = Join-Path $root 'compact.gd'
+$shape = @'
+class Compact extends World:
+	func anchor(i: int) -> Vector3:
+		if gear.guns.size() < 5:
+			return super.anchor(i)
+		var a := TAU*i/gear.guns.size()+sin(elapsed*1.25)*0.11
+		return player+Vector3(cos(a)*2.1,1.08+sin(3.6*elapsed+2*i)*0.102,sin(a)*2.16)
+
+func _initialize()
+'@
+$code = [System.IO.File]::ReadAllText($run)
+$code = $code.Replace('func _initialize()', $shape.TrimEnd()).Replace('World.new(seed_id,start)','Compact.new(seed_id,start)')
+[System.IO.File]::WriteAllText($compact, $code, [System.Text.UTF8Encoding]::new($false))
+& $g --headless --single-threaded-scene --path game --script $compact -- space-prior 1 6 casual $root
+& $g --headless --single-threaded-scene --path game --script $compact -- space-compact 12 60 casual $root
+& $g --headless --single-threaded-scene --path game --script $run -- space-wide 12 60 casual $root
+
+贴身增压复测
+
+保留导电翼试验的种子、枪架和输入，替换为只加一层贴身增压，与 wing.jsonl 中的 none 组配对。前三组完整战役和本组固定终战请按顺序运行。
+
+$nearby = Join-Path $root 'nearby.gd'
+$source = [System.IO.File]::ReadAllText($fixed)
+$source = $source.Replace('["none","earlier","release"]','["nearby"]')
+$source = $source.Replace('-1 if branch=="none" else 9,-1,branch=="earlier"','11,-1,false')
+$source = $source.Replace('WING trials 108','NEARBY trials 36')
+[System.IO.File]::WriteAllText($nearby, $source, [System.Text.UTF8Encoding]::new($false))
+& $g --headless --single-threaded-scene --path game --script $nearby -- "$root/nearby.jsonl" wing
+
+基线对照
+
+需自行保有旧版源码或 0.2.0 的 Windows 包，历史二进制不随本仓库重复分发。baseline 使用与旧版源码 ZIP 字节一致的工作目录中的六个模拟脚本。可将首行的 --main-pack $pack 换成 --path 指向旧版 game 的绝对路径。
+
+$pack = (Resolve-Path build/0.2.0/Voidfire.pck).Path
+& $g --headless --single-threaded-scene --main-pack $pack --script $run -- baseline 6 0 planned $root
+& $g --headless --single-threaded-scene --main-pack $pack --script $run -- baseline-casual 6 6 casual $root
+& $g --headless --single-threaded-scene --main-pack $pack --script $probe -- "$root/baseline-probe-1.json"
+
+两轮分离微测每轮都按旧 1、新 1、新 2、旧 2、旧 3、新 3 的顺序分别执行。先前的 array、candidate、compact 和 preview 是过程数据，未将每个开发中的中间状态打包。compact 为放宽 5 至 6 枪间距前的对照。wing 在外部测试脚本中用原始衰减和正式衰减配对，两组使用同一个正式版 World，不重写工程。

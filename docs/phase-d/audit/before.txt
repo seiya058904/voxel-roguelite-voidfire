@@ -1,0 +1,21 @@
+[audit1]
+HOME elapsed=0.0 -> 0.0 hold=0.051
+FAIL returning from defeat animates the title diorama
+ROLL old=0 new=3 mounts=1 -> 2 wallet=124
+FAIL refresh and confirm in same input batch cannot purchase unseen stock
+AUDIT passed=9 failures=["returning from defeat animates the title diorama", "refresh and confirm in same input batch cannot purchase unseen stock"]
+
+[audit2]
+HOME elapsed=0.03333333333333 -> 0.23333333333333 hold=0.0
+ROLL old=0 new=3 mounts=1 -> 1 wallet=147
+PAUSE focus=review4 selected_frames=2
+FAIL pause shows only one active module frame
+AUDIT passed=20 failures=["pause shows only one active module frame"]
+
+[audit3]
+HOME elapsed=0.03333333333333 -> 0.23333333333333 hold=0.0
+ROLL old=0 new=3 mounts=1 -> 1 wallet=147
+PAUSE focus=review4 selected_frames=1
+OVERTIME wave=4 time=0.02466666666667 hold=-0.00166666666667 slow=0.33333333333333
+FAIL new wave starts at full speed after overtime elite defeat
+AUDIT passed=22 failures=["new wave starts at full speed after overtime elite defeat"]

@@ -1,0 +1,60 @@
+D07 专项记录　阶段 C 的帧率回退、首用与画布
+
+适用范围
+本记录用于定位 0.1.3 → 0.2.0 的回退和验证三个独立的界面优化。正式版本的整机帧率、长测和发行包另行验收。此处各组插桩都带来计时开销，不用于宣布正式版本提速。所有诊断均使用同机 Windows、RX 7900 XT、Godot 4.7.2 stable、Vulkan Forward+、精致档、1920 × 1080、窗口、Dummy 音频、关闭垂直同步。未清驱动缓存，未重启系统。短测期间普通桌面程序及开发工作仍在运行。
+
+一　阶段 C 平均帧率回退
+
+历史的 matched.gd 在同路线、同视野、同初始六枪、每个逻辑步开始时 60 名敌人下，0.1.3 与 0.2.0 的平均帧率为 209.10 和 190.36，下降 8.96%。本轮保留原脚本，另用三种独立的探针重复同一工作负载。前 120 步预热，至第 1560 步。血量、升级门槛、镜头和补怪与原脚本一致。版本间实际击破仍是 232 和 313，弹体峰值仍是 42 和 44，不能将两者当成逐像素、逐事件相同的录像。
+
+找到一个会放大差异的旧基准问题。matched.gd 关闭主节点物理更新，改为直接执行 World.step。主节点接收受伤事件后将 hit_stop 设到 0.051 秒，但原本负责递减它的代码已不再执行。主节点每个显示帧向场景传递的特效时间步会一直为零。模拟继续开火、击杀和补怪，尚未衰减的旧粒子和脉冲不断累积。这会将试验变成特效池长时间饱和的压力场景。正常开局由主节点推进，停顿计时会自然结束。
+
+原始特效测量见 raw/legacy-*.json.csv。0.1.3 的 5665 个样本和 0.2.0 的 4948 个样本中，全部满足 dt 为零、hit_stop 为 0.051。两版碎片中位数都是上限 850。脉冲中位数 144 → 304，光晕中位数 448 → 1000，正好都是各自容量。绘制脉冲的脚本平均耗时 0.414 → 0.923 毫秒，整段特效更新 1.337 → 1.892 毫秒。采样覆盖 2 至 26 个模拟秒，包含两个边界上的绘制帧，帧间隔数组比绘制样本少一条。
+
+为确认机制，添加单独的 --tick-stops 诊断。每个物理时钟先执行与主流程相同的停顿倒计时，停顿结束后继续原来的 1560 次逻辑步。没有丢弃一次开火或删减粒子预算。两版额外经过 68 和 60 个物理时钟，实际时长更长，不能替代历史成绩。原始数据见 raw/clock-*.json.csv。击破、步数与各自原始版一致，dt 为零的帧降至 395/8763 与 301/7813，脉冲中位数回到 6 和 5，光晕中位数回到 113 和 94。脉冲脚本平均耗时 0.025 → 0.032 毫秒，整段特效更新 0.263 → 0.310 毫秒。此对照支持旧基准放大了容量变化对脚本耗时的影响，不能证明它解释了全部回退。
+
+原脚本路径还存在真实的场景绘制增量。独立测量见 raw/cpu-*.json.csv。在有逻辑步的帧上，模拟与补怪区间均值 0.522 → 0.400 毫秒。process_frame 到 UI draw 信号间隔 1.849 → 2.246 毫秒，包含模型、特效、相机、场景和 UI 逻辑。UI draw 到 frame_pre_draw 1.324 → 1.318 毫秒。frame_pre_draw 到 frame_post_draw 0.931 → 0.876 毫秒。后两项含引擎调度。平均绘制图元约 61.84 万 → 81.51 万，绘制调用约 396 → 399，视口 GPU 平均耗时 1.395 → 1.665 毫秒。
+
+另用 --gpu-profile 采样，原始分项见 raw/gpu-*.log。去掉前两个周期后分别保留 22 组，GPU 总耗时均值 1.520 → 1.722 毫秒。不透明绘制 0.534 → 0.644，透明绘制 0.135 → 0.202，方向与聚光阴影 0.120 → 0.173 毫秒。CPU 与 GPU 时间会交叠，不同轮次、不同统计窗口和不同粒度的数据不可直接相加。每种探针只做了一轮配对，未分离每个材质和网格的贡献，仍需多机复测。
+
+二　首用峰值与修复验证
+
+按 first_use.gd 的正常操作和 120 FPS 上限记录到首补后的第 24 帧，--cycles=2 避免自动截图。所有时间均来自相邻 frame_post_draw，包含限帧等待。每组两次全新进程。原始逐帧与分段时间分别保存在 raw/*shop-*.csv 和对应 .timing。首行 elapsed_us 从实例化主场景之前开始，未计入系统进程创建及引擎初始化。
+
+原包 shop-3 / shop-4。首战 22.859 / 17.059 毫秒，首选强化 17.331 / 18.919 毫秒，首补 21.724 / 23.267 毫秒。两个首补的管线编译计数在进入前后均保持 4、0、35、0、28。首次补给在物理阶段和显示阶段各排队绘制了一次，第一次 UI draw 到 process_frame 分别耗 11.308 / 12.447 毫秒，末次 UI draw 到 frame_pre_draw 仅 1.541 / 1.901 毫秒。初版采集器的试跑 1 / 2 在关闭记录后多收到一次退出回调，触发空文件写入报错。已给记录器增加 finished 检查，重新运行 3 / 4，后续采用无报错的完整字段样本。
+
+原包加入单独的字形预热 warm-shop-1 / warm-shop-2。保留两次界面重绘，仅在已有字体上分帧预热。首战 14.431 / 16.189，首选强化 11.758 / 12.171，首补 11.750 / 12.211 毫秒。首补早期绘制缩至 2.973 / 2.621 毫秒。说明首次栅格化中文和描边字形是首补峰值的主要来源之一。字体来自系统，未随包分发。启动时不一次性铺满全部字符，按约 300 微秒的小段提前缓存标题、数字、枪械与强化用字形，遇到预算即让至下一帧。单字本身仍可能超出预算，未命中的字符按正常绘制处理。
+
+集成小样 lab-shop-1 / lab-shop-2。从 0.2.0 源码独立导入，只替换 ui/craft.gd 和 ui/type_cache.gd，移除 ui/display.gd 的 changed 函数中多余的 queue_redraw，保留 _process 的排队。未包含阶段 D 的新增美术和数值变化。首战 13.309 / 13.546 毫秒，首选强化 9.604 / 10.095 毫秒，首补 10.915 / 11.505 毫秒。每次切换均只绘制一次。对照中原包使用 PCK，集成小样使用同一编辑器引擎直接运行源码，加载路径不同。原包与单独字形预热的对照更适合归因。
+
+三　界面几何与像素回归
+
+ui/craft.gd 的单个面板由五层切角多边形组成。采用原来的顶点、颜色、次序和三角剖分，缓存每个可见绘制位置的索引与顶点。绘制时以一个索引批次提交五层，位置、边框、颜色或尺寸变化会重建该位置。缓存上限由最多一次界面绘制所需的面板数决定。依旧逐帧更新动画和焦点。
+
+用同一份 0.2.0 源码，在改动前及上述三个 UI 改动后分别将八种界面独立绘制 200 帧。每个画面跳过头 12 帧，使用后 188 帧中位数。六枪 HUD 的 UI 绘制区间 1.086 → 0.763 毫秒，绘制调用 249 → 193。补给界面 1.038 → 0.616 毫秒，绘制调用 377 → 318。八组最后一帧 PNG 字节逐组相同，见 raw/ui-checksums.txt、raw/ui-before.csv、raw/ui-after.csv。画面验证针对单独的缓存优化，后续正式版的美术更新会有独立的视觉差异。
+
+四　复测入口
+
+在仓库根目录执行 python tools/d_perf_report.py，即可从 raw 重新计算 summary.txt。原始 JSON 包含帧间时间和实际工作量，CSV 保留逐帧分解，GPU 日志只剔除了本地用户目录提示和行尾空白。以下命令中的 GODOT_BIN 指向匹配的 Godot 4.7.2 console，旧版本 PCK 从原始 Windows 归档取得。必须单独运行各项，不能同时录屏或启动另一份渲染测试。
+
+0.1.3 PCK SHA256  D023ACCB33B54E9778C3E754A0BD897CC85BA2E3ACBF706DA2A740A030E2D657
+0.2.0 PCK SHA256  D8DD5BCA4B81EFC15D6406F97746B88FEC59C04044E62C2C57151BF2E9CF1B34
+
+$g = $env:GODOT_BIN
+$out = [IO.Directory]::CreateDirectory((Join-Path $PWD 'output/reprobe')).FullName
+$flags = @('--audio-driver','Dummy','--windowed','--resolution','1920x1080','--disable-vsync')
+foreach ($v in '0.1.3','0.2.0') {
+    $pck = (Resolve-Path "build/$v/Voidfire.pck").Path
+    & $g --main-pack $pck --script "$PWD/tools/matched.gd" @flags --gpu-profile --max-fps 0 --quit-after 30000 -- "$out/gpu-$v.json" --replay | Tee-Object -FilePath "$out/gpu-$v.log"
+    & $g --main-pack $pck --script "$PWD/tools/d_perf_matched.gd" @flags --max-fps 0 --quit-after 30000 -- "$out/cpu-$v.json" --replay
+    & $g --main-pack $pck --script "$PWD/tools/d_perf_fx.gd" @flags --max-fps 0 --quit-after 30000 -- "$out/legacy-$v.json" --replay
+    & $g --main-pack $pck --script "$PWD/tools/d_perf_fx.gd" @flags --max-fps 0 --quit-after 30000 -- "$out/clock-$v.json" --replay --tick-stops
+}
+& $g --main-pack $pck --script "$PWD/tools/d_perf_shop.gd" @flags --max-fps 120 --quit-after 4400 -- --replay --cycles=2 "$out/shop-3.csv"
+& $g --main-pack $pck --script "$PWD/tools/d_perf_shop.gd" @flags --max-fps 120 --quit-after 4400 -- --warm --replay --cycles=2 "$out/warm-shop-1.csv"
+
+下面的 $lab 指向单独导入的 0.2.0 源码 game 目录。界面基线先采 ui-before。按第二节变更三个脚本后再采 ui-after 和 lab-shop。重复首用试验时更换记录名。需要同时保留两组 PNG 时，tools/d_perf_report.py 指定输出目录后会自动核对 PNG 字节。脚本也可用于新版本，务必单列其版本和工作负载。
+
+& $g --path $lab --script "$PWD/tools/d_perf_ui.gd" @flags --max-fps 0 --quit-after 4000 -- "$out/ui-before"
+& $g --path $lab --script "$PWD/tools/d_perf_ui.gd" @flags --max-fps 0 --quit-after 4000 -- "$out/ui-after"
+& $g --path $lab --script "$PWD/tools/d_perf_shop.gd" @flags --max-fps 120 --quit-after 4400 -- --replay --cycles=2 "$out/lab-shop-1.csv"

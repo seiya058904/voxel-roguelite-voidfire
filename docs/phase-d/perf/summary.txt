@@ -1,0 +1,90 @@
+0.1.3 CPU + viewport 5584
+post_gap_us mean=4295.536 median=4004.500
+step_us mean=522.238 median=491.000
+process_us mean=1849.288 median=1712.000
+canvas_us mean=1324.185 median=1248.000
+draw_us mean=931.310 median=864.000
+viewport_gpu_ms mean=1.395 median=1.413
+primitives mean=618428.961 median=619081.000
+draw_calls mean=395.703 median=396.000
+total ms 22 1.5197
+Depth Pre-Pass: ms 22 0.2034
+SpotLight Shadows: ms 22 0.1202
+Opaque Pass: ms 22 0.5338
+3D Transparent Pass: ms 22 0.1354
+CanvasItems: ms 22 0.0972
+legacy zero dt=5665/5665
+fx_us mean=1336.771 median=1325.000
+particle_us mean=723.218 median=709.000
+pulse_us mean=414.026 median=425.000
+particles mean=841.797 median=850.000
+pulses mean=139.233 median=144.000
+glints mean=432.666 median=448.000
+clock zero dt=395/8763
+fx_us mean=263.224 median=251.000
+particle_us mean=95.929 median=84.000
+pulse_us mean=25.146 median=24.000
+particles mean=118.753 median=101.000
+pulses mean=6.397 median=6.000
+glints mean=111.501 median=113.000
+0.2.0 CPU + viewport 5211
+post_gap_us mean=4605.296 median=4357.000
+step_us mean=399.849 median=370.000
+process_us mean=2245.584 median=2264.000
+canvas_us mean=1317.553 median=1158.000
+draw_us mean=876.170 median=805.000
+viewport_gpu_ms mean=1.665 median=1.590
+primitives mean=815091.358 median=815839.000
+draw_calls mean=398.809 median=399.000
+total ms 22 1.7223
+Depth Pre-Pass: ms 22 0.2182
+SpotLight Shadows: ms 22 0.1732
+Opaque Pass: ms 22 0.6439
+3D Transparent Pass: ms 22 0.2022
+CanvasItems: ms 22 0.1050
+legacy zero dt=4948/4948
+fx_us mean=1891.845 median=2015.000
+particle_us mean=709.173 median=714.000
+pulse_us mean=923.197 median=997.500
+particles mean=834.012 median=850.000
+pulses mean=258.860 median=304.000
+glints mean=859.278 median=1000.000
+clock zero dt=301/7813
+fx_us mean=310.476 median=292.000
+particle_us mean=119.532 median=107.000
+pulse_us mean=32.168 median=29.000
+particles mean=129.991 median=119.000
+pulses mean=5.296 median=5.000
+glints mean=96.897 median=94.000
+lab-shop-1.csv title_us 726193
+FIGHT frame 104 delta_us 13309 max_six_us 13309 redraws 1 early_draw_us - last_draw_us 1634
+CHOICE frame 908 delta_us 9604 max_six_us 9604 redraws 1 early_draw_us - last_draw_us 1934
+SHOP frame 3262 delta_us 10915 max_six_us 10915 redraws 1 early_draw_us - last_draw_us 2634
+lab-shop-2.csv title_us 702100
+FIGHT frame 102 delta_us 13546 max_six_us 13546 redraws 1 early_draw_us - last_draw_us 1713
+CHOICE frame 908 delta_us 10095 max_six_us 10095 redraws 1 early_draw_us - last_draw_us 2056
+SHOP frame 3262 delta_us 11505 max_six_us 11505 redraws 1 early_draw_us - last_draw_us 2822
+shop-3.csv title_us 1003331
+FIGHT frame 101 delta_us 22859 max_six_us 22859 redraws 2 early_draw_us 7033 last_draw_us 2144
+CHOICE frame 908 delta_us 17331 max_six_us 17331 redraws 2 early_draw_us 5883 last_draw_us 2537
+SHOP frame 3262 delta_us 21724 max_six_us 21724 redraws 2 early_draw_us 11308 last_draw_us 1541
+shop-4.csv title_us 774741
+FIGHT frame 104 delta_us 17059 max_six_us 17059 redraws 2 early_draw_us 4178 last_draw_us 1179
+CHOICE frame 910 delta_us 18919 max_six_us 18919 redraws 2 early_draw_us 8983 last_draw_us 1717
+SHOP frame 3264 delta_us 23267 max_six_us 23267 redraws 2 early_draw_us 12447 last_draw_us 1901
+warm-shop-1.csv title_us 770490
+FIGHT frame 104 delta_us 14431 max_six_us 14431 redraws 2 early_draw_us 1969 last_draw_us 1139
+CHOICE frame 910 delta_us 11758 max_six_us 11758 redraws 2 early_draw_us 2643 last_draw_us 1039
+SHOP frame 3264 delta_us 11750 max_six_us 11750 redraws 2 early_draw_us 2973 last_draw_us 1296
+warm-shop-2.csv title_us 762085
+FIGHT frame 104 delta_us 16189 max_six_us 16189 redraws 2 early_draw_us 2620 last_draw_us 1603
+CHOICE frame 910 delta_us 12171 max_six_us 12171 redraws 2 early_draw_us 3038 last_draw_us 1535
+SHOP frame 3265 delta_us 12211 max_six_us 12211 redraws 2 early_draw_us 2621 last_draw_us 1290
+boss median draw_us + calls (before, after) 1082.5 242.0 755.5 182.0
+damage median draw_us + calls (before, after) 1040.5 229.0 726.0 173.0
+ending median draw_us + calls (before, after) 691.0 309.0 453.0 269.0
+health median draw_us + calls (before, after) 1086.0 249.0 763.0 193.0
+pause median draw_us + calls (before, after) 775.0 222.0 439.0 156.0
+shop median draw_us + calls (before, after) 1037.5 377.0 616.0 318.0
+title median draw_us + calls (before, after) 468.5 119.0 288.0 95.0
+upgrade median draw_us + calls (before, after) 880.0 344.0 461.5 261.0

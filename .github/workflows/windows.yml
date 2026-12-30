@@ -1,0 +1,54 @@
+name: Windows campaign
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify the official editor and Windows release template
+        run: |
+          $base = 'https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable'
+          $dir = Join-Path $env:RUNNER_TEMP 'voidfire'
+          [void][IO.Directory]::CreateDirectory($dir)
+          function Get-GodotAsset([string]$File,[string]$Digest) {
+              $path = Join-Path $dir $File
+              curl.exe --fail --location --silent --show-error --retry 3 --output $path "$base/$File"
+              if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $path).Hash -ne $Digest) { throw "Unverified archive $File" }
+              return $path
+          }
+          $zip = Get-GodotAsset 'Godot_v4.7.2-stable_win64.exe.zip' '731980f9608d61333e5baf54a2ef17210acc7a538446c0cb9969f002aca1e953'
+          [IO.Compression.ZipFile]::ExtractToDirectory($zip,$dir)
+          "GODOT_BIN=$dir/Godot_v4.7.2-stable_win64_console.exe" >> $env:GITHUB_ENV
+          $tpz = Get-GodotAsset 'Godot_v4.7.2-stable_export_templates.tpz' 'f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011'
+          $templates = Join-Path $env:APPDATA 'Godot/export_templates/4.7.2.stable'
+          [void][IO.Directory]::CreateDirectory($templates)
+          $bundle = [IO.Compression.ZipFile]::OpenRead($tpz)
+          try {
+              $file = 'windows_release_x86_64.exe'
+              [IO.Compression.ZipFileExtensions]::ExtractToFile($bundle.GetEntry("templates/$file"),"$templates/$file")
+          } finally {
+              $bundle.Dispose()
+          }
+      - name: Build Windows x64
+        run: ./tools/build_windows.ps1
+      - name: Check combat, economy, effects, input and packaged campaign
+        run: ./tools/test_windows.ps1

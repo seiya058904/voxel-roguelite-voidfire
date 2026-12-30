@@ -1,0 +1,8 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+slam fixtures=175 prompts=125 failed=0
+run seed=41037 start=0 phase=CLEARED seconds=455.2 shops=14 peak=63 guns=6 hp=14 level=14 kills=4568
+run seed=41037 start=0 phase=CLEARED seconds=455.2 shops=14 peak=63 guns=6 hp=14 level=14 kills=4568
+run seed=41037 start=1 phase=CLEARED seconds=448.8 shops=14 peak=68 guns=6 hp=20 level=14 kills=4407
+run seed=41037 start=2 phase=CLEARED seconds=454.47 shops=14 peak=81 guns=6 hp=12 level=14 kills=4427
+COMBAT_TEST checks=112 failures=0
