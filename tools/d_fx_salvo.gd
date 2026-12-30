@@ -57,8 +57,9 @@ func _check_reuse() -> void:
 				continue
 			fx.draw_frame(w,dt)
 			_check(fx.disc_heads.size()==1 and fx.disc_heads.has(tip),"stale saw at %d Hz"%fps)
-			# 10 teeth, five spokes and three hub pieces on one leading edge.
-			_check(fx.count==player_cubes+fx.pulses.size()+18,"saw omitted or duplicated at %d Hz"%fps)
+			# A fully modelled cutter and five wake spokes, once per head.
+			_check(fx.cutters.visible_instance_count==1 and fx.discs==1 and
+				fx.count==player_cubes+fx.pulses.size()+5,"saw omitted or duplicated at %d Hz"%fps)
 			_check(fx.glints==2,"missing crescent at %d Hz"%fps)
 		fx.draw_frame(w,1.0)
 		_check(fx.disc_heads.is_empty() and fx.pulses.is_empty(),"orphan saw")
@@ -78,8 +79,10 @@ func _check_reuse() -> void:
 	for i in Stage.Effects.MAX_PULSES+17:
 		fx.emit("spin",a+Vector3.FORWARD*i,b+Vector3.FORWARD*i,2)
 	_check(fx.disc_heads.size()==Stage.Effects.MAX_PULSES,"saw spill under saturation")
+	fx.draw_frame(w,DT)
+	_check(fx.cutters.visible_instance_count==Stage.Effects.MAX_PULSES,"saw batch undersized")
 	fx.reset()
-	_check(fx.disc_heads.is_empty(),"saw carried into the next run")
+	_check(fx.disc_heads.is_empty() and not fx.cutters.visible_instance_count,"saw carried into the next run")
 	fx.free()
 	print("D_SALVO ",World.Build.WEAPONS.size()," guns x 3 ranks, 20, 30, 60, 120 Hz and pool reset ", "FAILED" if failed else "OK")
 

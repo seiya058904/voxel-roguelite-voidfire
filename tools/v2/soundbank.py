@@ -10,6 +10,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from d_fx_sounds import DEST, RATE, compose
+from ordnance import editions
 
 
 def mechanisms():
@@ -552,6 +553,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--verify', action='store_true')
     args = parser.parse_args()
+    render(editions(sustain), args.verify)
     render(footing(), args.verify)
     render(eclipse(), args.verify)
     render(timetable(), args.verify)

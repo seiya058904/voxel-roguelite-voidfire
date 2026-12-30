@@ -2,6 +2,7 @@ extends RefCounted
 ## Local +Z runs down the bore. Pins are fixed in the receiver, so the lids,
 ## fins and individual petals move as rigid parts instead of stretching.
 const K := preload("kit.gd")
+const Clockwork := preload("clockwork.gd")
 const Gun := preload("res://battle/build.gd").Gun
 const DARK := Color("211e35")
 const STEEL := Color("514766")
@@ -26,6 +27,7 @@ static func build(frame: K, rig: Node3D, kind: int) -> void:
 		Gun.RAIL: _rudders(frame,rig)
 		Gun.ROCKET: _release(frame,rig)
 		Gun.FROST: _lotus(frame,rig)
+		_: Clockwork.build(frame,rig,kind)
 
 static func _feed(f: K, rig: Node3D) -> void:
 	var belt := K.new()
@@ -142,6 +144,7 @@ func connect_pins(rig: Node3D, kind: int) -> void:
 			for i in 2: pieces.append(rig.get_node("Vent%d"%i))
 		Gun.FROST:
 			for i in 6: pieces.append(rig.get_node("Petal%d"%i))
+		_: Clockwork.fit(pieces,rig,kind)
 
 func animate(kind: int, time: float, hit: float, charge: float, rank: int) -> void:
 	match kind:
@@ -161,3 +164,4 @@ func animate(kind: int, time: float, hit: float, charge: float, rank: int) -> vo
 				var load := smoothstep(0.27+0.06*(i%3),1.0,charge)
 				var arc := 0.192+0.364*load+0.521*hit+0.041*sin(3.6*time+i*1.83)
 				pieces[i].basis = Basis(Vector3.BACK,a)*Basis(Vector3.UP,arc)
+		_: Clockwork.animate(pieces,kind,time,hit,charge,rank)

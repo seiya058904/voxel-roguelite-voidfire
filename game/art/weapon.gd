@@ -9,6 +9,7 @@ const Power := preload("energy_rigs.gd")
 const Gadget := preload("device_rigs.gd")
 const Traverse := preload("traverse.gd")
 const Chambers := preload("chambers.gd")
+const Ammunition := preload("munitions.gd")
 const SIDE := Vector3(0, PI / 2, 0)
 const TOP := Vector3(-PI / 2, 0, 0)
 const COAL := Color("1c182a")
@@ -243,11 +244,15 @@ static func _suspension(frame: K, rig: Node3D, kind: int) -> void:
 	plume.wheel(Vector3.ZERO, 0.165, 0.068, MINT, TOP)
 	plume.block(Vector3(0, -0.067, 0), Vector3(0.137, 0.102, 0.137), MINT, 0.01)
 	plume.finish(rig, "Induction", Vector3(0, -0.512, z), K.led(MINT, 2.4))
-	if kind not in [Gun.ROCKET,Gun.FROST,Gun.GRAVITY,Gun.MORTAR,Gun.FUSE,Gun.GONG,Gun.MINE,Gun.LAMP]:
+	if kind not in [Gun.ROCKET,Gun.FAN,Gun.ARC,Gun.FROST,Gun.GRAVITY,Gun.MORTAR,Gun.FUSE,Gun.GONG,Gun.MINE,Gun.LAMP]:
 		return
 	# Knotted silk charms hang clear of the induction stabilizer.
 	var anchor := Vector3(-0.325,-0.235,-0.56)
-	if kind == Gun.MORTAR:
+	if kind == Gun.FAN:
+		anchor = Vector3(-0.286,-0.125,-0.592)
+	elif kind == Gun.ARC:
+		anchor = Vector3(-0.268,-0.128,-0.659)
+	elif kind == Gun.MORTAR:
 		anchor = Vector3(-0.368,-0.275,-0.233)
 	elif kind == Gun.MINE:
 		anchor = Vector3(-0.245,0.166,0.545)
@@ -261,12 +266,13 @@ static func _suspension(frame: K, rig: Node3D, kind: int) -> void:
 		anchor = Vector3(-0.274,-0.209,-0.41)
 	frame.wheel(anchor, 0.074, 0.102, GOLD, SIDE)
 	var silk := K.new()
+	var cord := VIOLET if kind==Gun.ARC else VERMILION
 	silk.block(Vector3(0, -0.079, 0), Vector3(0.032, 0.168, 0.039), LACQUER, 0.005)
-	silk.block(Vector3(0, -0.147, 0), Vector3(0.132, 0.114, 0.134), Color("aadd46"), 0.025)
+	silk.block(Vector3(0, -0.147, 0), Vector3(0.132, 0.114, 0.134), cord if kind in [Gun.ARC,Gun.FAN] else Color("aadd46"), 0.025)
 	silk.block(Vector3(0, -0.218, 0), Vector3(0.099, 0.065, 0.094), GOLD, 0.011)
 	for i in [-1, 0, 1]:
 		silk.block(Vector3(0, -0.341, i * 0.051), Vector3(0.085, 0.193, 0.047),
-				VERMILION if i != 0 else LACQUER, 0.008, Vector3(-i * 0.154, 0, 0))
+				cord if i != 0 else (INDIGO if kind==Gun.ARC else LACQUER), 0.008, Vector3(-i * 0.154, 0, 0))
 	var charm := silk.finish(rig,"Silk",anchor)
 	if kind == Gun.MORTAR:
 		charm.scale = Vector3.ONE*0.68
@@ -442,7 +448,12 @@ static func _fan(frame: K, rig: Node3D) -> void:
 		fan.block(base+axis*0.908,Vector3(0.229,0.351,0.163),GOLD,0.049,yaw)
 		fan.block(base+axis*0.985,Vector3(0.209,0.307,0.057),METAL,0.033,yaw)
 		fan.block(base+axis*1.011,Vector3(0.14,0.243,0.02),COAL,0.027,yaw)
-		fan.block(base+axis*0.641+Vector3.UP*0.155,Vector3(0.073,0.049,0.151),VERMILION,0.01,yaw)
+		var crown := base+axis*0.693+Vector3.UP*0.172
+		fan.block(crown,Vector3(0.159,0.036,0.364),BRASS,0.011,yaw)
+		fan.block(crown+Vector3.UP*0.018,Vector3(0.126,0.033,0.306),VERMILION,0.011,yaw)
+		fan.block(crown+Vector3.UP*0.036,Vector3(0.067,0.01,0.067),GOLD,0.004,yaw+Vector3.UP*PI/4)
+		fan.wheel(crown-axis*0.119+Vector3.UP*0.042,0.024,0.018,GOLD,TOP)
+		fan.wheel(crown+axis*0.119+Vector3.UP*0.042,0.024,0.018,GOLD,TOP)
 	fan.finish(rig,"Fan")
 	_ember(light,rig,Color("ffae2e"))
 
@@ -472,11 +483,6 @@ static func _laser(frame: K, rig: Node3D) -> void:
 	var iris := K.new()
 	_ring(iris,Vector3(0,0,0.602),0.331,0.094,0.168,COAL,8)
 	_ring(iris,Vector3(0,0,0.693),0.307,0.063,0.069,GOLD,8)
-	for i in 4:
-		var a := PI*0.5*i
-		var axis := Vector3(cos(a),sin(a),0)
-		iris.block(axis*0.319+Vector3.BACK*0.638,Vector3(0.107,0.238,0.263),K.WHITE,0.031,Vector3(0,0,a))
-		iris.block(axis*0.37+Vector3.BACK*0.638,Vector3(0.042,0.128,0.159),ROSE,0.016,Vector3(0,0,a))
 	iris.finish(rig,"Iris")
 	_ember(light,rig,Color("ff479e"))
 
@@ -492,11 +498,6 @@ static func _arc(frame: K, rig: Node3D) -> void:
 	var fork := K.new()
 	var light := K.new()
 	for s in [-1,1]:
-		var post := Vector3(s*0.196,0.394,-0.229)
-		frame.block(post,Vector3(0.094,0.232,0.113),METAL,0.022)
-		frame.block(post+Vector3.UP*0.094,Vector3(0.146,0.081,0.137),GOLD,0.023)
-		light.block(post+Vector3.UP*0.127,Vector3(0.094,0.046,0.094),VIOLET,0.012)
-		light.block(Vector3(s*0.087,0.512,-0.229),Vector3(0.208,0.032,0.037),VIOLET,0.01,Vector3(0,0,s*0.21))
 		for i in 8:
 			var a := i*TAU/8
 			frame.wheel(Vector3(s*0.389,cos(a)*0.333,-0.224+sin(a)*0.333),0.041,0.055,BRASS,SIDE)
@@ -564,16 +565,17 @@ static func _gravity(frame: K, rig: Node3D) -> void:
 	frame.wheel(Vector3(0,0.293,-0.45),0.19,0.094,GOLD,TOP)
 	frame.wheel(Vector3(0,0.329,-0.45),0.143,0.074,INDIGO,TOP)
 	light.block(Vector3(0,0.387,-0.45),Vector3(0.154,0.09,0.124),VIOLET,0.019,Vector3(0,PI/4,0))
-	var center := Vector3.BACK*0.354
-	_ring(orbit,center,0.524,0.079,0.092,GOLD,12,Vector3(0.74,0,0))
-	_ring(orbit,center,0.477,0.074,0.102,VIOLET,12,Vector3(0,-1.09,0))
-	_ring(light,center,0.31,0.048,0.052,VIOLET,12,Vector3(-0.21,0.61,0))
+	var center := Chambers.Clockwork.ORIGIN
+	_ring(orbit,center,0.461,0.054,0.081,VIOLET,16,Vector3(1.183,0,0))
+	_ring(orbit,center,0.474,0.023,0.049,GOLD,16,Vector3(1.183,0,0))
 	for s in [-1,1]:
-		orbit.block(center+Vector3.RIGHT*0.484*s,Vector3(0.161,0.169,0.178),BRASS,0.04)
-		orbit.block(center+Vector3.RIGHT*0.545*s,Vector3(0.082,0.136,0.138),K.WHITE,0.019)
-	frame.wheel(center,0.22,0.301,COAL)
-	frame.wheel(center+Vector3.BACK*0.167,0.165,0.078,INDIGO)
-	light.wheel(center+Vector3.BACK*0.21,0.081,0.042,K.WHITE)
+		orbit.block(center+Vector3.RIGHT*0.442*s,Vector3(0.095,0.137,0.117),BRASS,0.04)
+		orbit.block(center+Vector3.RIGHT*0.495*s,Vector3(0.04,0.104,0.098),K.WHITE,0.019)
+	frame.wheel(center,0.169,0.157,INDIGO)
+	for s in [-1,1]:
+		frame.wheel(center+Vector3.BACK*0.087*s,0.127,0.062,BRASS)
+		light.wheel(center+Vector3.BACK*0.129*s,0.094,0.067,K.WHITE)
+	light.wheel(center,0.174,0.077,VIOLET)
 	orbit.finish(rig,"Orrery")
 	_ember(light,rig,Color("d252ff"))
 
@@ -594,7 +596,6 @@ static func _mortar(frame: K, rig: Node3D) -> void:
 		stacks.wheel(p+Vector3.UP*0.562,0.077,0.028,K.ORANGE,TOP)
 		frame.wheel(p+Vector3.RIGHT*s*0.11,0.174,0.107,GOLD,SIDE)
 		frame.wheel(p+Vector3.RIGHT*s*0.153,0.137,0.071,K.WHITE,SIDE)
-		frame.block(p+Vector3.RIGHT*s*0.188,Vector3(0.041,0.19,0.041),VERMILION,0.012,Vector3(0.71,0,0))
 	var barrel := K.new()
 	_ring(barrel,Vector3.BACK*0.262,0.371,0.108,0.65,METAL,8)
 	for i in 3:
@@ -629,7 +630,7 @@ static func _blade(frame: K, rig: Node3D) -> void:
 	for i in 8:
 		var a := i*TAU/8
 		var v := Vector3(cos(a),0,sin(a))
-		saw.block(v*0.431,Vector3(0.219,0.094,0.204),K.WHITE,0.02,Vector3(0,-a-0.58,0))
+		Ammunition.tooth(saw,a,K.WHITE)
 		saw.wheel(v*0.302+Vector3.UP*0.119,0.039,0.028,EMERALD,TOP)
 	for i in 3:
 		var rib := Vector3(0,0.211,-0.299-i*0.133)
@@ -698,15 +699,13 @@ func pose(t: float, kick: float, charge: float) -> void:
 			_coils.position.z = 0.047*fill - 0.118*hit
 		Gun.GRAVITY:
 			_action.rotation.z = t*(2.23+_rank*0.56) + hit*0.62
-			_action.scale = Vector3.ONE*(0.96+0.04*fill+0.11*hit)
+			_action.rotation.z += 0.212*fill
 		Gun.MORTAR:
 			_action.position.z = 0.05*(fill-1.0) - 0.178*hit
 			_coils.position.z = _action.position.z
 		Gun.BLADE:
 			_action.rotation.y = t*(8.12+1.64*_rank) + fill*0.45 - hit*1.224
-			_action.scale = Vector3.ONE*(1.0-0.64*hit)
-			_action.position.z = 0.299 + hit*0.293
-			_coils.position.z = hit*0.293
+			_seat(1.0-0.64*hit,0.293*hit)
 		_:
 			if _kind>=Gun.KITE:
 				Gadget.pose(_kind,_action,_opposing,_coils,t,hit,fill)
@@ -715,6 +714,16 @@ func pose(t: float, kick: float, charge: float) -> void:
 			else:
 				Mechanical.pose(_kind,_action,_opposing,_coils,t,hit,fill,stroke_no)
 
+
+func _seat(size: float, offset: float) -> void:
+	var show_disc := size>0.062
+	_action.visible = show_disc
+	_coils.visible = show_disc
+	if not show_disc: return
+	_action.position.z = 0.299+offset
+	_action.scale = Vector3.ONE*size
+	_coils.scale = _action.scale
+	_coils.position = _action.position-Vector3(0,0.108,0.299)*size
 
 func response(motion: Traverse) -> void:
 	# The chamber returns before the much lighter fins and ornaments.
@@ -734,6 +743,14 @@ func response(motion: Traverse) -> void:
 	if _kind==Gun.WHEEL:
 		_action.rotation.z = motion.spin
 		_bore_heat.emission_energy_multiplier += heat*1.36+fire*1.47
+	elif _kind==Gun.BLADE:
+		# The carriage is visibly empty until the next blank indexes up
+		# from the cassette. The world owns all discs already in flight.
+		if motion.age<0.012:
+			_seat(1.0,motion.age*11.4)
+		else:
+			var feed := smoothstep(0.145,0.289,motion.age)
+			_seat(feed,-0.231*(1.0-feed))
 
 
 func _lift_silk() -> void:

@@ -102,6 +102,8 @@ var brush := Brush.new()
 var batch := MultiMesh.new()
 var missiles := MultiMesh.new()
 var shells := MultiMesh.new()
+var cutters := MultiMesh.new()
+var discs := 0
 var m_count := 0
 var s_count := 0
 var pickups := MultiMesh.new()
@@ -128,6 +130,7 @@ func _ready() -> void:
 	_pool(batch, BoxMesh.new(), mat, MAX_CUBES)
 	_pool(missiles,Ammunition.missile(),mat,MAX_IN_FLIGHT)
 	_pool(shells,Ammunition.slag(),mat,MAX_IN_FLIGHT)
+	_pool(cutters,Ammunition.saw(),mat,MAX_PULSES)
 	_pool(pickups, _battery_mesh(), mat, MAX_CELLS)
 	soft.shader = preload("res://art/discharge.gdshader")
 	soft.render_priority = -10
@@ -182,11 +185,13 @@ func reset() -> void:
 	batch.visible_instance_count = 0
 	missiles.visible_instance_count = 0
 	shells.visible_instance_count = 0
+	cutters.visible_instance_count = 0
 	pickups.visible_instance_count = 0
 	glow.visible_instance_count = 0
 	count = 0
 	m_count = 0
 	s_count = 0
+	discs = 0
 	glints = 0
 	shake = 0
 	clock = 0.0
@@ -741,12 +746,14 @@ func _special(q: Pulse, t: float) -> void:
 			# Guarantee a visible blade on the first render even below 30 Hz.
 			if q.life>=q.full-FIRST_FRAME and disc_heads.get(q.b)==q:
 				var r := 0.46+0.06*q.power
-				var teeth := 6+2*int(q.power)
-				for i in teeth:
-					var rot := Basis(Vector3.UP,i*TAU/teeth+clock*(26.0+q.power*2.0))
-					var edge := q.b+rot.z*r
-					_cube(edge,Vector3(r*0.83,0.10,0.18),JADE_BLADE,rot*Basis(Vector3.UP,0.51))
-					if q.power>=2 and i%2==0:
+				var spin := clock*(26.0+q.power*2.0)
+				var rolling := Basis(Vector3.UP,spin)*Basis(Vector3.RIGHT,0.118*sin(spin*0.26))
+				cutters.set_instance_transform(discs,Transform3D(rolling.scaled(Vector3.ONE*(r/0.55)),q.b))
+				discs += 1
+				if q.power>=2:
+					for i in 5:
+						var rot := Basis(Vector3.UP,spin+TAU*i/5)
+						var edge := q.b+rot.z*r
 						_line(edge,edge-rot.z*r*0.73,0.093,JADE_BLADE)
 				_light(q.b,face,Vector2.ONE*1.88,JADE,gain*0.57,Profile.HALO)
 				var heading := q.a.direction_to(q.b)
@@ -759,10 +766,6 @@ func _special(q: Pulse, t: float) -> void:
 						for hand: int in [-1,1]:
 							var end := center+flank*r*hand*0.661
 							brush.stroke(Mark.GLASS,end-heading*1.36*gain,end,0.098,Gunfire.MIRROR,0.759*gain)
-				var hub := Basis(Vector3.UP,clock*13)
-				_cube(q.b,Vector3(0.53,0.17,0.53),INK,hub)
-				_cube(q.b+Vector3.UP*0.084,Vector3(0.429,0.13,0.429),BRASS,hub)
-				_cube(q.b+Vector3.UP*0.152,Vector3(0.224,0.051,0.224),JADE_BLADE,hub)
 				_light(q.b+Vector3.UP*0.07,GROUND,Vector2.ONE*r*4.72,JADE,gain,Profile.CRESCENT,fposmod(clock*1.72,1.0))
 		"edict":
 			_ribbon(q.a+Vector3.UP*0.4,q.b+Vector3.UP*0.4,RED,3.7*q.power,f,t)
@@ -968,6 +971,7 @@ func draw_frame(w: World, dt: float, marker := Vector3.INF) -> void:
 	count = 0
 	m_count = 0
 	s_count = 0
+	discs = 0
 	glints = 0
 	shake = move_toward(shake,0,dt*0.74)
 	for lamp in lights:
@@ -1022,5 +1026,6 @@ func draw_frame(w: World, dt: float, marker := Vector3.INF) -> void:
 	brush.end()
 	missiles.visible_instance_count = m_count
 	shells.visible_instance_count = s_count
+	cutters.visible_instance_count = discs
 	batch.visible_instance_count = count
 	glow.visible_instance_count = glints

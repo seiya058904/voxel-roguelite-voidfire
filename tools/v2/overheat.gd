@@ -2,8 +2,8 @@ extends "range.gd"
 ## Synthetic upper burst. Six identical rank-III guns, five coils, and both
 ## attack-speed procs held for several seconds against stationary locks.
 ## Measures pool occupancy and reuse only, not frame rate or balance.
-var peak := PackedInt32Array([0,0,0,0,0,0,0])
-var offender := PackedInt32Array([0,0,0,0,0,0,0])
+var peak := PackedInt32Array([0,0,0,0,0,0,0,0])
+var offender := PackedInt32Array([0,0,0,0,0,0,0,0])
 var frames := 0
 var dropped := 0
 var stale := 0
@@ -12,7 +12,7 @@ var armed := 0
 
 func _count(k: int) -> void:
 	var f := app.field.effects
-	var loadout := [f.brush.count,f.glints,f.count,f.particles.size(),f.pulses.size(),f.m_count,f.s_count]
+	var loadout := [f.brush.count,f.glints,f.count,f.particles.size(),f.pulses.size(),f.m_count,f.s_count,f.discs]
 	for j in loadout.size():
 		if loadout[j]>peak[j]:
 			peak[j] = loadout[j]
@@ -53,9 +53,9 @@ func _group(k: int, stride: int, tick: int) -> void:
 		field.update(DT*stride)
 		_count(k)
 		if j==stride*5:
-			var saved := [f.clock,f.count,f.glints,f.brush.count,f.m_count,f.s_count,f.pulses.size(),f.particles.size()]
+			var saved := [f.clock,f.count,f.glints,f.brush.count,f.m_count,f.s_count,f.discs,f.pulses.size(),f.particles.size()]
 			field.update(0)
-			if saved!=[f.clock,f.count,f.glints,f.brush.count,f.m_count,f.s_count,f.pulses.size(),f.particles.size()]:
+			if saved!=[f.clock,f.count,f.glints,f.brush.count,f.m_count,f.s_count,f.discs,f.pulses.size(),f.particles.size()]:
 				print("FAIL pause ",k)
 				rc = 1
 	if f.brush.overflow>0:
@@ -65,7 +65,7 @@ func _group(k: int, stride: int, tick: int) -> void:
 		print("FAIL no fire ",k)
 		rc=1
 	f.reset()
-	if f.brush.count or f.brush.overflow or f.brush.peak or f.m_count or f.s_count or f.pulses.size():
+	if f.brush.count or f.brush.overflow or f.brush.peak or f.m_count or f.s_count or f.discs or f.pulses.size():
 		print("FAIL lingering ",k)
 		rc=1
 	for q in f.spare_pulses:
@@ -88,8 +88,8 @@ func _run() -> void:
 	for stride in [1,3]:
 		for kind in list: await _group(kind,stride,142)
 	var f := app.field.effects
-	print("OVERHEAT brush/light/cubes/debris/pulses/missiles/shells ",peak," by gun ",offender," caps ",
-		[f.brush.CAPACITY,f.MAX_LIGHTS,f.MAX_CUBES,f.FULL_DEBRIS,f.MAX_PULSES,f.MAX_IN_FLIGHT,f.MAX_IN_FLIGHT])
+	print("OVERHEAT brush/light/cubes/debris/pulses/missiles/shells/cutters ",peak," by gun ",offender," caps ",
+		[f.brush.CAPACITY,f.MAX_LIGHTS,f.MAX_CUBES,f.FULL_DEBRIS,f.MAX_PULSES,f.MAX_IN_FLIGHT,f.MAX_IN_FLIGHT,f.MAX_PULSES])
 	print("OVERHEAT frames=",frames," dropped=",dropped," stale=",stale," live=",armed," superseded=",consecutive)
 	if stale or dropped or not armed: rc=1
 	quit(rc)

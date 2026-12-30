@@ -163,7 +163,21 @@ func _audio(mix: Mixer) -> void:
 	mix._process(0.28)
 	_check(mix.music.volume_db<=-19.9,"pause ducks music")
 	mix.dim = false
+	for id in Mixer.MASTERS:
+		_check(mix.clips[id].resource_path.ends_with("/mk2_"+id+".wav"),"composite "+id)
+	mix.combat("rail",1,2)
+	var main := mix.voices[0]
+	var before := main.volume_db
+	var top := mix.voices[18]
+	var layer_db := top.volume_db
 	mix.combat("warn",13)
+	_check(main.volume_db<before-4.0 and top.volume_db<layer_db-5.0,"alert clears already playing shots")
+	mix.cue("purchase")
+	var stamp := mix.voices[1].volume_db
+	mix._process(0.25)
+	_check(is_equal_approx(main.volume_db,before) and is_equal_approx(layer_db,top.volume_db),
+		"attack faders recover")
+	_check(is_equal_approx(mix.voices[1].volume_db,stamp),"unmodified UI fader")
 	mix.combat("hurt",1)
 	for key in Mixer.TIMBRES:
 		mix.combat(key,1.0,2)

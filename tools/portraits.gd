@@ -80,7 +80,9 @@ func _hero() -> bool:
 func _weapon(i: int) -> bool:
 	var gun := Weapon.new(i)
 	studio.add_child(gun)
-	gun.pose(0.575, 0.0, 0.735)
+	# The three orbits have different periods. Avoid photographing
+	# the brass equator almost edge-on.
+	gun.pose(2.43 if i==Weapon.Gun.GRAVITY else 0.575, 0.0, 0.735)
 	gun.rotation.y = 1.045 if i != 0 else 0.966
 	var rise := 1.92
 	if i == Weapon.Gun.FAN:

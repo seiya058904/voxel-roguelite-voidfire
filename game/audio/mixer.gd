@@ -2,11 +2,12 @@ extends Node
 ## Capped voices and short retrigger gates keep rapid hits below the music and hazard cues.
 const Encounter := preload("res://battle/encounter.gd")
 const REGENT := preload("res://battle/regent_fx.gd")
+const MASTERS := ["round","rail","salvo","scatter","laser","arc","frost","gravity","mortar","blade"]
 const CUES := {
-	"round":[-12,52], "rail":[-10,90], "salvo":[-10,90], "burst":[-9,105],
-	"break":[-16,75], "hurt":[-5,250], "zap":[-6,120], "slam":[-7,180],
-	"laser":[-19,115], "arc":[-15,138], "gravity":[-12,220], "mortar":[-12,190],
-	"blade":[-15,170], "scatter":[-14,122], "frost":[-16,155], "warn":[-16,205],
+	"round":[-16,52], "rail":[-12,90], "salvo":[-12.5,90], "burst":[-9,105],
+	"break":[-16,75], "hurt":[-4.5,250], "zap":[-6,120], "slam":[-7,180],
+	"laser":[-18,115], "arc":[-14,138], "gravity":[-12.5,220], "mortar":[-11.5,190],
+	"blade":[-15.5,170], "scatter":[-13.5,122], "frost":[-17,155], "warn":[-13,205],
 	"twin":[-15,39], "bow":[-12,125], "bank":[-16,158], "ping":[-20,62],
 	"ram":[-11,210], "fuse":[-15,176], "cluster":[-13,185], "spall":[-19,130],
 	"hook":[-14,231], "shear":[-15,127], "cut":[-16,67],
@@ -88,6 +89,9 @@ var dim := false
 var _shutdown := false
 var mix_time := 0.0
 var duck := 0.0
+var alert := 0.0
+var dip := 0.0
+var faders := PackedVector2Array()
 var accent := 18
 var kill_count := 0
 var last_kill := -1000.0
@@ -102,7 +106,8 @@ var coda := 0.0
 func _ready() -> void:
 	rng.randomize()
 	for name_id in CUES:
-		clips[name_id] = load("res://audio/"+name_id+".wav")
+		var take := "mk2_" if name_id in MASTERS else ""
+		clips[name_id] = load("res://audio/"+take+name_id+".wav")
 	for key in UI:
 		clips[key] = load("res://audio/ui_"+key+".wav")
 	for key in LAYERS:
@@ -111,6 +116,7 @@ func _ready() -> void:
 		var voice := AudioStreamPlayer.new()
 		add_child(voice)
 		voices.append(voice)
+		faders.append(Vector2.ZERO)
 	add_child(music)
 	add_child(fading)
 	for key in ["market","night","rush","eclipse"]:
@@ -185,6 +191,11 @@ func reset_run() -> void:
 	kill_count = 0
 	last_kill = -1000.0
 	duck = 0.0
+	alert = 0.0
+	dip = 0.0
+	faders.fill(Vector2.ZERO)
+	next = 0
+	accent = 18
 	density = 0.0
 	eclipse_tier = 0
 	coda = 0.0
@@ -212,6 +223,8 @@ func mute(value: bool) -> void:
 func _process(dt: float) -> void:
 	mix_time += dt*1000.0
 	duck = maxf(0.0,duck-dt*2.6)
+	alert = maxf(0.0,alert-dt)
+	_rebalance()
 	density = maxf(0.0,density-dt*19.0)
 	if muted:
 		return
@@ -232,6 +245,21 @@ func _process(dt: float) -> void:
 	elif not is_equal_approx(music.volume_db,new_db):
 		music.volume_db = new_db
 
+# Relative levels belong to a note, not a voice slot. Move active tails as
+# well as future transients under an alert, then release them smoothly.
+func _level(index: int, db: float, amount: float) -> void:
+	faders[index] = Vector2(db,amount)
+	voices[index].volume_db = db-dip*amount
+
+func _rebalance() -> void:
+	var db := maxf(duck*4.0,5.6*smoothstep(0.0,0.098,alert))
+	if is_equal_approx(db,dip): return
+	dip = db
+	for i in voices.size():
+		var pair := faders[i]
+		if pair.y>0.0:
+			voices[i].volume_db = pair.x-db*pair.y
+
 func _layer(key: String, index: int, pitch: float, gain := 0.0) -> void:
 	var params: Array = LAYERS[key]
 	if mix_time-float(layer_times.get(key,-2000.0)) < params[1]:
@@ -240,7 +268,7 @@ func _layer(key: String, index: int, pitch: float, gain := 0.0) -> void:
 	var v := voices[index]
 	v.stream = layers[key]
 	v.pitch_scale = pitch
-	v.volume_db = params[0]+gain-(0.0 if index==21 else duck*5.0+density*0.65)
+	_level(index,params[0]+gain-(0.0 if index==21 else density*0.65),0.0 if index==21 else 1.25)
 	v.play()
 
 func _court(key: String, layer: int, pitch := 1.0) -> void:
@@ -250,10 +278,11 @@ func _court(key: String, layer: int, pitch := 1.0) -> void:
 	previous[key] = now
 	var voice := voices[layer]
 	voice.stream = clips[key]
-	voice.volume_db = params[0]
+	_level(layer,params[0],0)
 	voice.pitch_scale = pitch
 	voice.play()
 	duck = maxf(duck,1.0 if layer==21 else 0.61)
+	_rebalance()
 
 func combat(key: String, value: float, rank := 0, boss := -1) -> void:
 	if muted:
@@ -329,9 +358,13 @@ func cue(key: String, pitch := 1.0) -> void:
 	var important := key in ["arrival","phase","hurt","warn","edict","lion","slam"]
 	# A rain of simultaneous beams must not evict the player's hurt or warning cue.
 	var reserved := 16 if key=="hurt" else (17 if key=="warn" else 15)
-	var v := voices[reserved if important else next]
+	var channel := reserved if important else next
+	var v := voices[channel]
 	if important:
 		duck = maxf(duck,0.52 if key=="warn" else 1.0)
+		if key=="warn": alert = maxf(alert,0.144)
+		if key=="hurt": alert = maxf(alert,0.197)
+		_rebalance()
 	else:
 		next = (next+1)%15
 	v.stream = clips[key]
@@ -340,7 +373,8 @@ func cue(key: String, pitch := 1.0) -> void:
 		v.pitch_scale = pitch * (0.943874 if theme=="night" else (1.05946 if battle else 1.0))
 	else:
 		v.pitch_scale = pitch * rng.randf_range(0.945,1.055)
-	v.volume_db = params[0] - (duck*4.0+density*0.61 if not is_ui and not important else 0.0)
+	var background := not is_ui and not important
+	_level(channel,params[0]-(density*0.61 if background else 0.0),1.0 if background else 0.0)
 	if TIMBRES.has(key) or key=="burst":
 		density = minf(6.0,density+1.0)
 	v.play()

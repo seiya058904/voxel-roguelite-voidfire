@@ -59,3 +59,30 @@ static func slag() -> ArrayMesh:
 		k.block(axis.z*0.21,Vector3(0.171,0.092,0.076),GILT if i%2 else HOT,0.028,axis.get_euler())
 	k.surface.index()
 	return k.surface.commit()
+
+# Common cutting profile on the carriage and the spinning round. A single
+# mesh carries a full disc, keeping the rim contiguous at glancing angles.
+static func tooth(k: K, angle: float, tint: Color) -> void:
+	var turn := (Basis(Vector3.UP,-angle)*Basis(Vector3.RIGHT,-PI/2)).get_euler()
+	k.profile(Vector3.ZERO,PackedVector2Array([Vector2(0.336,-0.12),Vector2(0.467,-0.095),
+		Vector2(0.523,-0.022),Vector2(0.558,0.12),Vector2(0.41,0.067),Vector2(0.36,0.022)]),
+		0.122,tint,turn,0.009)
+
+static func saw() -> ArrayMesh:
+	var k := K.new()
+	var top := Vector3(-PI/2,0,0)
+	var rim := Color(0.158,0.967,0.102,0.4)
+	var jade := Color(0.018,0.478,0.387,0.26)
+	var silver := Color(1,0.886,0.641,0.512)
+	k.wheel(Vector3.ZERO,0.442,0.129,rim,top,12)
+	k.wheel(Vector3.UP*0.071,0.365,0.09,SOOT,top,12)
+	k.wheel(Vector3.UP*0.119,0.235,0.074,GILT,top)
+	k.wheel(Vector3.UP*0.155,0.145,0.064,jade,top)
+	k.wheel(Vector3.UP*0.182,0.087,0.056,rim,top)
+	for i in 8:
+		var a := i*TAU/8
+		tooth(k,a,silver)
+		var at := Vector3(cos(a),0,sin(a))*0.302
+		k.wheel(at+Vector3.UP*0.119,0.039,0.028,rim,top)
+	k.surface.index()
+	return k.surface.commit()

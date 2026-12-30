@@ -21,6 +21,7 @@ static func vent(f, g, rig: Node3D) -> void:
 			var t := (hot-(0.039 if side>0 else 0.022))/(0.278 if boiler else 0.231)
 			if t<=0.0 or t>=1.0: continue
 			var pin := Vector3(side*0.366,0.572,-0.366) if boiler else Vector3(side*0.172,0.523,-0.285)
+			if boiler: pin.y = 0.638+rig.fittings.pieces[1].position.y
 			var p := rig.to_global(pin)
 			var v := rig.global_basis*Vector3(0.287*side,0.87,0.185)
 			var force := smoothstep(0.0,0.31,t)*(1.0-smoothstep(0.39,1.0,t))
