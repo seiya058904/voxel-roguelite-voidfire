@@ -9,10 +9,10 @@ const K := Foe.Fight.Kind
 # Animated envelopes: frame height and focus height in metres. Include every
 # moving tip, with fixed framing to avoid a distracting zoom on every attack.
 const FRAMES := {
-	K.BARGE:Vector2(5.42,1.96), K.BULL:Vector2(4.65,1.36),
-	K.WEAVER:Vector2(5.326,2.05), K.STAG:Vector2(6.35,2.468),
-	K.ENGINE:Vector2(5.429,1.679), K.ORRERY:Vector2(5.83,2.083),
-	K.MASK:Vector2(6.36,2.729)
+	K.BARGE:Vector2(5.75,1.92), K.BULL:Vector2(4.73,1.41),
+	K.WEAVER:Vector2(5.51,1.92), K.STAG:Vector2(6.19,2.49),
+	K.ENGINE:Vector2(5.46,1.77), K.ORRERY:Vector2(5.65,2.0),
+	K.MASK:Vector2(6.25,2.79)
 }
 var lens := Camera3D.new()
 var model: Node3D
