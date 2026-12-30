@@ -64,6 +64,7 @@ func _ready() -> void:
 	actor.scale = Vector3.ONE*Panda.SCALE_IN_GAME
 	add_child(actor)
 	add_child(root)
+	effects.rigs = barrels
 	add_child(effects)
 	add_child(skate)
 	skate.build(World.ARENA*0.5)

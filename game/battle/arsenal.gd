@@ -37,8 +37,11 @@ var refresh := PackedFloat32Array()
 # Scoped to the synchronous trigger. Event payloads such as beam heat and
 # shell travel time remain available independently to the sound and VFX code.
 var firing_rank := 0
+var firing_mount: Build.Mount
 
 func reset() -> void:
+	firing_mount = null
+	firing_rank = 0
 	pulses.clear()
 	kinetics.reset()
 	elements.reset()
@@ -169,6 +172,7 @@ func _shoot(w, gear: Build, g: Build.Mount, e) -> void:
 	var power := gear.damage(g)
 	var ray := Vector3(g.pos.x,0,g.pos.z)
 	links.before(w,g,e)
+	firing_mount = g
 	match g.kind:
 		Gun.WHEEL:
 			w.fx.emit("round",tip,e.center(),g.rank)
@@ -237,6 +241,7 @@ func _shoot(w, gear: Build, g: Build.Mount, e) -> void:
 				elements.shoot(w,g,e,tip,force,power)
 			else:
 				kinetics.shoot(w,g,e,tip,force,power)
+	firing_mount = null
 	links.fired(w,g,e,tip,force,power)
 	firing_rank = 0
 

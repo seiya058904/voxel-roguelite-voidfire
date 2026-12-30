@@ -585,12 +585,13 @@ static func _mortar(frame: K, rig: Node3D) -> void:
 	frame.wheel(Vector3(0,0,-0.338),0.478,0.453,LACQUER)
 	frame.wheel(Vector3(0,0,-0.111),0.487,0.117,GOLD)
 	var light := K.new()
+	var stacks := K.new()
 	for s in [-1,1]:
 		var p := Vector3(s*0.366,0,-0.366)
 		frame.wheel(p+Vector3.UP*0.246,0.128,0.55,COAL,TOP)
 		frame.wheel(p+Vector3.UP*0.467,0.168,0.122,GOLD,TOP)
 		frame.wheel(p+Vector3.UP*0.532,0.125,0.053,METAL,TOP)
-		light.wheel(p+Vector3.UP*0.562,0.077,0.028,K.ORANGE,TOP)
+		stacks.wheel(p+Vector3.UP*0.562,0.077,0.028,K.ORANGE,TOP)
 		frame.wheel(p+Vector3.RIGHT*s*0.11,0.174,0.107,GOLD,SIDE)
 		frame.wheel(p+Vector3.RIGHT*s*0.153,0.137,0.071,K.WHITE,SIDE)
 		frame.block(p+Vector3.RIGHT*s*0.188,Vector3(0.041,0.19,0.041),VERMILION,0.012,Vector3(0.71,0,0))
@@ -602,6 +603,7 @@ static func _mortar(frame: K, rig: Node3D) -> void:
 	_ring(barrel,Vector3.BACK*0.666,0.466,0.182,0.095,GOLD,8)
 	light.wheel(Vector3.BACK*0.095,0.271,0.061,K.ORANGE)
 	_ring(light,Vector3.BACK*0.593,0.271,0.044,0.074,K.ORANGE,8)
+	stacks.finish(rig,"Boilers",Vector3.ZERO,K.led(Color("ff822d"),1.94))
 	barrel.finish(rig,"Chamber")
 	_ember(light,rig,Color("ff620d"))
 
@@ -688,7 +690,7 @@ func pose(t: float, kick: float, charge: float) -> void:
 			_action.position.z = 0.045*fill - 0.073*hit
 		Gun.ARC:
 			_action.scale.x = 1.12 - 0.27*fill + 0.32*hit
-			_action.position.z = 0.044*fill - 0.088*hit
+			_action.position.z = 0.044*(fill-1.0) - 0.088*hit
 		Gun.FROST:
 			_action.rotation.z = t*0.714 - 0.294*hit
 			_action.scale.x = 0.773 + 0.095*fill + 0.154*hit
@@ -698,7 +700,7 @@ func pose(t: float, kick: float, charge: float) -> void:
 			_action.rotation.z = t*(2.23+_rank*0.56) + hit*0.62
 			_action.scale = Vector3.ONE*(0.96+0.04*fill+0.11*hit)
 		Gun.MORTAR:
-			_action.position.z = 0.05*fill - 0.178*hit
+			_action.position.z = 0.05*(fill-1.0) - 0.178*hit
 			_coils.position.z = _action.position.z
 		Gun.BLADE:
 			_action.rotation.y = t*(8.12+1.64*_rank) + fill*0.45 - hit*1.224
@@ -750,6 +752,19 @@ func _lift_silk() -> void:
 	if away.is_zero_approx(): away = Vector3.RIGHT
 	var swung := away.normalized()*sqrt(1.0-limit*limit)-up*limit
 	_tassel.basis = Basis(Quaternion(down,swung))*_tassel.basis
+
+
+func firing_tip() -> Vector3:
+	# Track the moving member, including the fore-and-aft travel between
+	# its fully charged rest position and maximum compression.
+	if _kind==Gun.RAIL:
+		return _action.to_global(Vector3(0,0,_tip-0.049))
+	if _kind in [Gun.FAN,Gun.ARC,Gun.MORTAR]:
+		return _action.to_global(Vector3(0,0,_tip))
+	if _kind!=Gun.TWIN: return muzzle()
+	var left := stroke_no%2==1
+	var slide := _action if left else _opposing
+	return slide.to_global(Vector3(-0.194 if left else 0.194,0,_tip))
 
 
 func muzzle() -> Vector3:

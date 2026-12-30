@@ -144,6 +144,13 @@ class Mount:
 			at.y += maxf(0,level-at.y)*lift
 		return at
 
+	func flash_key() -> String:
+		match kind:
+			Gun.WHEEL: return "round"
+			Gun.ROCKET: return "salvo"
+			Gun.FAN: return "scatter"
+		return WEAPONS[kind][5]
+
 	func physical_tip() -> Vector3:
 		return pos+aim*length()
 

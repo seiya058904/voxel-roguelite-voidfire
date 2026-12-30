@@ -1,7 +1,12 @@
 extends Node3D
-## Three bounded batches. Solids write depth, pickup meshes keep the lightning
+## Bounded batches. Solids write depth, pickup meshes keep the lightning
 ## emblem legible, and soft light blends underneath hostile warning decals.
 const World := preload("world.gd")
+const Ammunition := preload("res://art/munitions.gd")
+const MAX_IN_FLIGHT := 96
+const Gunfire := preload("gunfire.gd")
+const Brush := Gunfire.Brush
+const Mark := Gunfire.Mark
 const Kinetic := preload("kinetic_fx.gd")
 const Energy := preload("energy_fx.gd")
 const Device := preload("device_fx.gd")
@@ -56,6 +61,7 @@ class Particle:
 	var gravity: float
 	var streak: bool
 	var casing: bool
+	var vapor: bool
 
 class Pulse:
 	var kind: String
@@ -65,11 +71,14 @@ class Pulse:
 	var full: float
 	var power: float
 	var rank: int
+	var mount: World.Build.Mount
+	var trigger: int
 
 const VIOLET := Color(0.46,0.066,1,0.76)
 const FROST := Color(0.015,0.64,1.0,0.66)
 const LASER := Color(1.0,0.06,0.35,0.85)
 const LIME := Color(0.37,1.0,0.063,0.85)
+var rigs: Dictionary
 var hero := Vector3.ZERO
 var shake := 0.0
 var low := false:
@@ -89,7 +98,12 @@ var spare_particles: Array[Particle] = []
 var spare_pulses: Array[Pulse] = []
 var ring_frames: Dictionary = {}
 var rng := RandomNumberGenerator.new()
+var brush := Brush.new()
 var batch := MultiMesh.new()
+var missiles := MultiMesh.new()
+var shells := MultiMesh.new()
+var m_count := 0
+var s_count := 0
 var pickups := MultiMesh.new()
 var glow := MultiMesh.new()
 var face := Basis.IDENTITY
@@ -103,11 +117,17 @@ var streak := 0
 var last_break := -1.0
 var soft := ShaderMaterial.new()
 
+func _init() -> void:
+	# A probe may replace the effects node before it enters the tree.
+	add_child(brush)
+
 func _ready() -> void:
 	rng.seed = 1677
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://art/pulse.gdshader")
 	_pool(batch, BoxMesh.new(), mat, MAX_CUBES)
+	_pool(missiles,Ammunition.missile(),mat,MAX_IN_FLIGHT)
+	_pool(shells,Ammunition.slag(),mat,MAX_IN_FLIGHT)
 	_pool(pickups, _battery_mesh(), mat, MAX_CELLS)
 	soft.shader = preload("res://art/discharge.gdshader")
 	soft.render_priority = -10
@@ -124,7 +144,7 @@ func _ready() -> void:
 func _pool(pool: MultiMesh, mesh: Mesh, material: Material, capacity: int) -> void:
 	var node := MultiMeshInstance3D.new()
 	pool.transform_format = MultiMesh.TRANSFORM_3D
-	pool.use_colors = pool != pickups
+	pool.use_colors = pool==batch or pool==glow
 	pool.use_custom_data = pool == glow
 	pool.mesh = mesh
 	pool.instance_count = capacity
@@ -152,15 +172,21 @@ func _battery_mesh() -> ArrayMesh:
 	return body.surface.commit()
 
 func reset() -> void:
+	brush.clear()
 	spare_particles.append_array(particles)
+	for q in pulses: q.mount = null
 	spare_pulses.append_array(pulses)
 	particles.clear()
 	pulses.clear()
 	disc_heads.clear()
 	batch.visible_instance_count = 0
+	missiles.visible_instance_count = 0
+	shells.visible_instance_count = 0
 	pickups.visible_instance_count = 0
 	glow.visible_instance_count = 0
 	count = 0
+	m_count = 0
+	s_count = 0
 	glints = 0
 	shake = 0
 	clock = 0.0
@@ -184,7 +210,17 @@ func _illuminate(p: Vector3, c: Color, power: float, spread: float) -> void:
 func _recycle(q: Pulse) -> void:
 	if q.kind=="spin" and disc_heads.get(q.b)==q:
 		disc_heads.erase(q.b)
+	q.mount = null
 	spare_pulses.append(q)
+
+# The opening pulse is emitted synchronously. Latch the mount, never a
+# target position, so six copies of the same gun can fire on the same tick.
+func latch(g: World.Build.Mount) -> void:
+	if pulses.is_empty(): return
+	var q: Pulse = pulses.back()
+	if q.kind!=g.flash_key() or q.life!=q.full: return
+	q.mount = g
+	q.trigger = g.ignition
 
 func _pulse(key: String, a: Vector3, b: Vector3, life: float, power: float, rank := 0) -> void:
 	if pulses.size() >= MAX_PULSES:
@@ -193,6 +229,7 @@ func _pulse(key: String, a: Vector3, b: Vector3, life: float, power: float, rank
 		_recycle(pulses.pop_front())
 	var q: Pulse = spare_pulses.pop_back() if not spare_pulses.is_empty() else Pulse.new()
 	q.kind = key
+	q.trigger = 0
 	q.a = a
 	q.b = b
 	q.power = power
@@ -206,7 +243,7 @@ func _pulse(key: String, a: Vector3, b: Vector3, life: float, power: float, rank
 		disc_heads[b] = q
 	pulses.append(q)
 
-func _debris(p: Vector3, v: Vector3, size: float, c: Color, duration: float, gravity := 0.0, streak := false, casing := false) -> void:
+func _debris(p: Vector3, v: Vector3, size: float, c: Color, duration: float, gravity := 0.0, streak := false, casing := false, vapor := false) -> void:
 	if particles.size() >= (LOW_DEBRIS if low else FULL_DEBRIS):
 		return
 	var part: Particle = spare_particles.pop_back() if not spare_particles.is_empty() else Particle.new()
@@ -220,6 +257,7 @@ func _debris(p: Vector3, v: Vector3, size: float, c: Color, duration: float, gra
 	part.gravity = gravity
 	part.streak = streak
 	part.casing = casing
+	part.vapor = vapor
 	particles.append(part)
 
 func _eject(a: Vector3, b: Vector3, paired := false) -> void:
@@ -419,7 +457,19 @@ func _muzzle(q: Pulse, t: float, dir: Vector3, tint: Color) -> void:
 	var radius := (1.0+0.118*q.rank)*sqrt(gain)
 	if q.kind=="scatter":
 		radius *= 1.34
-	_light(q.a+dir*0.086,_shot_axes(dir),Vector2(2.74,2.06)*radius,tint,gain,Profile.MUZZLE)
+	var mouth := q.a
+	var gun: Node3D
+	if q.mount:
+		# Older pulse keeps its trajectory. Only the latest discharge
+		# on each receiver can light its barrel.
+		if q.trigger!=q.mount.ignition: return
+		gun = rigs.get(q.mount)
+		if not is_instance_valid(gun): return
+		mouth = gun.firing_tip()
+		dir = gun.global_basis.z.normalized()
+	var shape := Vector2(1.34,1.225) if q.kind in ["rail","laser","arc","salvo","frost"] else Vector2(1.722,1.372)
+	_light(mouth+dir*0.086,_shot_axes(dir),shape*radius,tint,gain,Profile.MUZZLE)
+	Gunfire.flash(self,q,gun,mouth,dir,tint,age,gain,radius)
 
 func _discharge(q: Pulse, t: float) -> void:
 	var delta := q.b-q.a
@@ -435,6 +485,7 @@ func _discharge(q: Pulse, t: float) -> void:
 	_muzzle(q,t,dir,tint)
 	_pool_light(mouth,2.05,tint,fade*0.31)
 	if rail:
+		Gunfire.rail(self,q,t,dir,span)
 		# Orient the sheet along the real 3D shot so a model in front still
 		# hides the beam. Derive its width axis from the camera to avoid twist.
 		var flank := face.z.cross(dir).normalized()
@@ -465,9 +516,9 @@ func _discharge(q: Pulse, t: float) -> void:
 		for i in 8:
 			var a := TAU*i/8+t*0.649
 			var normal := flank.rotated(dir,a)
-			var shell := Basis(dir,normal,dir.cross(normal))
-			var at := mouth+normal*(0.25+0.273*t)+dir*t*0.42
-			_cube(at,Vector3(0.092,0.069,0.162)*amp,JADE,shell)
+			var at := mouth+normal*(0.14+0.497*t)+dir*t*(0.81+0.31*(i%3))
+			var end := at+(dir*(0.256+0.082*(i%3))+normal*(0.143+0.216*t))*amp
+			brush.stroke(Mark.GLASS,at,end,0.068*amp,JADE,fade,t)
 	elif q.kind == "round":
 		# Successive slugs retract at impact instead of overshooting the target.
 		var axes := _shot_axes(dir)
@@ -539,6 +590,7 @@ func _special(q: Pulse, t: float) -> void:
 		_muzzle(q,t,dir,TONE[q.kind])
 	match q.kind:
 		"laser":
+			Gunfire.laser(self,q,t,dir)
 			_ribbon(q.a,q.b,LASER,1.0+q.power*0.68,sqrt(gain),t)
 			if q.rank>0:
 				var across := face.z.cross(dir).normalized()
@@ -546,7 +598,8 @@ func _special(q: Pulse, t: float) -> void:
 					var u := (i+t)/(q.rank+1)
 					var p := q.a.lerp(q.b,u)
 					var iris := across*(0.19+0.18*q.power)
-					_line(p-iris,p+iris,0.049*f,LASER)
+					for side: int in [-1,1]:
+						brush.stroke(Mark.GLASS,p,p+iris*side-dir*0.183,0.114,LASER,f,t)
 				if q.rank==2:
 					var fork := across*(0.22+0.08*q.power)
 					_ribbon(q.a+fork,q.b,LASER,0.43,gain*0.63,t)
@@ -582,6 +635,15 @@ func _special(q: Pulse, t: float) -> void:
 		"gravity":
 			if t<0.16:
 				_ribbon(q.a,q.b,VIOLET,1.25,gain,t*6.0)
+			var inhale := 1.0-smoothstep(0.084,0.371,t)
+			if inhale>0.0:
+				for side: int in [-1,1]:
+					var whirl := 0.47*side+t*3.35
+					var radius := (1.49+q.rank*0.217)*(1.0-t*2.21)
+					var place := q.a+dir*0.317
+					brush.stamp(Mark.WHORL,place,face,radius,radius,VIOLET,inhale,whirl,side*0.071)
+					var orbit := (face.x*sin(whirl*5.731)+face.y*cos(whirl*5.731))*radius*0.42
+					brush.stamp(Mark.GLASS,place+orbit,face,0.209,0.294,Gunfire.ORCHID,inhale)
 			_light(base,GROUND,Vector2.ONE*q.power*2,VIOLET,(0.52+space*0.44)*smoothstep(0.0,0.05,t)*minf(1.0,f*6),Profile.WHIRL,t*3)
 			if q.rank>0:
 				# Pulses follow the five 0.2 s hits of a real vortex.
@@ -630,12 +692,18 @@ func _special(q: Pulse, t: float) -> void:
 					_light(at+rot.y*h*0.51,_shot_axes(rot.y+rot.z*0.51),Vector2(0.94,0.42)*h,FROST,gain,Profile.CRYSTAL)
 		"mortar":
 			var at := q.a.lerp(q.b,t)+Vector3.UP*12.8*t*f
-			_cube(at,Vector3.ONE*0.41,HONEY,Basis(Vector3.UP,8*t))
-			_light(at,face,Vector2.ONE*2.1,FLAME,0.91,Profile.FLASH)
+			Gunfire.mortar(self,q,t,at)
+			var hot := Basis(Vector3.UP,8*t)*Basis(Vector3.RIGHT,4.08*t)
+			if s_count<MAX_IN_FLIGHT:
+				shells.set_instance_transform(s_count,Transform3D(hot.scaled_local(Vector3.ONE*(1.0+q.rank*0.114)),at))
+				s_count+=1
+			else:
+				_cube(at,Vector3.ONE*0.41,HONEY,hot)
+			_light(at-face.z*0.348,face,Vector2.ONE*2.1,FLAME,0.91,Profile.FLASH)
 			_ring(base,0.62-0.26*t,HONEY,0.042,12)
 			for i in q.rank:
 				var pose := Basis(Vector3.UP,8*t+i*PI/2)*Basis(Vector3.RIGHT,0.64+i*0.71)
-				_cube(at,Vector3(0.109,0.714,0.114),WHITE,pose)
+				brush.lens(at,pose.z,0.39+0.06*i,HONEY,0.858,t,0.18)
 			for i in 4:
 				var u := maxf(t-i*0.053,0)
 				_light(q.a.lerp(q.b,u)+Vector3.UP*12.8*u*(1-u),face,Vector2.ONE*(1.15-i*0.14),FLAME,0.66-i*0.11,Profile.HALO)
@@ -647,15 +715,27 @@ func _special(q: Pulse, t: float) -> void:
 				var spread := 0.5+0.5*sin(i*2.395)
 				var tip := q.a.lerp(end,minf(1,t*(1.09+0.37*spread)))
 				var tail := q.a.lerp(tip,t*0.92+0.15*spread*f)
-				_line(tail,tip,0.055*f,HONEY)
-				_light(tip,face,Vector2.ONE*1.04,HONEY,gain,Profile.HALO)
+				var aim := q.a.direction_to(end)
+				var span := tail.distance_to(tip)
+				var tip_length := minf(span,1.731+0.444*spread)
+				var bright := 0.791+0.179*spread
+				var taper := 1.0-smoothstep(0.66,1.0,t)
+				var red := Color(0.99,0.065,0.009,0.686)
+				var primary := roundi((n-1)*roundf(i*4.0/(n-1))/4.0)==i
+				brush.stroke(Mark.THREAD,tail,tip-aim*tip_length*(0.37 if primary else 0.23),0.081*taper,red,taper,t)
+				if primary:
+					var curl := (float(i)/(n-1)-0.5)*1.42
+					brush.stroke(Mark.FEATHER,tip-aim*tip_length,tip,0.534*bright*taper,HONEY,0.983*taper,t,curl)
+				else:
+					brush.stroke(Mark.GLASS,tip-aim*tip_length*0.59,tip,0.173*taper,HONEY,0.824*taper)
+				_light(tip,face,Vector2.ONE*1.04,HONEY,gain*0.591,Profile.HALO)
 				if q.rank>0:
 					var edge := q.a.direction_to(end)
 					var flare := edge.cross(Vector3.UP)*(0.054+0.026*spread)
 					var tail_end := tip-edge*(0.21+0.19*spread)
-					_line(tip,tail_end+flare,0.107*f,WHITE)
+					brush.stroke(Mark.GLASS,tail_end+flare*2.82,tip,0.09*taper,WHITE,taper)
 					if q.rank==2:
-						_line(tip,tail_end-flare,0.107*f,HONEY)
+						brush.stroke(Mark.GLASS,tail_end-flare*2.82,tip,0.076*taper,HONEY,taper)
 		"spin":
 			_line(q.a,q.b,0.146*f,JADE_BLADE)
 			# Guarantee a visible blade on the first render even below 30 Hz.
@@ -669,6 +749,16 @@ func _special(q: Pulse, t: float) -> void:
 					if q.power>=2 and i%2==0:
 						_line(edge,edge-rot.z*r*0.73,0.093,JADE_BLADE)
 				_light(q.b,face,Vector2.ONE*1.88,JADE,gain*0.57,Profile.HALO)
+				var heading := q.a.direction_to(q.b)
+				if heading.length_squared()>0.0001:
+					var flank := Vector3.UP.cross(heading).normalized()
+					if not flank.is_zero_approx():
+						var plane := Basis(heading,flank,heading.cross(flank))
+						var center := q.b+Vector3.UP*0.088
+						brush.stamp(Mark.MOON,center,plane,r*2.827,r*2.914,LIME,0.972,t)
+						for hand: int in [-1,1]:
+							var end := center+flank*r*hand*0.661
+							brush.stroke(Mark.GLASS,end-heading*1.36*gain,end,0.098,Gunfire.MIRROR,0.759*gain)
 				var hub := Basis(Vector3.UP,clock*13)
 				_cube(q.b,Vector3(0.53,0.17,0.53),INK,hub)
 				_cube(q.b+Vector3.UP*0.084,Vector3(0.429,0.13,0.429),BRASS,hub)
@@ -812,11 +902,14 @@ func _projectile(o: World.Orb) -> void:
 		_pool_light(o.p,1.18,RED,0.62)
 	else:
 		var rocket := o.visible_position()
-		# Short red casing, golden fuse band and the combustion tail.
-		_line(rocket-d*0.24,rocket+d*0.27,0.238,Color(0.81,0.014,0.009,0.29))
-		_line(rocket+d*0.11,rocket+d*0.194,0.251,HONEY)
-		_line(rocket+d*0.27,rocket+d*0.367,0.143,FLAME)
-		_line(rocket-d*0.31,rocket-d*0.206,0.259,Color(0.255,0.097,0.014,0.18))
+		Gunfire.rocket(self,rocket,d,o.time)
+		if m_count<MAX_IN_FLIGHT:
+			var roll := Basis(Vector3.BACK,o.time*8.862)
+			var frame := Basis(Quaternion(Vector3.BACK,d)) if not d.is_zero_approx() else Basis.IDENTITY
+			missiles.set_instance_transform(m_count,Transform3D(frame*roll,rocket))
+			m_count+=1
+		else:
+			_line(rocket-d*0.24,rocket+d*0.27,0.238,FLAME)
 		_line(rocket-d*(0.92+0.131*sin(o.time*74)),rocket-d*0.32,0.118,FLAME)
 		_line(rocket-d*0.569,rocket-d*0.32,0.157,WHITE)
 		_light(rocket-d*0.455,face,Vector2.ONE*1.35,FLAME,0.758,Profile.FLASH)
@@ -829,7 +922,7 @@ func _particles(w: World, dt: float) -> void:
 		for orb in w.orbs:
 			if not orb.hostile:
 				var trail := orb.visible_position()-orb.v.normalized()*0.68
-				_debris(trail,Vector3.UP*0.72,0.252,Color(0.63,0.55,0.51,0.08),0.33)
+				_debris(trail,Vector3.UP*0.72,0.826,Gunfire.SALT,0.33,0.0,false,false,true)
 				if not low:
 					_debris(trail,Vector3.DOWN*0.7,0.094,HONEY,0.19)
 	for i in range(particles.size()-1,-1,-1):
@@ -848,6 +941,11 @@ func _particles(w: World, dt: float) -> void:
 		var fade := sqrt(p.life/p.full)
 		if p.streak:
 			_line(p.p-p.v*(0.042*fade),p.p,p.size.x*fade,p.clr)
+		elif p.vapor:
+			var age := 1.0-p.life/p.full
+			var width := p.size.x*(0.637+0.662*age)
+			var tilt := face*Basis(Vector3.BACK,p.rotation*0.246)
+			brush.stamp(Mark.SLIP,p.p,tilt,width*0.573,width,p.clr,fade*0.814,age,p.rotation)
 		elif p.casing:
 			p.rotation += dt*14.0
 			var rot := Basis(Vector3.UP,p.rotation)*Basis(Vector3.RIGHT,sin(p.rotation*1.72)*minf(1.0,p.p.y*5))
@@ -864,9 +962,12 @@ func draw_frame(w: World, dt: float, marker := Vector3.INF) -> void:
 	if camera:
 		face = camera.global_basis
 	hero = w.player if marker==Vector3.INF else marker
+	brush.begin(face,hero)
 	soft.set_shader_parameter(&"hero_focus",hero+Vector3.UP*0.91)
 	clock += dt
 	count = 0
+	m_count = 0
+	s_count = 0
 	glints = 0
 	shake = move_toward(shake,0,dt*0.74)
 	for lamp in lights:
@@ -888,6 +989,8 @@ func draw_frame(w: World, dt: float, marker := Vector3.INF) -> void:
 			_cube(foot+face.z*0.119,Vector3(0.208,0.052,0.08),WHITE if w.hit_flash>0.1 else JADE,trim)
 	for o in w.orbs:
 		_projectile(o)
+	for g in w.gear.guns:
+		if rigs.has(g): Gunfire.vent(self,g,rigs[g])
 	Kinetic.held(self,w.arsenal.kinetics.active)
 	Energy.held(self,w.arsenal.elements)
 	Device.held(self,w.arsenal.devices)
@@ -916,5 +1019,8 @@ func draw_frame(w: World, dt: float, marker := Vector3.INF) -> void:
 			_draw_pulse(q)
 	_cells(w)
 	_particles(w,dt)
+	brush.end()
+	missiles.visible_instance_count = m_count
+	shells.visible_instance_count = s_count
 	batch.visible_instance_count = count
 	glow.visible_instance_count = glints

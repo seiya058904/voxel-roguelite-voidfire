@@ -116,6 +116,8 @@ func _phase() -> void:
 func _effect(key: String, a: Vector3, b: Vector3, value: float) -> void:
 	if not skipping:
 		field.effects.emit(key,a,b,value,w.arsenal.firing_rank,w.last_boss)
+		if w.arsenal.firing_mount and w.arsenal.firing_mount.flash_key()==key:
+			field.effects.latch(w.arsenal.firing_mount)
 		field.accent(key,a,b,value,w.arsenal.firing_rank)
 		if key in ["arrival","phase"]:
 			ui.coronation = 1.09

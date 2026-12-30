@@ -131,7 +131,10 @@ static func _chamber(w,g: Build.Mount,e,power: float) -> void:
 	var axis := Build.tube_axis(g.aim)
 	var offset := axis*Build.Mount.gun_scale(g.rank)*(-0.194 if g.stroke%2 else 0.194)
 	var tip := g.muzzle_origin()+offset
+	# This may be a follow-up in a later simulation step.
+	w.arsenal.firing_mount = g
 	w.fx.emit("twin",tip,e.center(),float(g.stroke%2))
+	w.arsenal.firing_mount = null
 	w._hit(e,power,g.aim.slide(Vector3.UP).normalized(),1.34,g.kind)
 
 static func _bolt(w,g: Build.Mount,tip: Vector3,dir: Vector3,power: float,e) -> void:
