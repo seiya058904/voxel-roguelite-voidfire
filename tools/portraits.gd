@@ -69,9 +69,9 @@ func _hero() -> bool:
 	var panda := Panda.new()
 	studio.add_child(panda)
 	panda.pose(0, 0)
-	panda.rotation.y = 0.311
-	lens.size = 2.216
-	lens.look_at_from_position(Vector3(-0.065, 3.036, 10), Vector3(-0.065, 2.496, 0))
+	panda.rotation.y = -0.348
+	lens.size = 2.292
+	lens.look_at_from_position(Vector3(0.103, 3.064, 10), Vector3(0.103, 2.511, 0))
 	if not await _save("panda"):
 		return false
 	panda.queue_free()

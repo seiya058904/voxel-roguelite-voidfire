@@ -323,6 +323,7 @@ func update(dt: float) -> void:
 		last_velocity = w.velocity
 	var to_gun := w.gear.guns[0].aim
 	var cue := angle_difference(target,atan2(to_gun.x,to_gun.z))
+	panda.trim.slots = w.gear.guns.size()
 	panda.move_body(dt,run,pivot_angle,rate,clampf(cue,-0.88,0.88)*(1-0.71*run))
 	panda.pose(run_time,run,w.hit_flash)
 	if w.final_clock>0.21:

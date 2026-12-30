@@ -13,6 +13,7 @@ const JADE := Color("00ffd0")
 const BRASS := Color("bd620f")
 const HIP := 0.352
 
+var trim := preload("tailor.gd").new()
 var smile: MeshInstance3D
 var glance: MeshInstance3D
 var headset: Node3D
@@ -25,6 +26,10 @@ var hems: Array[Node3D] = []
 var antenna: Node3D
 var mood: MeshInstance3D
 var cheer: MeshInstance3D
+var grit: MeshInstance3D
+var dizzy: MeshInstance3D
+var pant: MeshInstance3D
+var sole_profile := PackedVector2Array()
 var kick := Vector2.ZERO
 var kick_velocity := Vector2.ZERO
 var drive := 0.0
@@ -45,9 +50,18 @@ func _tailoring() -> void:
 		seam.block(Vector3(s*0.081,-0.251,0.472),Vector3(0.405,0.058,0.239),HONEY,0.013)
 		seam.block(Vector3(-s*0.121,-0.097,0.531),Vector3(0.053,0.316,0.112),HONEY,0.009)
 		seam.block(Vector3(s*0.242,-0.249,-0.025),Vector3(0.071,0.068,0.933),HONEY,0.01)
+		# Stepped clouds on both hem flaps, edged in lacquer.
 		for k in 3:
-			seam.block(Vector3(s*(0.074+0.036*k),-0.169+0.037*k,0.575),
-				Vector3(0.161-0.032*k,0.017,0.016),HONEY,0.004)
+			var p := Vector3(s*(0.033+0.083*k),-0.158+0.036*(k%2),0.578+k*0.004)
+			seam.wheel(p,0.064+0.013*(k%2),0.019,Color("ffdcc1"),Vector3.ZERO,8)
+			seam.wheel(p+Vector3(s*0.021,-0.019,0.012),0.029,0.011,GARNET)
+			seam.block(p+Vector3(s*0.026,-0.044,0.017),Vector3(0.096,0.021,0.012),Color("ffdcc1"),0.005)
+		panel.block(Vector3(s*0.079,-0.119,-0.39),Vector3(0.398,0.312,0.226),SCARLET,0.047)
+		seam.block(Vector3(s*0.079,-0.258,-0.417),Vector3(0.39,0.059,0.208),HONEY,0.016)
+		for k in 3:
+			var puff := Vector3(s*(0.007+k*0.083),-0.174+k%2*0.042,-0.507-0.004*k)
+			seam.wheel(puff,0.065,0.023,Color("ffdebc"))
+			seam.wheel(puff+Vector3(0.018*s,-0.016,-0.012),0.027,0.014,GARNET)
 		panel.finish(joint,"Fold")
 		seam.finish(joint,"Brocade")
 
@@ -61,6 +75,7 @@ func _ready() -> void:
 	for side in [-1, 1]:
 		_arm(side)
 		_leg(side)
+	_foot_profile()
 	cloth.shader = preload("jacket.gdshader")
 	for part: MeshInstance3D in find_children("*","MeshInstance3D",true,false):
 		if part.material_override == K.enamel:
@@ -127,14 +142,28 @@ func _face() -> void:
 	smile = grin.finish(head,"Grin",Vector3(0,0.289,0.702))
 	var ouch := K.new()
 	var smile_eyes := K.new()
+	var offline := K.new()
 	for s in [-1,1]:
 		for k in [-1,1]:
+			offline.block(Vector3(s*0.349,0.0,0.0),Vector3(0.251,0.046,0.024),JADE,
+				0.011,Vector3(0,0,k*0.76))
 			ouch.block(Vector3(s*0.349,k*0.061,0.0),Vector3(0.211,0.053,0.025),FUR,
 				0.011,Vector3(0,0,s*k*0.58))
 			smile_eyes.block(Vector3(s*0.343+k*0.063,0.027,0.0),Vector3(0.066,0.19,0.024),FUR,
 				0.02,Vector3(0,0,k*0.76))
 	mood = ouch.finish(head,"Flinch",Vector3(0,0.546,0.654),K.led(FUR,1.5))
 	cheer = smile_eyes.finish(head,"Delight",Vector3(0,0.536,0.654),K.led(JADE,1.65))
+	dizzy = offline.finish(head,"Dizzy",Vector3(0,0.546,0.654),K.led(JADE,1.57))
+	var teeth := K.new()
+	teeth.block(Vector3.ZERO,Vector3(0.406,0.12,0.028),SHADOW,0.042)
+	teeth.block(Vector3(0,-0.003,0.015),Vector3(0.352,0.077,0.021),SNOW,0.029)
+	for s in [-1,1]:
+		teeth.block(Vector3(0.139*s,0.011,0.028),Vector3(0.022,0.059,0.009),Color("856774"),0.003,Vector3(0,0,-0.277*s))
+	grit = teeth.finish(head,"Grit",Vector3(0,0.209,0.71))
+	var tongue := K.new()
+	tongue.block(Vector3(0,-0.042,0),Vector3(0.184,0.149,0.049),Color("f72c61"),0.043,Vector3(0.087,0,0.094))
+	tongue.block(Vector3(0.005,-0.053,0.027),Vector3(0.019,0.097,0.018),Color("a71143"),0.007,Vector3(0.087,0,0.094))
+	pant = tongue.finish(head,"Pant",Vector3(-0.026,0.147,0.745))
 	fur.finish(head, "Fur")
 	mask.finish(head, "Markings")
 	eyes = K.pivot(head, "Eyes", Vector3(0, 0.546, 0.644))
@@ -174,6 +203,7 @@ func _earpiece() -> void:
 	var beacon := K.new()
 	beacon.wheel(Vector3.UP*0.60,0.044,0.037,JADE,TOP)
 	beacon.finish(antenna,"Beacon",Vector3.ZERO,K.led(JADE,1.48))
+	trim.optics(head,shell)
 	shell.finish(headset,"Brass")
 	jade.finish(headset,"Charge",Vector3.ZERO,K.led(JADE,1.39))
 
@@ -200,18 +230,7 @@ func _jacket() -> void:
 		body.block(Vector3(s * 0.476, 0.155, 0.425), Vector3(0.312, 0.075, 0.037), HONEY, 0.011)
 		body.block(Vector3(s * 0.502, 0.159, 0.451), Vector3(0.074, 0.087, 0.036), K.GOLD, 0.011)
 		body.block(Vector3(s * 0.468, 0.701, 0.129), Vector3(0.393, 0.144, 0.651), GARNET)
-		body.block(Vector3(s * 0.389, 0.461, -0.528), Vector3(0.105, 0.459, 0.308), HONEY, 0.018)
-		body.block(Vector3(s * 0.463, 0.551, -0.509), Vector3(0.141, 0.119, 0.147), K.GOLD, 0.021)
-	# Three charge slits keep the rear silhouette legible in the overhead view.
-	body.block(Vector3(0, 0.451, -0.462), Vector3(0.828, 0.724, 0.329), GARNET, 0.094)
-	body.block(Vector3(0, 0.451, -0.63), Vector3(0.676, 0.596, 0.116), SCARLET, 0.068)
-	body.block(Vector3(0, 0.451, -0.698), Vector3(0.543, 0.453, 0.112), COAL, 0.045)
-	for h in [0.176, 0.722]:
-		body.block(Vector3(0, h, -0.689), Vector3(0.345, 0.078, 0.085), HONEY, 0.016)
-	var vents := K.new()
-	for i in 3:
-		vents.block(Vector3(0, 0.32 + 0.132 * i, -0.755), Vector3(0.367, 0.082, 0.041), JADE, 0.014)
-	vents.finish(torso, "Backpack", Vector3.ZERO, K.led(JADE, 1.42))
+	trim.mount(torso,body)
 	# Four golden petals and a ruby center echo the fastenings on the weapon.
 	for i in 4:
 		var offset := Vector3(cos(i * PI / 2), sin(i * PI / 2), 0) * 0.079
@@ -220,8 +239,6 @@ func _jacket() -> void:
 	body.wheel(Vector3(-0.462, 0.414, 0.454), 0.043, 0.022, HONEY)
 	# Retaining latches and a six-point repair socket on the belt.
 	for s in [-1,1]:
-		body.block(Vector3(s*0.487,0.716,-0.598),Vector3(0.171,0.183,0.246),BRASS)
-		body.block(Vector3(s*0.482,0.509,-0.693),Vector3(0.112,0.424,0.102),HONEY)
 		body.block(Vector3(s*0.501,0.777,0.239),Vector3(0.276,0.078,0.347),SCARLET,0.047)
 	body.wheel(Vector3(0.466,0.452,0.442),0.105,0.073,HONEY,Vector3.ZERO,6)
 	body.wheel(Vector3(0.466,0.452,0.478),0.047,0.042,COAL,Vector3.ZERO,6)
@@ -338,10 +355,11 @@ func pose(time: float, run := 1.0, hurt := 0.0) -> void:
 	head.rotation.y += gaze*0.32+bank*0.179
 	head.rotation.x -= shift*0.183+drive*0.077+0.59*kick.y
 	head.rotation.z += bank*0.137+0.46*kick.x
+	trim.animate(time,movement,kick,impact)
 	_expression(time,movement,impact)
 	smile.scale.y = lerpf(0.955 + stretch*0.076,0.543,movement) * (1.0 - impact * 0.816)
 	for i in 2:
-		arms[i].position.y = 0.588
+		arms[i].position = Vector3((2*i-1)*0.753,0.588,0)
 		arms[i].rotation.z = (2 * i - 1) * (lerpf(0.223 + stretch*0.021, 0.675, movement) + impact * 0.218)
 		arms[i].rotation.x = lerpf(0.038 - stretch*0.098, arms[i].rotation.x * 0.76, movement)
 		arms[i].rotation.y += bank*(0.352-0.1*i)
@@ -360,6 +378,7 @@ func _contacts() -> void:
 
 
 func reset_motion() -> void:
+	trim.reset()
 	kick = Vector2.ZERO
 	kick_velocity = Vector2.ZERO
 	drive = 0.0
@@ -368,6 +387,7 @@ func reset_motion() -> void:
 	gaze = 0.0
 
 func impulse(local: Vector3, amount: float, hurt := false) -> void:
+	if not hurt: trim.glow = minf(0.771,trim.glow+amount*0.131)
 	var force := Vector2(local.x,local.z)
 	if force.length_squared()<0.02:
 		force = Vector2(0,-0.5)
@@ -376,6 +396,7 @@ func impulse(local: Vector3, amount: float, hurt := false) -> void:
 func move_body(dt: float,run: float,turn: float,throttle: float,look: float) -> void:
 	# A critically damped two-axis harness. It can be hit again mid-recovery
 	# without starting another clip or delaying the first moving frame.
+	trim.step(dt,run,turn)
 	var spring := kick_velocity+kick*19.0
 	var decay := exp(-19.0*dt)
 	kick = (kick+spring*dt)*decay
@@ -387,6 +408,10 @@ func move_body(dt: float,run: float,turn: float,throttle: float,look: float) -> 
 
 func _expression(time: float, run: float, impact: float) -> void:
 	mood.visible = impact>0.51
+	grit.visible = impact>0.35
+	smile.visible = not grit.visible
+	dizzy.visible = false
+	pant.visible = false
 	eyes.visible = not mood.visible
 	cheer.visible = false
 	var beat := sin(4.7*time)
@@ -455,15 +480,17 @@ const EAR_CONTACT := Vector3(1.184,0.494,0.002)
 func _listen(weight: float) -> void:
 	# Two links to the lower rim of the brass receiver. Bias the elbow
 	# forwards so the glove does not pass behind the cheek during the nod.
-	var arm := arms[1]
-	var cuff := wrists[1]
-	arm.position.y += 0.149*weight
-	var delta := head.transform*EAR_CONTACT-arm.position
+	arms[1].position.y += 0.149*weight
+	_reach(1,head.transform*EAR_CONTACT,Vector3(1.21,-0.76,1.25),0.363,weight)
+
+func _reach(i: int, target: Vector3, bias: Vector3, b: float, weight: float) -> void:
+	var arm := arms[i]
+	var cuff := wrists[i]
+	var delta := target-arm.position
 	var a := cuff.position.length()
-	var b := 0.363
 	var distance := clampf(delta.length(),0.1,a+b-0.001)
 	var dir := delta.normalized()
-	var pole := Vector3(1.21,-0.76,1.25).slide(dir).normalized()
+	var pole := bias.slide(dir).normalized()
 	var along := (a*a-b*b+distance*distance)/(2.0*distance)
 	var elbow := dir*along+pole*sqrt(maxf(0.0,a*a-along*along))
 	var shoulder := Basis(Quaternion(Vector3.DOWN,elbow.normalized()))
@@ -473,33 +500,96 @@ func _listen(weight: float) -> void:
 
 func finish_pose(time: float, win: bool) -> float:
 	pose(time,0.0)
-	var settle := smoothstep(0.0,0.45,time)
-	if win:
-		var t := clampf((time-0.12)/0.61,0.0,1.0)
-		var lift := 4.0*t*(1.0-t)
-		var crouch := sin(PI*clampf(time/0.16,0,1))+sin(PI*clampf((time-0.698)/0.227,0,1))
-		_stance(0.133,0,1.211-0.176*crouch,0.088)
-		eyes.visible = false
-		cheer.visible = true
-		head.rotation.x -= lift*0.19
-		for i in 2:
-			arms[i].rotation.z = (2*i-1)*(0.36+1.29*settle+0.842*lift)
-			arms[i].rotation.x -= lift*0.76
-			thighs[i].rotation.x -= lift*(0.591+0.228*i)
-			pads[i].position.y -= lift*0.71/0.682
-		return lift*0.71
-	_stance(0.32,0.043*settle,1.19-0.249*settle,0.093)
-	torso.rotation.x += 0.383*settle
-	head.rotation.x += 0.423*settle
-	head.rotation.z += 0.211*settle
-	eyes.visible = false
-	mood.visible = true
-	smile.scale.y = 0.18
+	if not win:
+		_sit(time)
+		return 0.0
+	# Brace, lift one knee, and punch the air. The fist follows the shoulder
+	# through a softer second arc as the boots land and the knees absorb it.
+	var t := clampf((time-0.124)/0.605,0.0,1.0)
+	var lift := 4.0*t*(1.0-t)
+	var crouch := sin(PI*clampf(time/0.14,0,1))+sin(PI*clampf((time-0.713)/0.261,0,1))
+	var swing := smoothstep(0.102,0.367,time)
+	var release := smoothstep(0.468,0.813,time)
+	var pump := swing-release*0.379+release*0.137*sin((time-0.882)*5.42)
+	var tuck := smoothstep(0.0,0.461,lift)
+	var lean := swing*0.071+lift*0.083
+	_stance(0.21-0.077*lift,0.042*release,1.18-0.19*crouch,0.112)
+	eyes.visible = time<0.114
+	cheer.visible = not eyes.visible
+	torso.rotation = Vector3(0.174*crouch-0.072*lift,0.182*lift, -lean-0.076*pump)
+	head.rotation.x -= lift*0.129
+	head.rotation.z += pump*0.215
+	brows[0].position.y += 0.064*lift
+	arms[0].rotation = Vector3(-0.17-0.223*pump,0.11,-0.299-1.681*pump)
+	wrists[0].rotation = Vector3(-0.43+0.336*pump,-0.18,-0.736*pump)
+	arms[1].rotation = Vector3(-0.123+0.34*lift,-0.29,0.321+0.751*swing-0.39*release)
+	wrists[1].rotation = Vector3(-0.763-0.432*release,-0.346,0.063*release)
+	arms[0].position.x -= swing*0.107
+	_reach(0,Vector3(-1.434,0.511+0.566*pump+0.023*lift,0.199+0.093*release),Vector3(-1,-0.387,0.21),0.447,swing)
+	antenna.rotation.x += lift*0.439-crouch*0.347
+	if tuck>0.0:
+		thighs[0].rotation.x -= tuck*(0.367+0.517*lift)
+		shins[0].rotation.x += tuck*0.58
+		boots[0].rotation.x += lift*0.495
+		thighs[1].rotation.x += lift*0.353
+		shins[1].rotation.x += lift*0.503
+		boots[1].rotation.x -= lift*0.58
+		_contacts()
+	for pad in pads:
+		pad.position.y -= lift*0.71/0.682
+	trim.animate(time,0.0,kick,0.0,0.0,lift)
+	return lift*0.71
+
+func _foot_profile() -> void:
+	# The heel jets extend past the tread. Project their outer hull once so
+	# rolling the pumps back onto their heels keeps the whole boot grounded.
+	var points := PackedVector2Array()
+	for m: MeshInstance3D in [boots[0],boots[0].get_child(0)]:
+		for p: Vector3 in m.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			points.append(Vector2(p.z,p.y))
+	sole_profile = Geometry2D.convex_hull(points)
+
+func _sit(time: float) -> void:
+	var fall := smoothstep(0.023,0.456,time)
+	var slump := smoothstep(0.274,0.69,time)
+	var breath := sin(4.513*time)*slump
+	var bounce := sin(PI*clampf((time-0.45)/0.204,0,1))
+	position.y = 1.211-0.849*fall+0.069*bounce
+	var tilt := -1.241*fall
+	var ankle := 0.0
+	for point in sole_profile:
+		ankle = maxf(ankle,point.x*sin(tilt)-point.y*cos(tilt))
+	# The hips slide down as the boots swing out. Solve both legs at
+	# the actual heel height, with the knees opening to clear the gloves.
 	for i in 2:
-		ears[i].rotation.z -= (1-2*i)*0.407*settle
-		arms[i].rotation.x -= 0.74*settle
-		arms[i].rotation.z += (2*i-1)*0.41*settle
-	return 0.0
+		var s := i*2-1
+		super._place_foot(i,Vector3(0.994*fall,ankle,tilt))
+		thighs[i].rotation.y = s*(0.114+0.514*fall)
+		arms[i].position = arms[i].position.lerp(Vector3(s*0.57,0.465,0.358),slump)
+		arms[i].position.y += 0.129*sin(PI*slump)
+		arms[i].rotation = Vector3(-0.049-0.526*slump,-s*0.343*slump,
+			s*(0.231+0.596*fall-1.168*slump+0.071*bounce))
+		wrists[i].rotation = Vector3(-0.459+0.342*slump,0,-s*0.176*slump)
+		ears[i].rotation.z -= (1-2*i)*0.583*slump
+		hems[i].rotation.x -= 0.43*fall
+	torso.rotation.x = 0.074*fall+0.176*slump-0.19*bounce+0.013*breath
+	torso.rotation.z = 0.048*fall
+	for i in 2:
+		var aim := Vector3((i*2-1)*0.289,0.311-position.y,0.924)
+		_reach(i,torso.basis.inverse()*aim,Vector3(0.409*(i*2-1),0.11,1.0),0.419,slump)
+	head.rotation = Vector3(-0.081+0.198*slump+0.197*bounce+0.018*breath,0.146*slump,0.214*slump)
+	antenna.rotation.x -= 0.524*slump+0.187*bounce
+	eyes.visible = false
+	dizzy.visible = fall>=0.864
+	mood.visible = not dizzy.visible
+	grit.visible = mood.visible
+	smile.visible = dizzy.visible
+	smile.scale.y = 0.76
+	pant.visible = dizzy.visible
+	pant.scale.y = maxf(0.11,slump+0.163*breath)
+	_contacts()
+	trim.animate(time,0.0,kick,0.0,slump)
+	trim.settle(torso.basis,position.y)
 
 func _stride(index: int, p: float, run: float) -> void:
 	# The 1.038-unit stance sweep at 0.682 scale and 1.68 * 1.67 cycles/sec

@@ -130,7 +130,8 @@ func select(subject: int, id: int, grade: int) -> void:
 				if id==K.HOUND: yaw = -0.419
 		Subject.RESULT:
 			model = Panda.new()
-			yaw = 0.273
+			model.trim.slots = grade
+			yaw = 0.072 if id==1 else -0.359
 			elevation = 0.08
 	add_child(model)
 	_fit()
@@ -192,7 +193,7 @@ func _fit() -> void:
 			home_size = frame.x
 	if identity.x == Subject.RESULT:
 		home_size = 4.74
-		anchor = Vector3(0,1.97 if identity.y == 1 else 1.52,0)
+		anchor = Vector3(0.055,2.111 if identity.y == 1 else 1.546,0)
 	rest_anchor = bounds.get_center() if model is Gun else anchor
 	lens.size = home_size
 

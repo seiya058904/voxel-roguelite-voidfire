@@ -284,7 +284,7 @@ func _advance_booth(dt: float) -> void:
 		booth = Booth.new()
 		add_child(booth)
 	if result:
-		booth.select(Booth.Subject.RESULT,int(w.phase==World.Phase.CLEARED),0)
+		booth.select(Booth.Subject.RESULT,int(w.phase==World.Phase.CLEARED),w.gear.guns.size())
 	else:
 		booth.select(mini(2,category),subject,grade)
 	booth.animate(dt,room_motion)
