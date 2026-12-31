@@ -8,6 +8,7 @@ import csv
 import io
 import json
 import math
+import re
 from collections import defaultdict
 from pathlib import Path
 from statistics import mean
@@ -18,6 +19,8 @@ parser.add_argument("source", type=Path)
 parser.add_argument("series")
 parser.add_argument("--save", type=Path)
 args = parser.parse_args()
+if not re.fullmatch(r"[A-Za-z0-9_-]+", args.series):
+    parser.error("Use the series name passed to pairs.ps1")
 
 files = {}
 if args.source.is_dir():
@@ -37,12 +40,47 @@ else:
         for name in archive.namelist():
             if name.startswith(args.series+"-"):
                 files[name] = archive.read(name)
-if args.save:
-    with ZipFile(args.save, "x", compression=ZIP_DEFLATED, compresslevel=9) as out:
-        for k,v in sorted(files.items()):
-            out.writestr(k,v)
 if not files:
     raise SystemExit("No matching measurements")
+
+folders = sorted({k.split("/")[0] for k in files})
+slots = defaultdict(list)
+identities = {}
+for folder in folders:
+    prefix,case,rate,slot = folder.rsplit("-",3)
+    if prefix != args.series or case not in ("switch","wide","scene","pressure","campaign"):
+        raise ValueError(f"Unexpected launch {folder}")
+    if folder+"/overlap-ms.txt" in files:
+        raise ValueError(f"Concurrent rendering during {folder}")
+    slots[case,rate].append(slot)
+    lines = files[folder+"/launch.txt"].decode("utf-8-sig").splitlines()
+    if not lines[0].startswith(f"cap={rate} driver=d3d12 audio=Dummy options="):
+        raise ValueError(f"Incorrect cap, driver or audio in {folder}")
+    # Hold options and external tools fixed across editions. Only the release
+    # executable and pack can differ, and each must be stable within an edition.
+    checks = {(case,rate):lines[0]}
+    for line in lines[1:]:
+        digest,name = line.split(None,1)
+        if not re.fullmatch("[a-fA-F0-9]{64}",digest):
+            raise ValueError(f"Invalid hash in {folder}")
+        scope = slot[-1] if name in ("Voidfire.pck","Voidfire.exe") else "shared"
+        checks[scope,name] = digest.lower()
+    names = [line.split(None,1)[1] for line in lines[1:]]
+    if case in ("campaign","pressure"):
+        valid = names == ["Voidfire.exe","Voidfire.pck"]
+    else:
+        script = "switch.gd" if case == "switch" else "tour.gd"
+        valid = len(names)==3 and names[0].endswith(".exe") and names[1:] == ["Voidfire.pck",script]
+        checks["editor",case] = names[0]
+    if not valid:
+        raise ValueError(f"Incomplete identities in {folder}")
+    for key,value in checks.items():
+        if identities.setdefault(key,value) != value:
+            raise ValueError(f"Mismatched {key} in {folder}")
+for (case,rate),order in slots.items():
+    expected = ["1A","2B"] if case == "campaign" else ["1A","2B","3B","4A"]
+    if order != expected:
+        raise ValueError(f"Incomplete {case} {rate} pair: {order}")
 
 def pct(seq, p):
     return sorted(seq)[math.ceil(p*len(seq))-1]
@@ -57,7 +95,7 @@ def numbers(rows, key, factor=1):
     return [float(row[key])/factor for row in rows]
 
 totals = defaultdict(list)
-for folder in sorted({k.split("/")[0] for k in files}):
+for folder in folders:
     case,rate,slot = folder.rsplit("-",3)[-3:]
     edition = slot[-1]
     before = folder+"/"
@@ -84,7 +122,8 @@ for folder in sorted({k.split("/")[0] for k in files}):
         print("  rest", [(r['nodes'],r['resources'],r['vram_mib']) for r in data if r["action"]=="rest"])
         continue
     if case in ("wide","scene"):
-        if "TOUR PASS" not in log or "MSAA=2" not in log: raise ValueError(folder)
+        if "TOUR PASS" not in log or f"MSAA=2 cap={rate} visible=true wide=true" not in log:
+            raise ValueError(folder)
         for stage in ("moon","lotus") if case=="wide" else ("lotus",):
             data = read_table(before+stage+".csv")
             frame = numbers(data,"interval_ms")
@@ -94,6 +133,8 @@ for folder in sorted({k.split("/")[0] for k in files}):
             totals[(case,rate,stage,edition)].extend(data)
     else:
         obj = json.loads(files[before+"run.json"])
+        if obj["mode"] != ("pressure" if case=="pressure" else "normal") or obj["frames"] != len(obj["frame_us"]):
+            raise ValueError(folder)
         if case=="pressure" and obj["crowd_floor"]!=120: raise ValueError(folder)
         if case=="campaign" and obj["phase"]!="CLEARED": raise ValueError(folder)
         frame = [x/1000 for x in obj["frame_us"]]
@@ -111,3 +152,8 @@ for key, data in sorted(totals.items()):
             times = numbers(data,"viewport_"+unit+"_ms")
             view.append(f"{pct(times,.5):.3f}/{pct(times,.95):.3f}")
     print(*key,len(data),f"{1000/mean(frame):.3f}",metric(frame),over,*view)
+
+if args.save:
+    with ZipFile(args.save, "x", compression=ZIP_DEFLATED, compresslevel=9) as out:
+        for k,v in sorted(files.items()):
+            out.writestr(k,v)
