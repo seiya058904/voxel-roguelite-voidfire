@@ -13,7 +13,9 @@ $env:GODOT_BIN = 'C:\Godot\Godot_v4.8-stable_win64_console.exe'
 
 Use a fresh `-OutputDir` for each build. The script imports the game, bakes the same assets as Windows, exports the single-thread Web preset, verifies the exported pack and generates the final HTML, notices and manifest. Use `-ReuseWindowsBake` only immediately after a Windows build from the same sources. Serve the resulting directory (default `build/web`) over HTTPS or localhost with `application/wasm` for WASM. Opening the file from disk does not work. No cross-origin isolation or service worker is required.
 
-The entry page embeds the full Git revision. Scripts, worklets, WASM and PCK use a revision prefix. Local edits to release inputs mark the build dirty. Compare files against the manifest from the same build. CI runs Windows and Web checks on pull requests. Only a push to main or a manual run on main can upload and deploy the tested directory. Only the deployment job has Pages and OIDC write permissions. Windows archives and historical tags are separate.
+The entry page embeds the full Git revision. Scripts, worklets, WASM and PCK use a revision prefix. Local edits to release inputs mark the build dirty. Compare files against the manifest from the same build. Repeated Godot scene bakes can produce different PCK bytes.
+
+CI runs Windows and Web checks on pull requests. The four Windows test groups run concurrently on one worker with separate logs. Running `./tools/test_windows.ps1` locally runs all four in sequence. Only a push to main or a manual run on main can upload and deploy the tested directory. Only the deployment job has Pages and OIDC write permissions. Windows archives and historical tags are separate.
 
 ## Platform decisions
 
