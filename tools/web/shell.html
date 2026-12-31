@@ -149,26 +149,12 @@ async function boot() {
         fail('需要 WebGL 2 和 WebAssembly，请使用支持硬件加速的浏览器');
         return;
     }
-    // Godot 4.8 links generic GLES3 programs even for lighting combinations
-    // never drawn. The Web rig has no rectangular emitters. Specialize just
-    // those programs on this canvas, using the renderer's own light switch.
-    const getContext = canvas.getContext.bind(canvas);
-    canvas.getContext = (type, options) => {
-        const gl = getContext(type, options);
-        if (gl && type === 'webgl2') {
-            delete canvas.getContext;
-            const submit = gl.shaderSource.bind(gl);
-            gl.shaderSource = (shader, source) => {
-                if (source.includes('uniform uint area_light_indices[') && !source.includes('#define DISABLE_LIGHT_AREA\n')) {
-                    source = source.replace('#version 300 es\n', '#version 300 es\n#define DISABLE_LIGHT_AREA\n');
-                }
-                submit(shader, source);
-            };
-        }
-        return gl;
-    };
+    const programs = window.VoidfirePrograms ? VoidfirePrograms.load('@PROGRAMS_URL@') : Promise.resolve();
     const engine = new Engine(config);
-    await restore();
+    await Promise.all([
+        restore(),
+        Promise.race([programs, new Promise(resolve => setTimeout(resolve, 1000))])
+    ]);
     await engine.startGame({
         canvas, persistentPaths: [],
         onProgress(current, total) {

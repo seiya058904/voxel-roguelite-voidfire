@@ -40,13 +40,56 @@ Invoke-VoidfireWebStep notices @('--path',$game,'--script',"$PSScriptRoot/notice
 Copy-Item -LiteralPath "$root/LICENSE" -Destination "$dest/LICENSE.txt"
 Copy-Item -LiteralPath "$PSScriptRoot/web/OFL.txt" -Destination $dest
 $html = Get-Content -LiteralPath "$dest/$base.html" -Raw -Encoding UTF8
-if (!$html.Contains('threads: false') -or !$html.Contains($base+'.pck') -or !$html.Contains('@REVISION@')) {
+if (!$html.Contains('threads: false') -or !$html.Contains($base+'.pck') -or !$html.Contains('@REVISION@') -or !$html.Contains('@PROGRAMS_URL@')) {
     throw 'Missing single-thread shell or wrong asset prefix'
+}
+# Patch only the pinned Godot 4.8 Emscripten WebGL calls so VoidfirePrograms
+# applies DISABLE_LIGHT_AREA and optional KHR_parallel_shader_compile on the
+# real WebGL 2 context. Fail the build if the template ever changes.
+$loaderPath = "$dest/$base.js"
+$loader = Get-Content -LiteralPath $loaderPath -Raw -Encoding UTF8
+if ($loader.Contains('GLctx.bindAttribLocation') -or $loader.Contains('GLctx.detachShader')) {
+    throw 'Unexpected WebGL shader binding hooks in Emscripten loader'
+}
+$hooks = [ordered]@{
+    'var program=GLctx.createProgram();' = 'VoidfirePrograms.submit(GLctx);var program=GLctx.createProgram();'
+    'GLctx.createShader(shaderType)' = 'VoidfirePrograms.createShader(GLctx,shaderType)'
+    'GLctx.shaderSource(GL.shaders[shader],source)' = 'VoidfirePrograms.shaderSource(GLctx,GL.shaders[shader],source)'
+    'GLctx.compileShader(GL.shaders[shader])' = 'VoidfirePrograms.compile(GLctx,GL.shaders[shader])'
+    'GLctx.getShaderParameter(GL.shaders[shader],pname)' = 'VoidfirePrograms.shaderParam(GLctx,GL.shaders[shader],pname)'
+    'GLctx.attachShader(GL.programs[program],GL.shaders[shader])' = 'VoidfirePrograms.attach(GL.programs[program],GL.shaders[shader]);GLctx.attachShader(GL.programs[program],GL.shaders[shader])'
+    'GLctx.transformFeedbackVaryings(program,vars,bufferMode)' = 'VoidfirePrograms.skip(GLctx,program);GLctx.transformFeedbackVaryings(program,vars,bufferMode)'
+    'GLctx.linkProgram(program);' = 'program=VoidfirePrograms.link(GLctx,program,GL.programs);'
+}
+foreach ($entry in $hooks.GetEnumerator()) {
+    $hits = ([regex]::Matches($loader, [regex]::Escape($entry.Key))).Count
+    if ($hits -ne 1) { throw "Expected 1 match for $($entry.Key), found $hits" }
+    $loader = $loader.Replace($entry.Key, $entry.Value)
+}
+$prelude = Get-Content -LiteralPath "$PSScriptRoot/web/programs.js" -Raw -Encoding UTF8
+($prelude + "`n;`n" + $loader) | Set-Content -LiteralPath $loaderPath -Encoding UTF8 -NoNewline
+
+$programsSource = Join-Path $PSScriptRoot 'web/first_battle_programs.json.gz'
+$programsUrl = ''
+if (Test-Path -LiteralPath $programsSource) {
+    $fs = [IO.File]::OpenRead($programsSource)
+    try {
+        $gz = [IO.Compression.GZipStream]::new($fs, [IO.Compression.CompressionMode]::Decompress)
+        $sr = [IO.StreamReader]::new($gz, [Text.Encoding]::UTF8)
+        $parsed = $sr.ReadToEnd() | ConvertFrom-Json
+        if ($parsed.Count -ne 3 -or $parsed[0].Count -le 0 -or $parsed[0].Count -ge 16000 -or $parsed[1].Count -le 0 -or $parsed[1].Count -gt 640 -or $parsed[2].Count -le 0 -or $parsed[2].Count -gt 320) {
+            throw 'Invalid first-battle shader catalogue schema'
+        }
+    } finally {
+        $fs.Dispose()
+    }
+    $programsUrl = "$base.programs.gz"
+    Copy-Item -LiteralPath $programsSource -Destination "$dest/$programsUrl"
 }
 # The HTML entry is stable. Every referenced runtime file has a revision
 # prefix, so a cached page can never mix two releases.
 Move-Item -LiteralPath "$dest/$base.html" -Destination "$dest/index.html"
-$html.Replace('@REVISION@',$revision).Replace('@VERSION@',$version) | Set-Content -LiteralPath "$dest/index.html" -Encoding UTF8
+$html.Replace('@REVISION@',$revision).Replace('@VERSION@',$version).Replace('@PROGRAMS_URL@',$programsUrl) | Set-Content -LiteralPath "$dest/index.html" -Encoding UTF8
 foreach ($suffix in 'js','wasm','pck','audio.worklet.js','audio.position.worklet.js') {
     if ((Get-Item -LiteralPath "$dest/$base.$suffix").Length -le 0) { throw "Missing $suffix" }
 }

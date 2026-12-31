@@ -10,7 +10,7 @@
 
 [![The 2.1 title screen, with the panda mechanic and a six-barrel cannon by the moon gate](docs/v21/media/title.webp)](https://github.com/seiya058904/voxel-roguelite-voidfire/releases/tag/v2.1.1)
 
-**Windows 2.1.1 · Web 2.1.1-web.1** &nbsp; · &nbsp; Single player &nbsp; · &nbsp; Simplified Chinese &nbsp; · &nbsp; Godot 4.8
+**Windows 2.1.1 · Web 2.1.1-web.2** &nbsp; · &nbsp; Single player &nbsp; · &nbsp; Simplified Chinese &nbsp; · &nbsp; Godot 4.8
 
 Skate across the glass canals of a lunar night market, dodge a train on a floating railway, or face the eclipse hound at the edge of the rift. Your guns aim and fire automatically. You steer, collect batteries and decide what to fit on six orbiting mounts. Every run ends with a guardian unique to the place you chose.
 
