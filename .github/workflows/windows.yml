@@ -26,7 +26,7 @@ jobs:
 
       - name: Verify the official editor and Windows release template
         run: |
-          $base = 'https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable'
+          $base = 'https://github.com/godotengine/godot-builds/releases/download/4.8-stable'
           $dir = Join-Path $env:RUNNER_TEMP 'voidfire'
           [void][IO.Directory]::CreateDirectory($dir)
           function Get-GodotAsset([string]$File,[string]$Digest) {
@@ -35,11 +35,11 @@ jobs:
               if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $path).Hash -ne $Digest) { throw "Unverified archive $File" }
               return $path
           }
-          $zip = Get-GodotAsset 'Godot_v4.7.2-stable_win64.exe.zip' '731980f9608d61333e5baf54a2ef17210acc7a538446c0cb9969f002aca1e953'
+          $zip = Get-GodotAsset 'Godot_v4.8-stable_win64.exe.zip' 'a7e86c1dcbf8a1846f5f26c3d35a2bdd222459b5fc74c52f13f4422941e38001'
           [IO.Compression.ZipFile]::ExtractToDirectory($zip,$dir)
-          "GODOT_BIN=$dir/Godot_v4.7.2-stable_win64_console.exe" >> $env:GITHUB_ENV
-          $tpz = Get-GodotAsset 'Godot_v4.7.2-stable_export_templates.tpz' 'f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011'
-          $templates = Join-Path $env:APPDATA 'Godot/export_templates/4.7.2.stable'
+          "GODOT_BIN=$dir/Godot_v4.8-stable_win64_console.exe" >> $env:GITHUB_ENV
+          $tpz = Get-GodotAsset 'Godot_v4.8-stable_export_templates.tpz' 'b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78'
+          $templates = Join-Path $env:APPDATA 'Godot/export_templates/4.8.stable'
           [void][IO.Directory]::CreateDirectory($templates)
           $bundle = [IO.Compression.ZipFile]::OpenRead($tpz)
           try {

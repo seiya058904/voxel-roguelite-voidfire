@@ -11,7 +11,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if (-not $Godot) {
     $binary = Get-Command -Name 'godot4','godot' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $binary) { throw 'Supply the Godot 4.7 console executable with -Godot or set GODOT_BIN.' }
+    if (-not $binary) { throw 'Supply the Godot 4.8 console executable with -Godot or set GODOT_BIN.' }
     $Godot = $binary.Source
 }
 $game = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\game')).Path

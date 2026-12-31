@@ -1,7 +1,7 @@
 # Verify imported source, an independent copy of the UI, and the extracted Windows zip.
 param(
     [string]$Godot = $env:GODOT_BIN,
-    [string]$Archive = (Join-Path $PSScriptRoot '..\build\Voidfire-2.1.0-Windows-x64.zip'),
+    [string]$Archive = (Join-Path $PSScriptRoot '..\build\Voidfire-2.1.1-Windows-x64.zip'),
     [string]$OutputDir = (Join-Path $PSScriptRoot '..\output\smoke')
 )
 $ErrorActionPreference = 'Stop'

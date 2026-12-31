@@ -1,4 +1,4 @@
-# Run from a clean checkout with Godot 4.7.2 stable and matching export templates.
+# Run from a clean checkout with Godot 4.8 stable and matching export templates.
 param(
     [string] $Godot = $env:GODOT_BIN,
     [string] $OutputDir = (Join-Path $PSScriptRoot '..\build')
@@ -15,7 +15,7 @@ $bin = Join-Path $destination $version
 $archive = Join-Path $destination "Voidfire-$version-Windows-x64.zip"
 if ((Test-Path -LiteralPath $bin) -or (Test-Path -LiteralPath $archive)) { throw 'Choose a fresh output directory with -OutputDir.' }
 $engine = & $Godot --version
-if ($LASTEXITCODE -ne 0 -or "$engine" -notmatch '^4\.7\.2\.stable\.official\.') { throw "Expected official Godot 4.7.2 stable, got $engine." }
+if ($LASTEXITCODE -ne 0 -or "$engine" -notmatch '^4\.8\.stable\.official\.') { throw "Expected official Godot 4.8 stable, got $engine." }
 [void][IO.Directory]::CreateDirectory($bin)
 function Invoke-VoidfireBuildStep([string]$Step,[string[]]$Options) {
     $log = Join-Path $destination "$Step-$version.log"

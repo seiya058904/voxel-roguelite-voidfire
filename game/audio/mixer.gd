@@ -376,7 +376,9 @@ func _process(dt: float) -> void:
 		return
 	# Independent, non-beat-aligned environment loops bridge waves and shops.
 	var bed := (-27.5 if battle or dim else -21.5)-dip
-	air.volume_db = move_toward(air.volume_db,bed,dt*86.0)
+	var level := air.volume_db
+	if level != bed:
+		air.volume_db = move_toward(level,bed,dt*86.0)
 	if fading_air.stream:
 		fading_air.volume_db = move_toward(fading_air.volume_db,-58.0,dt*113.0)
 		if fading_air.volume_db<=-58.0:
