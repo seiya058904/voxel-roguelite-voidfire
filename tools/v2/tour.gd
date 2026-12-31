@@ -48,6 +48,8 @@ func _run() -> void:
 	app = Flight.new()
 	root.add_child(app)
 	app.ui.demo = true
+	print("SCREEN ",DisplayServer.get_name()," ",DisplayServer.screen_get_refresh_rate()," Hz, ",root.size," MSAA=",root.msaa_3d," cap=",Engine.max_fps," visible=",root.visible," wide=","--wide" in args)
+	if "--wide" in args: app.field.view = app.field.FAR_VIEW
 	app.rng.seed = 41037
 	var sites: Array[int] = []
 	var duration := 12.0
@@ -94,6 +96,7 @@ func _run() -> void:
 	await _frame(31)
 	for site in sites:
 		var key := str(World.Stations.KEYS[site])
+		var same_combat := "--market-roster" in args
 		app.act("station",site)
 		await _frame(31)
 		await process_frame
@@ -132,6 +135,11 @@ func _run() -> void:
 				world.gear._install(id)
 			world.start_wave()
 			app.field.attach(world)
+			if same_combat:
+				# The initial ring is common to all sites. Keep the environment
+				# and camera, but feed both versions the same subsequent waves.
+				world.station = 0
+				print("SCENERY ",app.field.market.station," with combat station ",world.station)
 			print("FIXTURE wave=",wave+1," rank=III rack=",rack," parts=",parts," seed=",world.seed_value)
 		var cues := []
 		if finish: world.fx.connect(_ceremony.bind(cues))

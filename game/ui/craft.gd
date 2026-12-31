@@ -3,9 +3,10 @@ extends Control
 const Catalog := preload("res://battle/build.gd")
 const Roster := preload("res://battle/encounter.gd")
 var GUN_COUNT := Catalog.WEAPONS.size()
-var ICONS: Dictionary[int, Texture2D] = {}
-var PARTS: Array[Texture2D] = []
-var FOES: Array[Texture2D] = []
+# Retain the working set of full-resolution portraits, not all 128 textures.
+var illustrations: Dictionary[int, Texture2D] = {}
+var last_seen: Dictionary[int, int] = {}
+var page_epoch := 0
 const FACE := preload("panda.png")
 const INK := Color("08121f")
 const PLATE := Color("101e31")
@@ -29,13 +30,23 @@ var number := SystemFont.new()
 var gleam := GradientTexture2D.new()
 var clock := 0.0
 
+func _picture(group: int,id: int) -> Texture2D:
+	var key := group*256+id
+	if not illustrations.has(key):
+		illustrations[key] = preload("res://art/bakery.gd").portrait(group,id)
+	last_seen[key] = page_epoch
+	return illustrations[key]
+
+func _trim_pictures() -> void:
+	# Never evict a texture while the current canvas still references it.
+	for key in last_seen.keys():
+		if last_seen[key]<page_epoch-1 and (key>=256 or last_seen[key]<page_epoch-3 or illustrations.size()>24):
+			illustrations.erase(key)
+			last_seen.erase(key)
+
 func _theme() -> void:
-	for id in Catalog.WEAPONS:
-		ICONS[id] = load(Catalog.icon_path(id))
-	for id in Catalog.MODS.size():
-		PARTS.append(load("res://ui/mod%d.png"%id))
-	for id in Roster.NAMES.size():
-		FOES.append(load("res://ui/foe%d.png"%id))
+	for id in 3:
+		_picture(0,id)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	font.font_names = PackedStringArray(["Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC","SimHei"])
 	font.font_weight = 760
@@ -252,7 +263,7 @@ func _chip(p: Vector2, z := 1.0) -> void:
 
 func _weapon(p: Vector2, id: int, width: float) -> void:
 	var size := Vector2(width,width*2/3)
-	draw_texture_rect(ICONS[id],Rect2(p-size/2,size),false)
+	draw_texture_rect(_picture(0,id),Rect2(p-size/2,size),false)
 
 func _icon(texture: Texture2D, p: Vector2, size: float) -> void:
 	draw_texture_rect(texture,Rect2(p-Vector2.ONE*size/2,Vector2.ONE*size),false)

@@ -177,6 +177,7 @@ var picked := 0
 var reroll_cost := 3
 var mod_buys := 0
 var final_wave := false
+var last_supply := false
 var previous_choices: Array[int] = []
 var undo_state := {}
 var dealt: Dictionary[StringName, float] = {}
@@ -191,7 +192,7 @@ static func action_note(kind: int, rank: int) -> String:
 	match kind:
 		Gun.WHEEL: return "持续推退 · 击退力度随阶级提升"
 		Gun.RAIL: return "贯穿 17 米 · 光轨宽度 %.2f 米" % (0.28+rank*0.18)
-		Gun.ROCKET: return "命中爆炸 · 基础半径 %.2f 米" % (2.06+0.19*rank)
+		Gun.ROCKET: return "首架追远，副架近防 · 半径 %.2f 米" % (2.06+0.19*rank)
 		Gun.FAN: return "扫射 %d° · 射程 10.8 米" % (52+10*rank)
 		Gun.LASER: return "连续命中约 %d 次达到满功率" % (1+ceili(1.0/(0.10+0.02*rank)))
 		Gun.ARC: return "首击后最多再跳 %d 次 · 逐跳保留 76%% 威力" % (3+rank)
@@ -207,7 +208,7 @@ static func action_note(kind: int, rank: int) -> String:
 		Gun.CLUSTER: return "9 枚飞刺 · 继续穿透后方目标" if rank==2 else "最多 %d 枚飞刺 · 每枚造成 59%% 伤害" % (5+2*rank)
 		Gun.HOOK: return "收锚时短暂冻住拖回的小怪" if rank==2 else "收锚命中沿线敌人 · 造成 %d%% 伤害" % (58+8*rank)
 		Gun.SHEAR: return ["射程 8.2 米 · 两刀间隔 0.13 秒","第二刀追踪移动目标","第一刀聚拢小怪，第二刀追击"][rank]
-		Gun.DRAGON: return "射程延长至 11.1 米 · 冰火相遇引爆" if rank==2 else "灼烧 3 次 · 射程 9.5 米"
+		Gun.DRAGON: return "三段灼烧 · %.1f 米 · 汽爆从第三层衰减" % (11.1 if rank==2 else 9.5)
 		Gun.PRISM: return "三色分光 · 光束可以穿透" if rank==2 else "折射 %d 道彩光 · 每道 67%% 威力" % (2+rank)
 		Gun.THUNDER: return "多一道回雷 · 贯穿两点之间的目标" if rank==2 else "落雷延迟 %.2f 秒 · 电网造成 68%% 伤害" % (0.28-0.05*rank)
 		Gun.SPIRE: return "末端碎冰横向绽放" if rank==2 else "依次刺出 %d 根冰棱 · 同一敌人只受一次伤" % (6+rank)
@@ -381,9 +382,8 @@ func partner(mod: int,except_slot := -1) -> int:
 
 func severed_by_sale(slot: int) -> String:
 	var lost := PackedStringArray()
-	for id in PARTNERS:
-		if not modules[id] or (id==Chip.SNOW and modules[Chip.LION]): continue
-		if partner(id)>=0 and partner(id,slot)<0:
+	for id in modules.size():
+		if modules[id] and _weapon_requirement(id).is_empty() and not _weapon_requirement(id,slot).is_empty():
 			lost.append(MODS[id][0])
 	return "、".join(lost)
 
@@ -393,19 +393,32 @@ func allowed(mod: int) -> bool:
 func requirement(mod: int) -> String:
 	if mod < 0 or mod >= MODS.size() or (LIMITS[mod] > 0 and modules[mod] >= LIMITS[mod]):
 		return "已达上限"
-	if PARTNERS.has(mod) and partner(mod)<0:
-		if mod==Chip.SNOW and modules[Chip.LION]: return ""
-		return "需装备适配武器"
 	if mod in [Chip.TOKEN,Chip.ABACUS] and final_wave:
 		return "终战后不再进店"
-	if mod==Chip.THREAD and not guns.any(func(g): return g.kind!=guns[0].kind):
+	if mod==Chip.ABACUS and last_supply:
+		return "终战收益无法消费"
+	return _weapon_requirement(mod)
+
+# Sale previews and acquisition must agree even for already capped upgrades.
+func _weapon_requirement(mod: int,except_slot := -1) -> String:
+	if mod==Chip.THREAD:
+		var first := -1
+		for i in guns.size():
+			if i==except_slot: continue
+			if first>=0 and first!=guns[i].kind: return ""
+			first = guns[i].kind
 		return "需装备两种不同武器"
-	if (mod == 5 or mod == 10) and not EXPLOSIVES.any(has_weapon):
-		return "需装备爆破武器"
-	if mod == 8 and not (has_weapon(Gun.FROST) or has_weapon(Gun.SPIRE) or has_weapon(Gun.HOOK,2) or modules[Chip.LION]):
-		return "需装备冰冻武器"
-	if mod == 9 and not (has_weapon(Gun.ARC) or has_weapon(Gun.THUNDER)):
+	if mod in [Chip.FUSION,Chip.REIGNITE]:
+		return "" if partner(Chip.COALS,except_slot)>=0 else "需装备爆破武器"
+	if mod==Chip.SHATTER:
+		return "" if modules[Chip.LION] or partner(Chip.SNOW,except_slot)>=0 else "需装备冰冻武器"
+	if mod==Chip.WING:
+		for i in guns.size():
+			if i!=except_slot and guns[i].kind in [Gun.ARC,Gun.THUNDER]: return ""
 		return "需装备雷电武器"
+	if PARTNERS.has(mod) and partner(mod,except_slot)<0:
+		if mod==Chip.SNOW and modules[Chip.LION]: return ""
+		return "需装备适配武器"
 	return ""
 
 func open_shop() -> void:
@@ -418,9 +431,12 @@ func open_shop() -> void:
 		offers.resize(GUN_SLOTS+1)
 		offers.fill(-1)
 		locked.resize(offers.size())
+	elif last_supply and offers[MOD_SLOT]==WEAPONS.size()+Chip.ABACUS:
+		# A held abacus can never produce spendable income from this point.
+		locked[MOD_SLOT] = false
 	_restock(first)
 
-func _restock(first := false) -> void:
+func _restock(ensure_pair := false) -> void:
 	# New rolls exclude the prior shelf, including locks. On the first visit teach
 	# merging, then occasionally bias one slot toward unfinished sets.
 	var bag := WEAPONS.keys()
@@ -429,7 +445,7 @@ func _restock(first := false) -> void:
 		bag.erase(offers[i])
 		if not locked[i]:
 			free.append(i)
-	if not free.is_empty() and (first or rng.randf() < 0.60):
+	if not free.is_empty() and (ensure_pair or rng.randf() < 0.60):
 		var pairs: Array[int] = []
 		for g in guns:
 			if g.rank < MAX_RANK and bag.has(g.kind) and not pairs.has(g.kind):
@@ -463,10 +479,17 @@ func can_reroll() -> bool:
 func reroll() -> bool:
 	if not can_reroll():
 		return false
+	# Rescue a completely unusable shelf, not a shelf just emptied by a
+	# purchase. Keep all locks, the normal price and the previous-shelf ban.
+	var rescue := guns.size()==CAPACITY
+	for i in GUN_SLOTS:
+		if offers[i]<0 or match_base(offers[i])>=0:
+			rescue = false
+			break
 	undo_state.clear()
 	coins -= reroll_cost
 	reroll_cost += 2
-	_restock()
+	_restock(rescue)
 	return true
 
 func price(id: int) -> int:

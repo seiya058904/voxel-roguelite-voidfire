@@ -582,8 +582,13 @@ func _run() -> void:
 	if not _check(app.ui.menu and app.replay==null and app.ui.zones.size()>=6,"title has clickable controls and normal input"):
 		_finish()
 		return
-	_check(app.ui.ICONS.size()==Build.WEAPONS.size() and app.ui.PARTS.size()==Build.MODS.size()
-			and app.ui.FOES.size()==World.Encounter.NAMES.size(),"catalog artwork loaded before title input")
+	_check(app.ui.illustrations.size()==3,"only starter portraits resident at title")
+	for i in Build.WEAPONS:
+		_check(ResourceLoader.exists(Build.icon_path(i)),"weapon art "+str(i))
+	for i in Build.MODS.size():
+		_check(ResourceLoader.exists("res://ui/mod%d.png"%i),"upgrade art "+str(i))
+	for i in World.Encounter.NAMES.size():
+		_check(ResourceLoader.exists("res://ui/foe%d.png"%i),"foe art "+str(i))
 	app.rng.seed = 41037
 	await _capture("title")
 	if app.ui.mute:

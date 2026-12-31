@@ -106,6 +106,7 @@ var rng := RandomNumberGenerator.new()
 var brush := Brush.new()
 var fire := Combustion.new()
 var batch := MultiMesh.new()
+var arrivals := MultiMesh.new()
 var missiles := MultiMesh.new()
 var shells := MultiMesh.new()
 var cutters := MultiMesh.new()
@@ -136,6 +137,9 @@ func _ready() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://art/pulse.gdshader")
 	_pool(batch, BoxMesh.new(), mat, MAX_CUBES)
+	var entry := ShaderMaterial.new()
+	entry.shader = preload("res://art/arrival.gdshader")
+	_pool(arrivals,_entry_shape(),entry,World.MAX_CROWD)
 	_pool(missiles,Ammunition.missile(),mat,MAX_IN_FLIGHT)
 	_pool(shells,Ammunition.slag(),mat,MAX_IN_FLIGHT)
 	_pool(cutters,Ammunition.saw(),mat,MAX_PULSES)
@@ -156,7 +160,7 @@ func _pool(pool: MultiMesh, mesh: Mesh, material: Material, capacity: int) -> vo
 	var node := MultiMeshInstance3D.new()
 	pool.transform_format = MultiMesh.TRANSFORM_3D
 	pool.use_colors = pool==batch or pool==glow
-	pool.use_custom_data = pool == glow
+	pool.use_custom_data = pool==glow or pool==arrivals
 	pool.mesh = mesh
 	pool.instance_count = capacity
 	pool.visible_instance_count = 0
@@ -165,6 +169,23 @@ func _pool(pool: MultiMesh, mesh: Mesh, material: Material, capacity: int) -> vo
 	node.multimesh = pool
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
+
+# The same twelve bevel-free boxes as _ring, with radius stored separately
+# from the constant width and height. One transform per arrival instead of 12.
+func _entry_shape() -> ArrayMesh:
+	var cube := BoxMesh.new().get_mesh_arrays()
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 12:
+		var axis := Basis(Vector3.UP,TAU*i/12)
+		for v in cube[Mesh.ARRAY_INDEX]:
+			var p: Vector3 = cube[Mesh.ARRAY_VERTEX][v]
+			var radial := axis.z+axis.x*(p.x*5.65/12)
+			surface.set_uv(Vector2(radial.x,radial.z))
+			surface.set_normal(axis*cube[Mesh.ARRAY_NORMAL][v])
+			surface.add_vertex(axis*Vector3(0,p.y*0.054,p.z*0.056))
+	surface.index()
+	return surface.commit()
 
 func _battery_mesh() -> ArrayMesh:
 	var body := Kit.new()
@@ -192,6 +213,7 @@ func reset() -> void:
 	pulses.clear()
 	disc_heads.clear()
 	batch.visible_instance_count = 0
+	arrivals.visible_instance_count = 0
 	missiles.visible_instance_count = 0
 	shells.visible_instance_count = 0
 	cutters.visible_instance_count = 0
@@ -352,7 +374,7 @@ func emit(key: String, a: Vector3, b: Vector3, power: float, rank := 0, boss := 
 			# Carry fragments along the finishing blow. The next colour is
 			# the destroyed chassis, not another generic orange explosion.
 			var kick := b*(2.81+0.21*mini(streak,6))
-			_spray(a,kick+Vector3.UP*0.85,38 if is_boss else 7,paint,true)
+			FoeFx.fracture(self,int(power),a,kick,paint,is_boss)
 			_spray(a,b*0.85,25 if is_boss else 6,HONEY)
 			if not is_boss and streak%3==0:
 				_pulse("chainbreak",a,b,0.285,minf(1.6,0.83+0.036*streak))
@@ -1013,6 +1035,7 @@ func draw_frame(w: World, dt: float, marker := Vector3.INF) -> void:
 	Device.held(self,w.arsenal.devices)
 	Boost.held(self,w)
 	Link.held(self,w)
+	var entering := 0
 	for e in w.enemies:
 		if e.kind>=World.Encounter.Kind.FOUNDRY:
 			Regents.held(self,w,e)
@@ -1023,7 +1046,15 @@ func draw_frame(w: World, dt: float, marker := Vector3.INF) -> void:
 		if e.conduct_until>w.elapsed or e.blade_until>w.elapsed:
 			Link.mark(self,e,w.elapsed)
 		if e.age < 0.48:
-			_ring(e.p + Vector3.UP * 0.041,World.RADIUS[e.kind]*(1.65-e.age),Color(0.98,0.06,0.26,0.4),0.056,12)
+			var radius: float = World.RADIUS[e.kind]*(1.65-e.age)
+			var at := e.p+Vector3.UP*0.041
+			if entering<World.MAX_CROWD:
+				arrivals.set_instance_transform(entering,Transform3D(Basis.IDENTITY,at))
+				arrivals.set_instance_custom_data(entering,Color(radius,0,0))
+				entering += 1
+			else:
+				_ring(at,radius,Color(0.98,0.06,0.26,0.4),0.056,12)
+	arrivals.visible_instance_count = entering
 	for i in range(pulses.size()-1,-1,-1):
 		var q := pulses[i]
 		# A slow frame should still present the leading edge of a new shot.

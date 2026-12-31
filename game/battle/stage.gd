@@ -79,12 +79,20 @@ func _ready() -> void:
 	plane.size = Vector2.ONE
 	plane.material = indicator
 	Warning.preheat(self,warning_bank,plane)
-	Weapon.warmup()
+	indicator.render_priority = 8
 	for i in World.Encounter.NAMES.size():
+		reserve[i] = []
+	# The first waves in all six districts draw from this common set.
+	# Preload just their immutable geometry and the three starting tools.
+	if preload("res://art/bakery.gd").packaged:
+		for id in 10: Foe.geometry(id)
+		for id in 3: Weapon._model(id)
+	# Share the two vertex programs without spawning the entire bestiary.
+	for i in [0,World.Encounter.Kind.FOUNDRY]:
 		var model := Foe.new(i)
 		model.visible = false
 		add_child(model)
-		reserve[i] = [model]
+		reserve[i].append(model)
 
 func quality(low: bool) -> void:
 	refresh_scene = true
@@ -116,12 +124,15 @@ func attach(sim: World, showroom := false) -> void:
 	market.sunset(-1,0.0,true)
 	for model in units.values():
 		model.queue_free()
-	for child in root.get_children():
-		child.queue_free()
+	# _guns retires sold or replaced mounts. Keep the assemblies of the
+	# ones we still own and reset just their motion for the new wave.
+	for mount in w.gear.guns:
+		if barrels.has(mount):
+			barrels[mount].carrier = Weapon.Traverse.new(mount.kind)
+	if not menu: Weapon.prepare(w.gear.guns)
 	units.clear()
 	for enemy in markers.keys():
 		Warning.retire(markers,enemy,warning_bank)
-	barrels.clear()
 	for mount in w.gear.guns:
 		mount.previous = mount.pos
 		mount.previous_aim = mount.aim
@@ -184,17 +195,22 @@ func _enemies(dt: float) -> void:
 		if t>=1.0:
 			fall.queue_free()
 			fall = null
+	var turn := 1.0-exp(-dt*17.0)
 	for e in w.enemies:
-		if not units.has(e):
-			var model := _take(e.kind)
-			model.rotation.y = _yaw(e)
+		var facing := _yaw(e)
+		var model: Foe = units.get(e)
+		if not model:
+			model = _take(e.kind)
+			model.heading = facing
 			units[e] = model
-		var model: Foe = units[e]
-		model.position = e.p + Vector3.UP*e.lift
-		model.rotation.y = lerp_angle(model.rotation.y,_yaw(e),1.0-exp(-dt*17.0))
+		else:
+			model.heading = lerp_angle(model.heading,facing,turn)
+		# Publish the full transform once. Avoid decomposing the scaled basis
+		# into Euler angles for every body on every simulation tick.
 		var rise := smoothstep(0.00,0.28,e.age)
 		var body_scale := 1.0 if World.Encounter.is_elite(e.kind) else 0.91
-		model.scale = Vector3.ONE * maxf(0.015,body_scale*rise)
+		var frame := Basis(Vector3.UP,model.heading).scaled(Vector3.ONE*maxf(0.015,body_scale*rise))
+		model.transform = Transform3D(frame,e.p+Vector3.UP*e.lift)
 		if World.Encounter.is_boss(e.kind):
 			rise = smoothstep(0.0,0.63,e.age)
 			model.scale = Vector3.ONE*maxf(0.015,rise)
@@ -227,7 +243,7 @@ func _enemies(dt: float) -> void:
 		var gesture := 0
 		if e.attack>=World.Encounter.Art.TONGS:
 			gesture = 1+(e.attack-World.Encounter.Art.TONGS)%4
-		model.pose(e.age,e.wind,e.flash,e.slam,e.tier,e.guard,e.frozen,change,gesture)
+		model.pose(e.age,e.wind,e.flash,e.slam,e.tier,e.guard,e.frozen,change,gesture,e.impulse,e.lift)
 		Warning.sync(self,markers,e,plane,warning_bank)
 
 func _guns(blend := 1.0, clock := -1.0) -> void:
@@ -235,6 +251,7 @@ func _guns(blend := 1.0, clock := -1.0) -> void:
 		if not w.gear.guns.has(g):
 			barrels[g].queue_free()
 			barrels.erase(g)
+	var to_local_frame := actor.basis.inverse()
 	for i in w.gear.guns.size():
 		var g := w.gear.guns[i]
 		if not barrels.has(g):
@@ -243,10 +260,10 @@ func _guns(blend := 1.0, clock := -1.0) -> void:
 		var gun: Weapon = barrels[g]
 		if not menu:
 			var shot := gun.carrier.present(gun,g,w.elapsed if clock<0 else clock,blend,i)
-			var offset := actor.basis.inverse()*(gun.position-actor.position)
+			var offset := to_local_frame*(gun.position-actor.position)
 			if shot:
-				gun.carrier.arm = actor.basis.inverse()*(g.release-actor.position)
-				panda.impulse(actor.basis.inverse()*-g.direction,0.45+2.97*gun.carrier.strength)
+				gun.carrier.arm = to_local_frame*(g.release-actor.position)
+				panda.impulse(to_local_frame*-g.direction,0.45+2.97*gun.carrier.strength)
 			panda.handles.feed(i,gun.carrier,offset)
 			if w.final_clock<0: inductor.pulse(gun,g)
 			continue
@@ -369,9 +386,14 @@ func update(dt: float) -> void:
 	if dt>0 and moved<2.5: step_time += moved*Panda.BEATS_PER_M
 	var target := atan2(w.facing.x,w.facing.z)
 	var turning := angle_difference(actor.rotation.y,target)
+	# Keep the same turn direction across the +/-pi seam on reversals.
+	if absf(turning)>3.09 and absf(pivot_angle)>0.12:
+		turning = signf(pivot_angle)*absf(turning)
 	pivot_angle = lerpf(pivot_angle,clampf(turning,-1.0,1.0)*run,1-exp(-dt*17))
 	# Bound the first turning frame without imposing a gameplay turn radius.
-	actor.rotation.y += clampf(turning*(1.0-exp(-dt*35.0)),-dt*31.4,dt*31.4)
+	var rotation_step := clampf(turning*(1.0-exp(-dt*35.0)),-dt*31.4,dt*31.4)
+	actor.rotation.y += rotation_step
+	panda.turn_delta = rotation_step
 	var to_gun := w.gear.guns[0].aim
 	var cue := angle_difference(target,atan2(to_gun.x,to_gun.z))
 	var blend := Engine.get_physics_interpolation_fraction() if dt>0 and w.final_clock<0 else 1.0

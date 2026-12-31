@@ -41,6 +41,7 @@ func slot_position(i: int) -> Vector2:
 
 func trade(key: String, index: int, kind: int, target: int, delta: int, rank := -1) -> void:
 	transaction_pending = true
+	page_epoch += 1
 	last_change = delta
 	last_trade = age
 	var at := Vector2(315+430*index,370)
@@ -101,7 +102,7 @@ func _trade_fx() -> void:
 			elif kind<GUN_COUNT:
 				_weapon(p,kind,lerpf(151,87,t))
 			else:
-				_icon(PARTS[kind-GUN_COUNT],p,lerpf(119,59,t))
+				_icon(_picture(1,kind-GUN_COUNT),p,lerpf(119,59,t))
 		else:
 			var m := (d-0.34)/0.38
 			var burst := 1.0-smoothstep(0.0,1.0,m)

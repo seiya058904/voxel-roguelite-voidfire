@@ -61,6 +61,11 @@ func _run() -> void:
 	check(u.menu and u.book,"enter does not leak")
 	await tap(KEY_Q)
 	check(absf(u.booth.turn)>0.12,"rotate")
+	u.booth.touch = true
+	app.notification(Main.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(not u.booth.touch and u.booth.inertial==0,"focus lost during drag")
+	await tap(KEY_HOME)
+	check(u.booth.turn==0 and u.booth.pitch==0,"reset angle")
 	await click("specimen",2)
 	await click("grade",2)
 	check(u.booth.identity==Vector3i(0,2,2),"3D rank III")

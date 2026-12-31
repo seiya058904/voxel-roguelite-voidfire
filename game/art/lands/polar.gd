@@ -10,10 +10,10 @@ const HEAT := Color("ff7823")
 const MAROON := Color("79253b")
 const DECK := Color("7c3f36")
 const SIGNAL := Color("f84836")
-var dials: Array[Node3D] = []
-var ships: Array[Node3D] = []
-var sails: Array[Node3D] = []
-var lamp_heat: Array[OmniLight3D] = []
+@export var dials: Array[Node3D] = []
+@export var ships: Array[Node3D] = []
+@export var sails: Array[Node3D] = []
+@export var lamp_heat: Array[OmniLight3D] = []
 
 func _schedule() -> void:
 	assembly.append(_summit)

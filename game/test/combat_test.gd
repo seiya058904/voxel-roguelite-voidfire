@@ -115,7 +115,16 @@ func _shop() -> void:
 		"two pairs form a top-rank weapon")
 	for i in Build.CAPACITY - 1:
 		_check(gear.buy(_offer(gear,Gun.RAIL)), "fill inventory")
-	var missing := _offer(gear,Gun.ROCKET)
+	# A full three-gun shelf must include an unowned kind against this
+	# two-kind rack. Exercise that actual offer without assuming a particular
+	# off-build weapon must appear within a fixed number of random rolls.
+	_check(gear.reroll(),"stock a complete shelf for a full rack")
+	var missing := -1
+	for i in Build.GUN_SLOTS:
+		if Build.WEAPONS.has(gear.offers[i]) and not gear.has_weapon(gear.offers[i]):
+			missing = i
+			break
+	_check(missing>=0,"real nonmatching offer on a full rack")
 	money = gear.coins
 	_check(not gear.buy(missing) and gear.coins == money
 		and gear.guns.size() == Build.CAPACITY, "full slots must not charge")

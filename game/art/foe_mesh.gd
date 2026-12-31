@@ -27,6 +27,15 @@ const INK_BLUE := Color("221735")
 const INDIGO := Color("39204e")
 const APRICOT := Color("ff9229")
 const LILAC := Color("f96dff")
+# Alpha is a finish selector in foe_enamel. The pass stays opaque.
+const CLOISONNE := Color("063944",0.36)
+const VERMILION := Color("dc233d",0.36)
+const MOONSTONE := Color("fff5df",0.36)
+const BURNISHED := Color("d67524",0.17)
+const GILDING := Color("ffcb55",0.17)
+const MULBERRY_INK := Color("5c1765",0.36)
+const PAPER := Color("a530d4",0.64)
+const SILK := Color("db1835",0.64)
 
 
 func build(kind: int) -> ArrayMesh:
@@ -58,80 +67,175 @@ func _box(x: float, y: float, z: float, w: float, h: float, d: float,
 	block(Vector3(x, y, z), Vector3(w, h, d), paint, cut, turn, minf(cut * 0.5, 0.018))
 
 
+# Stamp an octagonal relief, a tapered stud or a sheet into the same
+# surface as the chassis. Share each planar face's normal before indexing.
+func _wall(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	surface.set_normal((b-a).cross(d-a).normalized())
+	surface.add_vertex(a)
+	surface.add_vertex(c)
+	surface.add_vertex(b)
+	surface.add_vertex(a)
+	surface.add_vertex(d)
+	surface.add_vertex(c)
+
+
+func _press(at: Vector3, outline: PackedVector2Array, depth: float, paint: Color,
+		turn: Vector3, taper: float) -> void:
+	var frame := Basis.from_euler(turn)
+	var back := PackedVector3Array()
+	var front := PackedVector3Array()
+	for xy in outline:
+		var offset := frame.x*xy.x+frame.y*xy.y
+		back.append(at+offset-frame.z*depth*0.5)
+		front.append(at+offset*taper+frame.z*depth*0.5)
+	surface.set_color(paint)
+	for i in outline.size():
+		var j := (i+1)%outline.size()
+		_wall(back[i],back[j],front[j],front[i])
+	for side in [-1.0,1.0]:
+		var face := front if side>0.0 else back
+		surface.set_normal(frame.z*side)
+		for i in range(1,face.size()-1):
+			surface.add_vertex(face[0])
+			surface.add_vertex(face[i+1] if side>0 else face[i])
+			surface.add_vertex(face[i] if side>0 else face[i+1])
+
+
+func _relief(x: float, y: float, z: float, w: float, h: float, d: float,
+		paint: Color, cut := 0.022, turn := Vector3.ZERO) -> void:
+	var u := w*0.5
+	var v := h*0.5
+	var c := minf(cut,minf(u,v)*0.91)
+	_press(Vector3(x,y,z),PackedVector2Array([
+		Vector2(-u+c,-v),Vector2(u-c,-v),Vector2(u,-v+c),Vector2(u,v-c),
+		Vector2(u-c,v),Vector2(-u+c,v),Vector2(-u,v-c),Vector2(-u,-v+c)
+	]),d,paint,turn,0.878)
+
+
+func _stud(at: Vector3, radius: float, depth: float, paint: Color,
+		turn := Vector3.ZERO, sides := 8) -> void:
+	var edge := PackedVector2Array()
+	for i in sides:
+		edge.append(Vector2.from_angle((i+0.5)*TAU/sides)*radius)
+	_press(at,edge,depth,paint,turn,0.785)
+
+
+func _strut(a: Vector3,b: Vector3,width: float,paint: Color,thickness := -1.0) -> void:
+	var w := width*0.5
+	var h := w if thickness<0 else thickness*0.5
+	var tilt := Basis(Quaternion(Vector3.BACK,a.direction_to(b))).get_euler()
+	_press(a.lerp(b,0.5),PackedVector2Array([Vector2(-w,-h),Vector2(w,-h),
+		Vector2(w,h),Vector2(-w,h)]),a.distance_to(b),paint,tilt,0.79)
+
+
+func _key_loop(at: Vector3,frame: Basis,outer: float,inner: float,depth: float) -> void:
+	for i in 8:
+		var a := frame*Vector3(cos(i*PI/4),sin(i*PI/4),0)
+		var b := frame*Vector3(cos((i+1)*PI/4),sin((i+1)*PI/4),0)
+		var f := at+frame.z*depth*0.5
+		var r := at-frame.z*depth*0.5
+		surface.set_color(GILDING)
+		_wall(f+a*outer,f+b*outer,f+b*inner,f+a*inner)
+		_wall(r+b*outer,r+a*outer,r+a*inner,r+b*inner)
+		_wall(r+a*outer,r+b*outer,f+b*outer,f+a*outer)
+		surface.set_color(BURNISHED)
+		_wall(r+b*inner,r+a*inner,f+a*inner,f+b*inner)
+
+
 func _mouse() -> void:
 	_joint(0)
 	_box(0, 0.377, -0.113, 0.542, 0.362, 0.642, PLUM, 0.056)
-	_box(0, 0.381, -0.119, 0.552, 0.39, 0.098, Color("310f40"))
-	_box(0, 0.533, -0.112, 0.41, 0.119, 0.449, BERRY)
-	_box(0, 0.414, 0.263, 0.655, 0.406, 0.412, PLUM, 0.054)
-	_box(0, 0.572, 0.26, 0.532, 0.128, 0.381, BERRY)
-	_box(0, 0.39, 0.463, 0.608, 0.236, 0.065, BLACK)
-	_box(0, 0.323, 0.52, 0.543, 0.124, 0.128, IVORY)
-	_box(0, 0.393, 0.571, 0.119, 0.074, 0.078, BLACK, 0.014)
-	_box(0, 0.403, -0.427, 0.207, 0.181, 0.102, GUN)
-	_box(0, 0.612, -0.111, 0.143, 0.067, 0.32, BRASS, 0.017)
-	_box(0, 0.647, -0.104, 0.092, 0.057, 0.118, SUN, 0.012)
+	_relief(0, 0.381, -0.119, 0.552, 0.39, 0.098, Color("310f40"))
+	_relief(0, 0.533, -0.112, 0.41, 0.119, 0.449, BERRY)
+	_box(0, 0.414, 0.263, 0.655, 0.406, 0.412, MULBERRY_INK, 0.054)
+	_relief(0, 0.572, 0.26, 0.532, 0.128, 0.381, BERRY)
+	_relief(0, 0.39, 0.463, 0.608, 0.236, 0.065, BLACK)
+	_relief(0, 0.323, 0.52, 0.543, 0.124, 0.128, IVORY)
+	_relief(0, 0.393, 0.571, 0.119, 0.074, 0.078, BLACK, 0.014)
+	_relief(0, 0.403, -0.427, 0.207, 0.181, 0.102, GUN)
+	_relief(0, 0.612, -0.111, 0.143, 0.067, 0.32, BURNISHED, 0.017)
+	_relief(0, 0.647, -0.104, 0.092, 0.057, 0.118, GILDING, 0.012)
 	for s in [-1, 1]:
 		_joint(0)
-		_box(s * 0.085, 0.235, 0.528, 0.085, 0.128, 0.073, WHITE, 0.009)
-		_box(s * 0.208, 0.551, 0.483, 0.224, 0.066, 0.072, PLUM, 0.012, Vector3(0, 0, s * 0.23))
+		_relief(s * 0.085, 0.235, 0.528, 0.085, 0.128, 0.073, WHITE, 0.009)
+		_relief(s * 0.208, 0.551, 0.483, 0.224, 0.066, 0.072, PLUM, 0.012, Vector3(0, 0, s * 0.23))
 		_joint(0, 2.6)
-		_box(s * 0.191, 0.456, 0.496, 0.159, 0.122, 0.04, PINK, 0.009)
-		_box(s * 0.315, 0.452, 0.407, 0.039, 0.116, 0.098, PINK, 0.009)
+		_relief(s * 0.191, 0.456, 0.496, 0.159, 0.122, 0.04, PINK, 0.009)
+		_relief(s * 0.315, 0.452, 0.407, 0.039, 0.116, 0.098, PINK, 0.009)
 		_joint(4)
 		var angle := Vector3(-0.22, s * 0.12, -s * 0.50)
-		_box(s * 0.239, 0.638, 0.165, 0.143, 0.204, 0.134, PLUM, 0.02, angle)
-		_box(s * 0.322, 0.778, 0.14, 0.256, 0.341, 0.119, BERRY, 0.062, angle)
-		_box(s * 0.331, 0.788, 0.194, 0.173, 0.254, 0.064, Color("ff70b3"), 0.043, angle)
+		_relief(s * 0.239, 0.638, 0.165, 0.143, 0.204, 0.134, PLUM, 0.02, angle)
+		_relief(s * 0.322, 0.778, 0.14, 0.256, 0.341, 0.119, BERRY, 0.062, angle)
+		_relief(s * 0.331, 0.788, 0.194, 0.173, 0.254, 0.064, Color("ff70b3"), 0.043, angle)
+		_joint(0)
+		_stud(Vector3(s*0.278,0.407,-0.152),0.108,0.078,BURNISHED,Vector3(0,s*PI*0.5,0))
+		_relief(s*0.066,0.343,0.587,0.062,0.068,0.029,BONE)
+		_joint(5)
+		for n in 2:
+			_strut(Vector3(s*0.17,0.36,0.567),Vector3(s*(0.419+n*0.05),0.29+n*0.084,0.571),
+				0.024,GILDING)
 		for j in [-1, 1]:
 			_joint(1 if s == j else 2)
-			_box(s * 0.212, 0.177, j * 0.27, 0.139, 0.199, 0.132, BONE)
-			_box(s * 0.236, 0.072, j * 0.27 + 0.039, 0.158, 0.144, 0.197, IVORY)
+			_relief(s * 0.212, 0.177, j * 0.27, 0.139, 0.199, 0.132, BONE)
+			_relief(s * 0.236, 0.072, j * 0.27 + 0.039, 0.158, 0.144, 0.197, IVORY)
 	# Twin hollow bows on a metal spindle.
 	_joint(3)
 	var start := Vector3(0, 0.47, -0.36)
 	var shaft := Basis(Vector3.RIGHT, -0.70)
-	block(start + shaft.y * 0.16, Vector3(0.071, 0.35, 0.071), SUN, 0.01, shaft.get_euler())
+	block(start + shaft.y * 0.16, Vector3(0.071, 0.35, 0.071), GILDING, 0.01, shaft.get_euler())
 	for s in [-1, 1]:
 		var centre: Vector3 = start + shaft.y * 0.361 + Vector3.RIGHT * (s * 0.105)
-		for i in 8:
-			var bow := shaft * Basis(Vector3.BACK, i * TAU / 8.0)
-			block(centre + bow.y * 0.088, Vector3(0.097,0.056,0.075), SUN, 0.006, bow.get_euler(), 0.004)
+		_key_loop(centre,shaft,0.118,0.058,0.076)
+	# The cut crystal remains visible above the visor at the high game angle.
+	_joint(0)
+	_stud(Vector3(0,0.662,0.287),0.092,0.107,BURNISHED,TOP)
+	_joint(6,1.46)
+	_stud(Vector3(0,0.742,0.287),0.068,0.107,PINK,Vector3(PI*0.5,0,0),5)
+	_stud(Vector3(0,0.835,0.287),0.069,0.085,LILAC,TOP,5)
 
 
 func _steamer() -> void:
 	_joint(10)
-	_box(0, 0.521, 0, 0.988, 0.458, 0.86, WINE, 0.094)
+	_box(0, 0.521, 0, 0.988, 0.458, 0.86, VERMILION, 0.094)
 	_box(0, 0.38, 0, 0.89, 0.166, 0.826, LACQUER, 0.043)
-	_box(0, 0.3, 0, 0.775, 0.083, 0.741, BRASS)
-	_box(0, 0.735, 0, 1.007, 0.099, 0.843, BRASS)
-	_box(0, 0.532, 0.415, 0.856, 0.421, 0.128, LACQUER, 0.039)
-	_box(0, 0.56, 0.471, 0.723, 0.244, 0.053, WINE)
-	_box(0, 0.42, 0.479, 0.658, 0.11, 0.042, BLACK, 0.01)
+	_relief(0, 0.3, 0, 0.775, 0.083, 0.741, BURNISHED)
+	_relief(0, 0.735, 0, 1.007, 0.099, 0.843, BURNISHED)
+	_relief(0, 0.532, 0.415, 0.856, 0.421, 0.128, LACQUER, 0.039)
+	_relief(0, 0.56, 0.471, 0.723, 0.244, 0.053, WINE)
+	_relief(0, 0.42, 0.479, 0.658, 0.11, 0.042, BLACK, 0.01)
 	for i in 4:
-		_box(-0.209 + 0.14 * i, 0.42, 0.505, 0.117, 0.078, 0.053, IVORY, 0.008)
+		_relief(-0.209 + 0.14 * i, 0.42, 0.505, 0.117, 0.078, 0.053, IVORY, 0.008)
 	for s in [-1, 1]:
 		_joint(10)
-		_box(s * 0.48, 0.574, -0.044, 0.146, 0.214, 0.34, LACQUER)
-		_box(s * 0.509, 0.587, -0.044, 0.102, 0.099, 0.195, BRASS)
+		_relief(s * 0.48, 0.574, -0.044, 0.146, 0.214, 0.34, LACQUER)
+		_relief(s * 0.509, 0.587, -0.044, 0.102, 0.099, 0.195, BURNISHED)
+		# Pair of brass travel stops slide independently of the rice dome.
+		_joint(14)
+		_strut(Vector3(s*0.502,0.575,0),Vector3(s*0.599,0.835,0),0.084,BURNISHED)
+		_stud(Vector3(s*0.586,0.759,0),0.132,0.098,GILDING,Vector3(0,s*PI/2,0))
+		_relief(s*0.24,0.693,0.508,0.308,0.061,0.087,GILDING,0.012,Vector3(0,0,s*0.17))
 		_joint(10, 2.4)
-		_box(s * 0.189, 0.592, 0.508, 0.217, 0.124, 0.054, HOT, 0.012, Vector3(0, 0, s * 0.13))
+		_relief(s * 0.189, 0.592, 0.508, 0.217, 0.124, 0.054, HOT, 0.012, Vector3(0, 0, s * 0.13))
 		_joint(11 if s > 0 else 12)
-		_box(s * 0.277, 0.23, 0, 0.146, 0.29, 0.143, GUN)
+		_relief(s * 0.277, 0.23, 0, 0.146, 0.29, 0.143, GUN)
 		_box(s * 0.28, 0.086, 0.024, 0.232, 0.172, 0.294, LACQUER)
-		_box(s * 0.28, 0.042, 0.043, 0.246, 0.082, 0.309, WINE)
+		_relief(s * 0.28, 0.042, 0.043, 0.246, 0.082, 0.309, WINE)
 	_joint(10, 1.85)
 	wheel(Vector3(0, 0.789, 0), 0.407, 0.185, HOT, TOP, 12)
 	_joint(13)
-	_box(0, 0.787, 0, 1.121, 0.198, 0.965, IVORY, 0.052)
+	_box(0, 0.787, 0, 1.121, 0.198, 0.965, MOONSTONE, 0.052)
 	for s in [-1,1]:
-		_box(s*0.48,0.861,-0.023,0.119,0.092,0.201,BRASS)
+		_relief(s*0.48,0.861,-0.023,0.119,0.092,0.201,BURNISHED)
 	_box(0, 0.916, 0, 0.897, 0.165, 0.762, WHITE, 0.049)
-	_box(0, 1.003, 0, 0.661, 0.127, 0.614, IVORY)
+	_relief(0, 1.003, 0, 0.661, 0.127, 0.614, IVORY)
 	for i in 8:
 		var a := i * TAU / 8.0
-		_box(sin(a) * 0.22, 1.041, cos(a) * 0.22, 0.138, 0.139, 0.286,
-			WHITE, 0.031, Vector3(0.324, a, 0))
+		_relief(sin(a)*0.246,1.045,cos(a)*0.246,0.17,0.142,0.295,
+			WHITE,0.041,Vector3(0.374,a,0))
+		if i%2==1:
+			_relief(sin(a)*0.451,0.897,cos(a)*0.451,0.176,0.058,0.18,
+				Color("233c35",0.64),0.018,Vector3(0.535,a,0))
+	_joint(15)
 	for i in 5:
 		var a := i * TAU / 5.0
 		_box(sin(a) * 0.121, 1.14, cos(a) * 0.121, 0.117, 0.121, 0.181,
@@ -154,9 +258,13 @@ func _saucer() -> void:
 		var rot := Vector3(0, a, 0)
 		_joint(21)
 		_box(sin(a) * 0.516, 1.13, cos(a) * 0.516, 0.262, 0.162, 0.182, RIM, 0.019, rot)
+		if i%2:
+			_joint(24)
+			_relief(sin(a)*0.48,1.257,cos(a)*0.48,0.176,0.079,0.228,BURNISHED,0.028,
+				Vector3(0.31,a,0))
 		if i % 2 == 0:
 			_joint(21, 2.3)
-			_box(sin(a) * 0.546, 1.143, cos(a) * 0.546, 0.112, 0.151, 0.169, PINK, 0.011, rot)
+			_relief(sin(a) * 0.546, 1.143, cos(a) * 0.546, 0.112, 0.151, 0.169, PINK, 0.011, rot)
 	_joint(22, 1.9)
 	wheel(Vector3(0, 1.339, 0), 0.253, 0.243, PINK, TOP)
 	_joint(22)
@@ -166,14 +274,22 @@ func _saucer() -> void:
 	wheel(Vector3(0, 1.495, 0), 0.089, 0.054, HOT, TOP)
 	for s in [-1,1]:
 		_joint(22)
-		_box(s*0.251,1.426,0,0.073,0.289,0.104,BRASS,0.014,Vector3(0,0,-s*0.56))
+		_relief(s*0.251,1.426,0,0.073,0.289,0.104,BURNISHED,0.014,Vector3(0,0,-s*0.56))
 		_joint(22,1.43)
-		_box(s*0.321,1.549,0,0.102,0.102,0.104,PINK,0.019)
+		_relief(s*0.321,1.549,0,0.102,0.102,0.104,PINK,0.019)
 	_joint(23)
 	_box(0, 0.927, 0.306, 0.284, 0.196, 0.306, PLUM, 0.037)
-	_box(0, 0.925, 0.462, 0.245, 0.166, 0.113, BLACK)
-	_joint(23, 3.4)
-	_box(0, 0.925, 0.531, 0.176, 0.087, 0.057, PINK, 0.009)
+	_relief(0, 0.925, 0.462, 0.245, 0.166, 0.113, BLACK)
+	_joint(25)
+	_stud(Vector3(0,0.931,0.543),0.119,0.123,GILDING)
+	_joint(25,2.04)
+	_stud(Vector3(0,0.931,0.618),0.083,0.046,PINK)
+	_joint(22)
+	for s in [-1,1]:
+		_relief(s*0.115,1.389,0.226,0.199,0.13,0.102,BLACK,0.028,Vector3(0,0,s*0.31))
+		_joint(22,1.91)
+		_relief(s*0.109,1.385,0.279,0.133,0.062,0.067,HOT,0.016,Vector3(0,0,s*0.28))
+		_joint(22)
 
 
 func _lion() -> void:
@@ -335,181 +451,263 @@ func _lion_jaw() -> void:
 func _hare() -> void:
 	_joint(40)
 	_box(0,0.422,0.02,0.502,0.419,0.71,IVORY,0.08)
-	_box(0,0.55,0.264,0.63,0.433,0.51,WHITE,0.072)
-	_box(0,0.548,0.498,0.545,0.25,0.09,WINE,0.075)
+	_box(0,0.55,0.264,0.63,0.433,0.51,MOONSTONE,0.072)
+	_relief(0,0.715,0.437,0.164,0.171,0.157,VERMILION,0.027,Vector3(0,0,PI/4))
+	_relief(0,0.548,0.498,0.545,0.25,0.09,WINE,0.075)
 	_box(0,0.43,-0.39,0.222,0.225,0.16,APRICOT,0.044)
-	_box(0,0.49,0.546,0.076,0.092,0.068,SCARLET,0.022)
+	_relief(0,0.49,0.546,0.076,0.092,0.068,SCARLET,0.022)
 	for s in [-1,1]:
 		_joint(40,2.6)
-		_box(s*0.15,0.577,0.56,0.137,0.082,0.04,HOT,0.012,Vector3(0,0,s*0.21))
+		_relief(s*0.15,0.577,0.56,0.137,0.082,0.04,HOT,0.012,Vector3(0,0,s*0.21))
 		_joint(40)
-		_box(s*0.286,0.338,0.29,0.16,0.142,0.273,SUN)
+		_relief(s*0.193,0.668,0.534,0.236,0.052,0.08,BURNISHED,0.012,Vector3(0,0,s*0.255))
+		_stud(Vector3(s*0.303,0.60,0.18),0.099,0.095,VERMILION,Vector3(0,s*PI/2,0))
+		_joint(44 if s>0 else 45)
+		_strut(Vector3(s*0.282,0.417,0.141),Vector3(s*0.326,0.269,0.35),0.121,VERMILION)
+		_relief(s*0.315,0.307,0.36,0.175,0.164,0.192,GILDING)
+		_relief(s*0.323,0.284,0.452,0.105,0.114,0.074,MOONSTONE)
+		_joint(40)
 		wheel(Vector3(s*0.362,0.51,-0.17),0.146,0.381,INDIGO)
-		wheel(Vector3(s*0.362,0.51,-0.22),0.156,0.137,SUN)
+		wheel(Vector3(s*0.362,0.51,-0.22),0.156,0.137,GILDING)
 		_joint(40,2.3)
 		wheel(Vector3(s*0.362,0.51,-0.368),0.092,0.101,EMBER)
 		_joint(43,1.34)
-		_box(s*0.362,0.51,-0.486,0.124,0.122,0.221,APRICOT,0.029)
-		_joint(41)
+		_relief(s*0.362,0.51,-0.486,0.124,0.122,0.221,APRICOT,0.029)
+		_joint(41 if s>0 else 46)
 		var rake := Vector3(-0.78,0,-s*0.32)
 		_box(s*0.225,0.929,-0.067,0.216,0.857,0.191,IVORY,0.072,rake)
-		_box(s*0.229,1.008,0.013,0.116,0.67,0.073,LACQUER,0.043,rake)
-		_box(s*0.308,1.188,-0.32,0.202,0.17,0.193,APRICOT,0.039,rake)
+		_relief(s*0.229,1.008,0.013,0.116,0.67,0.073,LACQUER,0.043,rake)
+		_box(s*0.308,1.188,-0.32,0.202,0.17,0.193,GILDING,0.039,rake)
 		_joint(42)
 		wheel(Vector3(s*0.276,0.281,-0.124),0.196,0.153,WINE,SIDE)
-		wheel(Vector3(s*0.346,0.281,-0.124),0.126,0.075,SUN,SIDE)
+		wheel(Vector3(s*0.346,0.281,-0.124),0.126,0.075,GILDING,SIDE)
 		_box(s*0.237,0.148,-0.22,0.184,0.282,0.249,LACQUER)
 		_box(s*0.237,0.095,-0.157,0.234,0.19,0.39,IVORY,0.034)
 
 
 func _lantern() -> void:
-	_joint(50,1.6)
-	wheel(Vector3(0,0.865,0),0.486,0.61,EMBER,TOP,12)
+	# Bulging silk shell with a hot belly and a shaded upper shoulder.
+	_joint(50,1.06)
+	_stud(Vector3(0,1.039,0),0.532,0.313,Color("ed3524",0.64),TOP,12)
+	_joint(50,1.54)
+	_stud(Vector3(0,0.737,0),0.534,0.362,Color("ff7119",0.64),Vector3(PI/2,0,0),12)
 	_joint(50)
 	for i in 8:
-		var a := i*TAU/8.0
-		_box(sin(a)*0.46,0.865,cos(a)*0.46,0.087,0.64,0.092,LACQUER,0.019,Vector3(0,a,0))
+		var a := (i+0.5)*TAU/8.0
+		var axis := Vector3(sin(a),0,cos(a))
+		var rim := axis*0.518+Vector3.UP*0.894
+		_strut(axis*0.398+Vector3.UP*0.536,rim,0.064,SILK)
+		_strut(rim,axis*0.394+Vector3.UP*1.191,0.069,SILK)
 	wheel(Vector3(0,1.199,0),0.417,0.139,WINE,TOP)
-	wheel(Vector3(0,1.297,0),0.327,0.087,SUN,TOP)
+	wheel(Vector3(0,1.297,0),0.327,0.087,GILDING,TOP)
 	wheel(Vector3(0,0.511,0),0.397,0.112,WINE,TOP)
-	wheel(Vector3(0,0.436,0),0.291,0.091,SUN,TOP)
-	_box(0,0.84,0.488,0.695,0.283,0.099,WINE,0.071)
-	_box(0,1.113,0.453,0.169,0.193,0.074,SUN,0.021,Vector3(0,0,PI/4))
+	wheel(Vector3(0,0.436,0),0.291,0.091,GILDING,TOP)
+	_relief(0,0.84,0.488,0.695,0.283,0.099,WINE,0.071)
+	_stud(Vector3(0,1.075,0.461),0.104,0.081,GILDING)
+	_stud(Vector3(0,1.075,0.512),0.059,0.043,VERMILION)
+	_stud(Vector3(0,1.349,0),0.186,0.094,GUN,TOP)
+	for s in [-1,1]:
+		_relief(s*0.108,1.045,0.486,0.18,0.081,0.058,GILDING,0.039,Vector3(0,0,-s*0.22))
 	for s in [-1,1]:
 		_joint(50,2.4)
-		_box(s*0.172,0.865,0.549,0.227,0.093,0.046,SUN,0.015,Vector3(0,0,s*0.22))
+		_relief(s*0.172,0.865,0.549,0.227,0.093,0.046,GILDING,0.015,Vector3(0,0,s*0.22))
 		_joint(51)
-		_box(s*0.088,0.251,0,0.107,0.317,0.113,LACQUER)
-		_box(s*0.088,0.103,0,0.123,0.066,0.137,APRICOT)
+		_relief(s*0.088,0.251,0,0.107,0.317,0.113,LACQUER)
+		_relief(s*0.088,0.103,0,0.123,0.066,0.137,APRICOT)
 	_joint(52)
-	_box(0.033,1.406,0,0.095,0.24,0.104,BLACK,0.014,Vector3(0,0,-0.53))
+	_strut(Vector3(0,1.364,0),Vector3(0.055,1.529,0),0.085,BLACK)
+	_strut(Vector3(0.051,1.513,0),Vector3(0.21,1.567,0),0.077,BURNISHED)
 	_joint(52,2.5)
-	_box(0.104,1.551,0,0.152,0.171,0.139,APRICOT,0.018,Vector3(0,0,0.59))
+	_relief(0.213,1.569,0,0.126,0.139,0.131,APRICOT,0.018,Vector3(0,0,0.59))
+	_joint(53,1.93)
+	for i in 5:
+		var ray := Vector3(cos(i*TAU/5),sin(i*TAU/5),0)
+		var tip := Vector3(0.213,1.569,0)
+		_strut(tip+ray*0.104,tip+ray*0.19,0.029,GILDING)
 
 
 func _fish() -> void:
 	_joint(60)
-	_box(0,0.899,0,0.57,0.506,0.897,LACQUER,0.101)
+	_box(0,0.899,0,0.57,0.506,0.897,VERMILION,0.101)
 	_box(0,1.089,-0.011,0.474,0.211,0.667,APRICOT,0.074)
 	_box(0,0.923,0.346,0.649,0.369,0.375,IVORY,0.082)
-	_box(0,0.906,0.524,0.413,0.286,0.096,WINE,0.065)
-	_joint(60,2.25)
-	wheel(Vector3(0,0.909,0.571),0.104,0.052,HOT)
+	_relief(0,0.906,0.524,0.413,0.286,0.096,WINE,0.065)
+	_joint(64)
+	_stud(Vector3(0,0.909,0.586),0.138,0.092,GILDING)
+	_joint(64,2.25)
+	_stud(Vector3(0,0.909,0.63),0.087,0.057,HOT)
+	for s in [-1,1]:
+		_joint(65 if s>0 else 66)
+		_strut(Vector3(s*0.112,0.895,0.591),Vector3(s*0.255,0.802,0.667),0.033,GILDING)
+		_strut(Vector3(s*0.255,0.802,0.667),Vector3(s*0.389,0.851,0.605),0.027,BURNISHED)
 	for i in 3:
 		_joint(60)
-		_box(0,1.15+(2-i)*0.039,-0.276+i*0.153,0.1,0.291,0.115,SCARLET,0.016,Vector3(-0.59,0,0))
+		_relief(0,1.15+(2-i)*0.039,-0.276+i*0.153,0.1,0.291,0.115,SCARLET,0.016,Vector3(-0.59,0,0))
 	for s in [-1,1]:
 		_joint(60)
 		wheel(Vector3(s*0.292,0.973,0.311),0.166,0.168,WINE,SIDE)
 		_joint(60,2.1)
-		wheel(Vector3(s*0.385,0.973,0.311),0.091,0.038,SUN,SIDE)
+		wheel(Vector3(s*0.385,0.973,0.311),0.091,0.038,GILDING,SIDE)
+		_joint(60)
+		for i in 3:
+			_relief(s*0.273,0.916,0.13-0.14*i,0.091,0.251,0.156,
+				MOONSTONE if i==0 else (GILDING if i==1 else VERMILION),0.04,Vector3(-0.489,0,0))
 		_joint(61)
 		_box(s*0.124,0.9,-0.5,0.211,0.252,0.389,WINE,0.02,Vector3(0,-s*0.66,0))
 		_box(s*0.259,0.94,-0.694,0.23,0.168,0.314,APRICOT,0.041,Vector3(0,-s*0.58,0))
+		_relief(s*0.353,0.927,-0.774,0.089,0.243,0.256,MOONSTONE,0.037,Vector3(-0.24,-s*0.64,0))
 		_joint(62 if s == 1 else 63)
-		_box(s*0.411,0.901,-0.071,0.488,0.112,0.298,EMBER,0.031,Vector3(0,s*0.51,0))
-		_box(s*0.59,0.914,-0.21,0.273,0.092,0.127,IVORY,0.024,Vector3(0,s*0.51,0))
-		_box(s*0.524,0.965,-0.089,0.306,0.081,0.116,SUN,0.017,Vector3(0,s*0.51,0))
+		_relief(s*0.411,0.901,-0.071,0.488,0.112,0.298,EMBER,0.031,Vector3(0,s*0.51,0))
+		_relief(s*0.59,0.914,-0.21,0.273,0.092,0.127,IVORY,0.024,Vector3(0,s*0.51,0))
+		_relief(s*0.524,0.965,-0.089,0.306,0.081,0.116,GILDING,0.017,Vector3(0,s*0.51,0))
 
 
 func _parasol() -> void:
 	_joint(70)
-	_box(0,0.535,0,0.095,0.964,0.103,BRASS)
-	_box(0.116,0.068,0,0.318,0.117,0.13,SUN)
+	_relief(0,0.535,0,0.095,0.964,0.103,BURNISHED)
+	_strut(Vector3(0,0.84,0),Vector3(0,1.348,0),0.074,GILDING)
+	_relief(0.116,0.068,0,0.318,0.117,0.13,GILDING)
 	_box(0,0.752,0,0.525,0.376,0.54,INDIGO,0.102)
 	wheel(Vector3(0,0.761,0.274),0.173,0.127,BLACK)
-	_joint(70,2.72)
-	wheel(Vector3(0,0.767,0.348),0.119,0.045,LILAC)
+	_joint(73)
+	_stud(Vector3(0,0.767,0.339),0.142,0.093,GILDING)
+	_joint(73,2.24)
+	_stud(Vector3(0,0.767,0.39),0.094,0.054,LILAC)
 	_joint(71)
-	wheel(Vector3(0,1.06,0),0.683,0.118,VIOLET,TOP,12)
-	wheel(Vector3(0,1.171,0),0.49,0.138,INDIGO,TOP,12)
-	wheel(Vector3(0,1.272,0),0.251,0.108,BERRY,TOP)
-	wheel(Vector3(0,1.371,0),0.096,0.14,SUN,TOP)
+	# Fold each paper gore toward a valley. The underside and hem close
+	# against the same edge so the paper reads at low inspection angles.
+	var apex := Vector3(0,1.348,0)
+	var hem := Vector3.DOWN*0.047
+	for i in 16:
+		var a := TAU*i/16
+		var b := TAU*(i+1)/16
+		var edge := Vector3(sin(a),0,cos(a))*(0.637 if i%2 else 0.732)
+		var next := Vector3(sin(b),0,cos(b))*(0.732 if i%2 else 0.637)
+		edge.y = 0.963 if i%2 else 1.05
+		next.y = 1.05 if i%2 else 0.963
+		surface.set_color(PAPER if i%4<2 else Color("511e85",0.64))
+		_tri(apex,edge,next)
+		surface.set_color(INDIGO)
+		_tri(apex+hem,next+hem,edge+hem)
+		surface.set_color(MOONSTONE)
+		_wall(edge,edge+hem,next+hem,next)
+		if not i%2:
+			_strut(apex,edge,0.046,BURNISHED)
+	_stud(Vector3(0,1.289,0),0.223,0.134,MULBERRY_INK,TOP)
+	wheel(Vector3(0,1.371,0),0.096,0.14,GILDING,TOP)
 	for i in 8:
 		var a := i*TAU/8
 		_joint(71)
-		_box(sin(a)*0.403,1.16,cos(a)*0.403,0.048,0.065,0.615,BRASS,0.008,Vector3(0.36,a,0))
-		_box(sin(a)*0.654,1.022,cos(a)*0.654,0.286,0.106,0.094,IVORY,0.012,Vector3(0,a,0))
+		_relief(sin(a)*0.713,1.028,cos(a)*0.713,0.126,0.105,0.134,GILDING,0.012,Vector3(0,a,0))
 		if i%2:
 			_joint(72)
-			_box(sin(a)*0.65,0.862,cos(a)*0.65,0.101,0.299,0.088,PINK)
-			_box(sin(a)*0.65,0.703,cos(a)*0.65,0.123,0.092,0.118,SUN,0.019)
+			_relief(sin(a)*0.713,0.863,cos(a)*0.713,0.093,0.299,0.087,SILK)
+			_relief(sin(a)*0.713,0.703,cos(a)*0.713,0.123,0.092,0.118,GILDING,0.019)
+			_relief(sin(a)*0.713,0.615,cos(a)*0.713,0.157,0.13,0.126,PINK,0.045,Vector3(0,a,0))
 		else:
-			_box(sin(a)*0.352,1.246,cos(a)*0.352,0.14,0.062,0.143,IVORY,0.025,Vector3(0,a+PI/4,0))
+			_relief(sin(a)*0.358,1.214,cos(a)*0.358,0.14,0.062,0.143,IVORY,0.025,Vector3(0,a+PI/4,0))
 
 
 func _censer() -> void:
 	_joint(80)
-	_box(0,0.619,0,1.035,0.66,0.92,PATINA,0.113)
-	_box(0,0.42,0,1.064,0.134,0.95,BRASS)
-	_box(0,0.922,0,1.19,0.14,1.071,SUN)
-	_box(0,0.664,0.468,0.794,0.276,0.13,INK_BLUE,0.058)
+	_box(0,0.619,0,1.035,0.66,0.92,CLOISONNE,0.113)
+	_relief(0,0.42,0,1.064,0.134,0.95,BURNISHED)
+	_relief(0,0.922,0,1.19,0.14,1.071,GILDING)
+	_relief(0,0.664,0.468,0.794,0.276,0.13,INK_BLUE,0.058)
 	for s in [-1,1]:
 		_joint(80,2.11)
-		_box(s*0.204,0.679,0.538,0.22,0.119,0.058,APRICOT,0.015)
+		_relief(s*0.204,0.679,0.538,0.22,0.119,0.058,APRICOT,0.015)
 		_joint(80)
-		_box(s*0.625,0.761,0.017,0.128,0.471,0.406,MINT,0.041)
-		_box(s*0.625,1.036,0.017,0.131,0.127,0.43,BRASS)
+		_relief(s*0.455,0.667,0.451,0.119,0.402,0.141,BURNISHED,0.034)
+		_relief(s*0.329,0.809,0.523,0.223,0.078,0.092,GILDING,0.022,Vector3(0,0,s*0.21))
+		_stud(Vector3(s*0.56,0.751,0),0.168,0.22,MINT,Vector3(0,s*PI/2,0))
+		_joint(84 if s>0 else 85)
+		_key_loop(Vector3(s*0.649,0.909,0),Basis(Vector3.UP,PI/2),0.245,0.137,0.126)
+		_relief(s*0.657,1.135,0,0.164,0.149,0.185,CLOISONNE,0.024)
 		for l in [-1,1]:
 			_joint(81 if l == s else 82)
 			_box(0.377*s,0.203,0.31*l,0.23,0.346,0.229,PATINA)
-			_box(0.377*s,0.078,0.31*l,0.267,0.148,0.263,SUN)
-	_joint(80,2.17)
-	wheel(Vector3(0,1.074,0),0.419,0.21,LILAC,TOP)
+			_relief(0.377*s,0.078,0.31*l,0.267,0.148,0.263,GILDING)
+	# The cage telescopes from inside the brass collar into the moving lid.
+	_joint(86,0.95)
+	_stud(Vector3(0,1.027,0),0.375,0.12,Color("cd59fb"),TOP,12)
+	_joint(86)
+	for i in 8:
+		var axis := Vector3(sin(i*TAU/8),0,cos(i*TAU/8))
+		_strut(axis*0.382+Vector3.UP*0.967,axis*0.326+Vector3.UP*1.087,0.056,GILDING)
 	_joint(83)
 	_box(0,1.073,0,0.891,0.189,0.83,MINT,0.088)
-	_box(0,1.204,0,0.391,0.22,0.382,PATINA,0.043)
-	_box(0,1.319,0,0.154,0.181,0.189,SUN,0.022,Vector3(0,0,PI/4))
-	for s in [-1,1]:
-		_box(s*0.321,1.179,0.107,0.082,0.174,0.213,BRASS)
-		_box(s*0.321,1.223,0.107,0.103,0.146,0.144,APRICOT)
+	_stud(Vector3(0,1.213,0),0.26,0.173,CLOISONNE,TOP)
+	_key_loop(Vector3(0,1.415,0),Basis.IDENTITY,0.175,0.083,0.153)
+	for i in 4:
+		var rot := Basis(Vector3.UP,PI*0.5*i)
+		_stud(Vector3.UP*1.169+rot.z*0.321,0.102,0.087,BURNISHED,TOP)
+		_joint(83,1.8)
+		_stud(Vector3.UP*1.212+rot.z*0.321,0.051,0.049,LILAC,TOP)
+		_joint(83)
 
 
 func _crab() -> void:
 	_joint(90)
 	_box(0,0.451,0,1.041,0.465,0.81,WINE,0.078)
-	_box(0,0.67,-0.074,0.892,0.136,0.662,LACQUER,0.058)
-	_box(0,0.736,-0.134,0.54,0.081,0.423,SCARLET)
+	_relief(0,0.67,-0.074,0.892,0.136,0.662,LACQUER,0.058)
+	_relief(0,0.736,-0.134,0.54,0.081,0.423,SCARLET)
+	_relief(0,0.483,0.402,0.516,0.222,0.117,BLACK,0.047)
+	for i in 5:
+		_relief((i-2)*0.084,0.492,0.469,0.061,0.135,0.037,GILDING,0.019)
 	for s in [-1,1]:
 		_joint(90)
-		_box(s*0.246,0.722,0.236,0.161,0.361,0.148,GUN)
+		_relief(s*0.193,0.77,-0.159,0.398,0.082,0.088,GILDING,0.028,Vector3(0,-s*0.51,0))
+		_joint(97)
+		_relief(s*0.246,0.722,0.236,0.161,0.361,0.148,GUN)
 		wheel(Vector3(s*0.237,0.86,0.267),0.156,0.217,BLACK)
-		_joint(90,2.29)
-		wheel(Vector3(s*0.237,0.867,0.385),0.091,0.061,SUN)
+		_joint(97,2.29)
+		wheel(Vector3(s*0.237,0.867,0.385),0.091,0.061,GILDING)
 		for j in 3:
 			_joint(91 if (j+s)%2 == 0 else 92)
-			_box(s*0.591,0.228,-0.34+0.242*j,0.119,0.502,0.165,APRICOT,0.036,Vector3(0,0,s*0.57))
+			_relief(s*0.591,0.228,-0.34+0.242*j,0.119,0.502,0.165,APRICOT,0.036,Vector3(0,0,s*0.57))
 		_joint(93 if s == 1 else 94)
 		_box(s*0.587,0.562,0.387,0.499,0.164,0.217,GUN)
-		_box(s*0.793,0.508,0.537,0.376,0.38,0.373,SCARLET,0.077)
-		_box(s*0.793,0.692,0.528,0.247,0.087,0.151,SUN,0.036)
-		_box(s*0.793,0.733,0.528,0.127,0.063,0.109,WINE,0.018)
+		_box(s*0.793,0.508,0.537,0.376,0.38,0.373,VERMILION,0.077)
+		_relief(s*0.793,0.692,0.528,0.247,0.087,0.151,GILDING,0.036)
+		_relief(s*0.793,0.733,0.528,0.127,0.063,0.109,WINE,0.018)
 		_box(s*0.882,0.518,0.748,0.162,0.233,0.346,LACQUER,0.03,Vector3(0,s*0.145,0))
-		_box(s*0.691,0.512,0.727,0.129,0.189,0.213,IVORY,0.016,Vector3(0,-s*0.118,0))
+		_joint(95 if s>0 else 96)
+		_relief(s*0.671,0.512,0.745,0.129,0.209,0.347,MOONSTONE,0.016,Vector3(0,-s*0.118,0))
+		for i in 3:
+			_relief(s*0.737,0.512,0.703+0.067*i,0.068,0.137,0.053,BURNISHED,0.021,Vector3(0,s*0.42,0))
 
 
 func _rattle() -> void:
 	_joint(100)
-	_box(0,0.301,0,0.203,0.481,0.199,BRASS)
-	wheel(Vector3(0,0.137,0),0.343,0.173,GUN,TOP)
-	wheel(Vector3(0,0.212,0),0.296,0.093,LACQUER,TOP)
+	_box(0,0.301,0,0.203,0.481,0.199,BURNISHED)
+	wheel(Vector3(0,0.087,0),0.343,0.173,GUN,TOP)
+	wheel(Vector3(0,0.181,0),0.296,0.093,VERMILION,TOP)
 	_joint(101)
 	wheel(Vector3(0,0.886,0),0.552,0.517,LACQUER,Vector3.ZERO,12)
-	wheel(Vector3(0,0.886,0),0.495,0.587,SUN,Vector3.ZERO,12)
-	wheel(Vector3(0,0.886,0),0.427,0.641,IVORY,Vector3.ZERO,12)
-	_box(0,0.858,0.329,0.221,0.234,0.064,WINE,0.016,Vector3(0,0,PI/4))
+	wheel(Vector3(0,0.886,0),0.495,0.587,GILDING,Vector3.ZERO,12)
+	_joint(104)
+	wheel(Vector3(0,0.886,0),0.427,0.641,Color("ffefcc",0.64),Vector3.ZERO,12)
+	_relief(0,0.858,0.329,0.221,0.234,0.064,VERMILION,0.016,Vector3(0,0,PI/4))
+	_stud(Vector3(0,0.858,0.374),0.069,0.049,GILDING)
+	_joint(101)
 	for j in 8:
 		var a := j*TAU/8
-		_box(0.518*sin(a),0.886+0.518*cos(a),0,0.114,0.113,0.455,BRASS,0.02,Vector3(0,0,-a))
+		_relief(0.518*sin(a),0.886+0.518*cos(a),0,0.114,0.113,0.455,BURNISHED,0.02,Vector3(0,0,-a))
+		_stud(Vector3(0.467*sin(a),0.886+0.467*cos(a),0.293),0.043,0.048,BURNISHED,Vector3.ZERO,6)
 	for s in [-1,1]:
-		_joint(101)
-		_box(s*0.173,1.036,0.319,0.227,0.122,0.069,WINE,0.015,Vector3(0,0,s*0.42))
-		_joint(101,2.03)
-		_box(s*0.181,1.042,0.357,0.166,0.063,0.045,HOT,0.01,Vector3(0,0,s*0.42))
+		_joint(105 if s>0 else 106)
+		_relief(s*0.155,1.472,0,0.329,0.178,0.193,SILK,0.045,Vector3(0,0,s*0.29))
+		_relief(s*0.346,1.388,0.047,0.243,0.164,0.157,GILDING,0.031,Vector3(0,0,-s*0.48))
+		_joint(104)
+		_relief(s*0.157,0.697,0.332,0.239,0.056,0.038,BURNISHED,0.016,Vector3(0,0,s*0.36))
+		_relief(s*0.173,1.036,0.319,0.227,0.122,0.069,WINE,0.015,Vector3(0,0,s*0.42))
+		_joint(104,2.03)
+		_relief(s*0.181,1.042,0.357,0.166,0.063,0.045,HOT,0.01,Vector3(0,0,s*0.42))
 		_joint(102 if s == 1 else 103)
-		_box(s*0.53,0.877,0.044,0.486,0.067,0.064,SUN)
-		_box(s*0.744,0.877,0.044,0.193,0.226,0.212,WINE,0.043)
-		_box(s*0.786,0.877,0.044,0.078,0.246,0.23,SCARLET,0.024)
+		_relief(s*0.604,0.877,0.044,0.507,0.067,0.064,GILDING)
+		_box(s*0.861,0.877,0.044,0.193,0.226,0.212,WINE,0.043)
+		_relief(s*0.903,0.877,0.044,0.078,0.246,0.23,SCARLET,0.024)
 
 
 func _fox() -> void:

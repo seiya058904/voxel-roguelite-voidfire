@@ -7,7 +7,7 @@ varying float id;
 void vertex() {
 	p = (MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
 	id = INSTANCE_CUSTOM.r;
-	tone = pow(COLOR.rgb,vec3(2.2));
+	tone = COLOR.rgb;
 }
 void fragment() {
 	vec2 cell = vec2(p.x+p.z,p.y)*vec2(2.03,1.51);

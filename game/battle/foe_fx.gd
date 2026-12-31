@@ -8,6 +8,77 @@ const REED := Color(0.12,0.93,0.21,0.38)
 const INK := Color(0.98,0.062,0.561,0.471)
 const CHAR := Color(0.087,0.061,0.134,0.023)
 const PEARL := Color(1.0,0.737,0.278,0.63)
+const K := preload("species.gd").Id
+const LACQUER := Color(0.71,0.031,0.027,0.06)
+const PORCELAIN := Color(0.91,0.76,0.57,0.05)
+const BRONZE := Color(0.66,0.251,0.018,0.14)
+const VERDIGRIS := Color(0.017,0.34,0.325,0.057)
+
+# The spray owns capacity, pooling, lifetime and randomness. Re-form only
+# newly emitted pieces so a crowded pool cannot recolour another impact.
+static func fracture(f,kind: int,at: Vector3,kick: Vector3,paint: Color,elite: bool) -> void:
+	var first: int = f.particles.size()
+	f._spray(at,kick+Vector3.UP*0.85,38 if elite else 7,paint,true)
+	if first>=f.particles.size(): return
+	var line := kick.slide(Vector3.UP).normalized()
+	if line.is_zero_approx(): line = Vector3.FORWARD
+	var side := Vector3.UP.cross(line)
+	var radius := 1.63 if elite else 1.0
+	for i in mini(f.particles.size()-first,4):
+		var p = f.particles[first+i]
+		var s := 1.0 if i%2==0 else -1.0
+		var pair := i<2
+		var drift: Vector3 = p.v*0.21+kick*0.62
+		match kind:
+			K.MOUSE:
+				# The key ejects high, two ear plates split along the hit.
+				p.size = Vector3(0.163,0.081,0.212) if pair else Vector3(0.078,0.277,0.086)
+				p.clr = paint if pair else BRONZE
+				p.v = drift+side*s*(2.91 if pair else 0.73)+Vector3.UP*(2.34 if pair else 5.94)
+			K.BUN:
+				p.size = Vector3(0.34,0.113,0.241) if pair else Vector3(0.147,0.219,0.149)
+				p.clr = PORCELAIN if pair else LACQUER
+				p.v = drift+side*s*(1.84 if pair else 2.89)+Vector3.UP*(5.66 if pair else 1.49)
+			K.SAUCER,K.TOP,K.SANDS,K.ORRERY:
+				p.size = Vector3(0.321,0.076,0.184)*radius
+				p.clr = paint if pair else BRONZE
+				p.v = drift+(side if pair else line)*s*4.12+Vector3.UP*1.15
+				p.rotation = s*PI*0.5 if pair else 0.0
+			K.HARE,K.FERRET,K.COURIER:
+				p.size = Vector3(0.112,0.393,0.099) if pair else Vector3(0.183,0.15,0.229)
+				p.clr = PORCELAIN if pair else BRONZE
+				p.v = drift+side*s*1.56+line*(2.03 if pair else -2.52)+Vector3.UP*(5.2 if pair else 2.7)
+			K.LANTERN,K.KILN,K.MOTH,K.JELLY,K.BARGE:
+				p.size = Vector3(0.108,0.348,0.119)*radius
+				p.clr = paint if pair else LACQUER
+				p.v = drift+(side if pair else line)*s*2.23+Vector3.UP*(5.83 if pair else 4.27)
+				p.gravity = 12.7
+			K.FISH,K.SPARROW,K.RAY,K.SQUID,K.CRANE,K.CROW,K.PEACOCK:
+				p.size = Vector3(0.377,0.074,0.171)*radius
+				p.clr = LACQUER if kind==K.FISH else paint
+				p.v = drift+side*s*(4.21 if pair else 2.07)+line*(1.01 if pair else -2.14)+Vector3.UP*2.76
+			K.PARASOL,K.FROG,K.WEAVER,K.MASK:
+				p.size = Vector3(0.306,0.061,0.30)*radius if pair else Vector3(0.083,0.421,0.081)*radius
+				p.clr = paint if pair else BRONZE
+				p.v = drift+side*s*(2.21 if pair else 1.53)+Vector3.UP*(4.79 if pair else 2.14)
+				p.gravity = 10.9 if pair else 22.1
+			K.CENSER,K.SCARAB,K.APE,K.WALRUS,K.BULL,K.FOUNDRY,K.ORCA:
+				p.size = Vector3(0.325,0.148,0.263)*radius
+				p.clr = VERDIGRIS if kind==K.CENSER and pair else (paint if pair else BRONZE)
+				p.v = drift*0.8+side*s*1.51+line*(1.75 if pair else -1.63)+Vector3.UP*(4.68 if pair else 0.58)
+				p.gravity = 29.7
+			K.CRAB,K.MANTIS,K.SKATER,K.STAG,K.HOUND:
+				p.size = Vector3(0.182,0.184,0.371)*radius if pair else Vector3(0.193,0.133,0.147)*radius
+				p.clr = LACQUER if kind==K.CRAB else paint
+				p.v = drift+side*s*(3.85 if pair else 2.2)+Vector3.UP*(3.62 if pair else 0.67)
+				p.gravity = 24.0
+			K.RATTLE,K.BELL,K.STAMP,K.ENGINE,K.CONDUCTOR:
+				p.size = Vector3(0.198,0.231,0.192)*radius if pair else Vector3(0.238,0.10,0.298)*radius
+				p.clr = LACQUER if pair else PORCELAIN
+				p.v = drift+side*s*(3.21 if pair else 1.22)+Vector3.UP*(4.7 if pair else 2.18)
+			_:
+				p.size = Vector3(0.218,0.135,0.226)*radius
+				p.v = drift+(side if pair else line)*s*2.56+Vector3.UP*2.89
 
 static func emit(f,key: String,a: Vector3,b: Vector3,power: float) -> void:
 	f._pulse(key,a,b,LIFE[key],power)

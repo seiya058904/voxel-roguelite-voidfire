@@ -25,13 +25,24 @@ static func _prime() -> void:
 			Vector2(-0.31,0.5),Vector2(-0.49,0.32)]),1.0,Color.WHITE,Vector3.ZERO,0.089)
 	for k in [block,drum,gem]:
 		k.surface.index()
-		meshes.append(k.surface.commit())
+		var mesh: ArrayMesh = k.surface.commit()
+		# Share positions across hard normal seams for depth and shadow
+		# passes. Keep every face and its winding, including the bevels.
+		var src := mesh.surface_get_arrays(0)
+		var depth := SurfaceTool.new()
+		depth.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for index in src[Mesh.ARRAY_INDEX]:
+			depth.add_vertex(src[Mesh.ARRAY_VERTEX][index])
+		depth.index()
+		mesh.shadow_mesh = depth.commit()
+		meshes.append(mesh)
 	ceramic = ShaderMaterial.new()
 	ceramic.shader = preload("lacquer.gdshader")
 
 func solid(kind: int,at: Vector3,size: Vector3,color: Color,frame: Basis,heat: float,metal: float) -> void:
 	poses[kind].append(Transform3D(frame*Basis.from_scale(size),at))
-	colors[kind].append(color)
+	# Bake the same transfer curve once per solid, off the vertex hot path.
+	colors[kind].append(Color(pow(maxf(color.r,0),2.2),pow(maxf(color.g,0),2.2),pow(maxf(color.b,0),2.2),color.a))
 	finishes[kind].append(Color(heat,metal,0,1))
 
 func box(at: Vector3,size: Vector3,color: Color,angles := Vector3.ZERO,heat := 0.0,metal := 0.08) -> void:
@@ -68,6 +79,22 @@ func ring(at: Vector3,radius: float,depth: float,thick: float,color: Color,segme
 		var rot := pose*Basis(Vector3.BACK,start+arc*(i+0.5))
 		solid(Shape.BRICK,at+rot.y*radius,Vector3(w,thick,depth),color,rot,heat,0.48)
 
+# The dummy renderer has no instance-buffer readback. Store the exact
+# row-major 3x4 transforms and linear instance data when baking on CI.
+static func append_instance(data: PackedFloat32Array,pose: Transform3D,tint: Color,extra: Color,paint := true) -> void:
+	var b := pose.basis
+	var p := pose.origin
+	data.append_array(PackedFloat32Array([b.x.x,b.y.x,b.z.x,p.x,b.x.y,b.y.y,b.z.y,p.y,b.x.z,b.y.z,b.z.z,p.z]))
+	if paint:
+		data.append_array(PackedFloat32Array([tint.r,tint.g,tint.b,tint.a]))
+	data.append_array(PackedFloat32Array([extra.r,extra.g,extra.b,extra.a]))
+
+static func upload(group: MultiMesh,data: PackedFloat32Array) -> void:
+	if DisplayServer.get_name()=="headless":
+		group.set_meta(&"instances",data)
+	else:
+		group.buffer = data
+
 func spawn(owner: Node3D,label: String,at := Vector3.ZERO,shade := true,layer := 1) -> Node3D:
 	_prime()
 	var node := K.pivot(owner,label,at)
@@ -81,10 +108,10 @@ func spawn(owner: Node3D,label: String,at := Vector3.ZERO,shade := true,layer :=
 		group.use_custom_data = true
 		group.mesh = meshes[kind]
 		group.instance_count = count
+		var buffer := PackedFloat32Array()
 		for i in count:
-			group.set_instance_transform(i,poses[kind][i])
-			group.set_instance_color(i,colors[kind][i])
-			group.set_instance_custom_data(i,finishes[kind][i])
+			append_instance(buffer,poses[kind][i],colors[kind][i],finishes[kind][i])
+		upload(group,buffer)
 		var inst := MultiMeshInstance3D.new()
 		inst.multimesh = group
 		inst.material_override = ceramic

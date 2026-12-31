@@ -30,6 +30,29 @@ const PACKS := [
 ]
 
 const District := preload("district.gd")
+const Site := preload("stations.gd").Site
+# One of every two local leaders joins the guardian's current attack style.
+# The other continues rotating through the local roster.
+const ESCORTS := [
+	[Kind.TOP,Kind.SPARROW,Kind.SKEWER],
+	[Kind.SCARAB,Kind.KILN,Kind.APE],
+	[Kind.FROG,Kind.MOTH,Kind.MANTIS],
+	[Kind.SKATER,Kind.WALRUS,Kind.RAY],
+	[Kind.STAMP,Kind.COURIER,Kind.CRANE],
+	[Kind.SQUID,Kind.JELLY,Kind.SANDS],
+]
+
+# Local coordinates of a large pack. Positive depth trails its leader.
+static func formation(site: int,index: int) -> Vector2:
+	var row := (index+1)/2
+	var wing := 1 if index%2 else -1
+	match site:
+		Site.FORGE: return Vector2(wing*row*0.96,row*0.89) # armored wedge
+		Site.LOTUS: return Vector2(wing*row*1.43,-0.12*row*row) # crescent
+		Site.POLAR: return Vector2(wing*(1.48+0.32*(row%2)),(row-1)*1.4) # paired skaters
+		Site.RAIL: return Vector2([0,1.29,-1.29][index%3],1.32*(index/3)) # three tracks
+		Site.RIFT: return Vector2.RIGHT.rotated(index*2.4)*sqrt(index)*1.26
+	return Vector2(wing*row*1.12,0)
 
 static func champion(site: int,wave: int) -> int:
 	if wave==14: return GUARDIANS[site]
@@ -63,12 +86,14 @@ static func flank(site: int,wave: int,group: int,original: int) -> int:
 		pick = options[(group/stride+wave+2)%unlocked]
 	return pick
 
-static func leader(site: int,wave: int,group: int,original: int) -> int:
+static func leader(site: int,wave: int,group: int,original: int,tier := -1) -> int:
 	# One landmark encounter at a time during the first three waves. District
 	# leaders replace ordinary spawns and leave pack size and loot budgets intact.
 	if wave<2 or group%5!=3:
 		return original
 	var region := site if site<District.LOCAL.size() else (site+wave)%District.LOCAL.size()
+	if wave==14 and tier>=0 and group%10==3:
+		return ESCORTS[region][tier]
 	var options: Array = District.LOCAL[region]
 	var unlocked := mini(options.size(),1+(wave-2)/2)
 	return options[(group/5+wave)%unlocked]

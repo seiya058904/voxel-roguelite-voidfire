@@ -4,6 +4,16 @@ void fragment() {
 	ALBEDO = mix(enamel * occlusion, vec3(1.0,0.62,0.34), 0.19 * flash);
 	METALLIC = 0.12 + brass * 0.32;
 	ROUGHNESS = 0.34 - brass * 0.12;
+#ifndef REGALIA
+	// The patrol's gilt hardware, glazed enamel and fibrous silk/paper
+	// share one pass. Colour alpha is data, never alpha blending.
+	if (UV.x < 110.0 && COLOR.a < 0.8) {
+		bool metal = COLOR.a < 0.25;
+		bool matte = COLOR.a > 0.52;
+		METALLIC = metal ? 0.62 : (matte ? 0.015 : 0.055);
+		ROUGHNESS = metal ? 0.265 : (matte ? 0.62 : 0.197);
+	}
+#endif
 	float rim = pow(1.0 - max(0.0, dot(NORMAL, VIEW)), 3.0);
 	ALBEDO = mix(ALBEDO,vec3(0.32,0.69,0.98),status.z*0.62);
 	EMISSION = enamel * UV.y * charge_light + flash *

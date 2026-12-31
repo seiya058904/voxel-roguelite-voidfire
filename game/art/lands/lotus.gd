@@ -9,11 +9,13 @@ const PINK := Color("ff6995")
 const PLUM := Color("883776")
 const PALE := Color("ffb6ae")
 const GREEN := Color("237561")
-var blooms: Array[Node3D] = []
-var mushrooms: Array[Node3D] = []
-var drifters: Array[Node3D] = []
-var falls := ShaderMaterial.new()
-var caps := ShaderMaterial.new()
+@export var blooms: Array[Node3D] = []
+var flower_prototype: Node3D
+@export var mushrooms: Array[Node3D] = []
+@export var drifters: Array[MultiMeshInstance3D] = []
+@export_storage var fins: Array[Transform3D] = []
+@export_storage var falls := ShaderMaterial.new()
+@export_storage var caps := ShaderMaterial.new()
 
 func _schedule() -> void:
 	falls.shader = preload("falls.gdshader")
@@ -76,6 +78,11 @@ func _cascade(at: Vector3,width: float) -> void:
 func _terrace(side: int) -> void:
 	var bank := Parts.new()
 	for i in 46:
+		# A single wrap-around AABB forces both distant banks through every
+		# camera and shadow cascade. Split at corners and along the banks.
+		if i in [13,26,36]:
+			bank.spawn(self,"HangingGarden")
+			bank = Parts.new()
 		var north := i<26
 		var x: float = (i+0.5)*1.32 if north else half.x+2.56
 		var z := -half.y-2.93 if north else -20.0+2.07*(i-26)
@@ -93,6 +100,8 @@ func _terrace(side: int) -> void:
 			for k in 2:
 				var root := top+Vector3((k-0.5)*0.65+rng.randf_range(-0.19,0.19),0.12,1.08)
 				_vine(bank,root,rng.randi_range(3,14),i+j*5+k)
+	bank.spawn(self,"HangingGarden")
+	bank = Parts.new()
 	for i in 14:
 		var p := Vector3((0.1+i*2.41)*side,-0.34,half.y+1.22)
 		var rock := Vector3(rng.randf_range(1.4,2.62),rng.randf_range(1.4,3.3),1.73)
@@ -171,6 +180,21 @@ func _fungus(at: Vector3,scale_factor: float) -> void:
 		lamp(at+Vector3.UP*(2.37*scale_factor),MINT,2.95,7.31)
 
 func _lotus(at: Vector3,amount: float) -> void:
+	# Copies share the immutable petal buffers. Each pair of pivots keeps
+	# its own animation phase and world-space transform.
+	if not flower_prototype:
+		flower_prototype = _flower()
+	var flower := flower_prototype if blooms.is_empty() else flower_prototype.duplicate(0) as Node3D
+	if not flower.get_parent():
+		add_child(flower)
+	flower.position = at
+	flower.scale = Vector3.ONE*amount
+	blooms.append(flower.get_node("Outer"))
+	blooms.append(flower.get_node("Inner"))
+	if amount>0.99:
+		lamp(at+Vector3(0,1.59,1.26),PINK,2.08,4.74)
+
+func _flower() -> Node3D:
 	var base := Parts.new()
 	var outer := Parts.new()
 	var inner := Parts.new()
@@ -199,12 +223,10 @@ func _lotus(at: Vector3,amount: float) -> void:
 				target.solid(Parts.Shape.GEM if k==5 else Parts.Shape.BRICK,center,size,tint,axis,0.165+t*0.36,0.02)
 				if k>1:
 					target.solid(Parts.Shape.BRICK,center+axis.z*0.076,Vector3(0.045,0.266,0.02),PALE,axis,0.7,0.06)
-	var flower := base.spawn(self,"Lotus",at)
-	flower.scale = Vector3.ONE*amount
-	blooms.append(outer.spawn(flower,"Outer",Vector3.UP*0.225))
-	blooms.append(inner.spawn(flower,"Inner",Vector3.UP*0.226))
-	if amount>0.99:
-		lamp(at+Vector3(0,1.59,1.26),PINK,2.08,4.74)
+	var flower := base.spawn(self,"Lotus")
+	outer.spawn(flower,"Outer",Vector3.UP*0.225)
+	inner.spawn(flower,"Inner",Vector3.UP*0.226)
+	return flower
 
 func _stream() -> void:
 	var bed := Parts.new()
@@ -230,8 +252,20 @@ func _stream() -> void:
 	fry.gem(Vector3.ZERO,Vector3(0.29,0.173,0.43),BLACK)
 	fry.bar(Vector3.ZERO,Vector3(0,0,-0.338),0.127,0.095,OBSIDIAN)
 	fry.box(Vector3(0,-0.009,-0.399),Vector3(0.161,0.112,0.28),MINT,Vector3(0,0.36,0),0.43)
+	# Two batches drive all 23 articulated silhouettes. Keep the positions,
+	# yaw, coloured tail and lamp of each swimmer independent.
+	var school := Parts.new()
+	fins.assign(fry.poses[Parts.Shape.BRICK]+fry.poses[Parts.Shape.GEM])
 	for i in 23:
-		drifters.append(fry.spawn(self,"Fry",Vector3.ZERO,false,2))
+		for kind in fry.poses.size():
+			for j in fry.poses[kind].size():
+				school.poses[kind].append(fry.poses[kind][j])
+				school.colors[kind].append(fry.colors[kind][j])
+				school.finishes[kind].append(fry.finishes[kind][j])
+	var shoal := school.spawn(self,"Fry",Vector3.ZERO,false,2)
+	for batch: MultiMeshInstance3D in shoal.get_children():
+		batch.multimesh.custom_aabb = AABB(Vector3(-34,-1,-3),Vector3(68,1,6))
+		drifters.append(batch)
 
 func _motion(t: float) -> void:
 	falls.set_shader_parameter(&"clock",t)
@@ -243,9 +277,12 @@ func _motion(t: float) -> void:
 	for i in mushrooms.size():
 		mushrooms[i].rotation.z = 0.052*sin(t*1.43+3.47*i)
 		mushrooms[i].rotation.y = t*0.076
-	for i in drifters.size():
+	for i in 23:
 		var s := 1 if i%2 else -1
 		var x := s*(fposmod(i*6.21+t*0.817,66.0)-33.0)
 		var z := -1.28*sin(x*0.292)+s*0.284+0.192*cos(t*2.31+i)
-		drifters[i].position = Vector3(x,-0.49,z-0.47)
-		drifters[i].rotation.y = s*PI*0.5+0.414*cos(x*0.292)+0.227*sin(t*8.2+i)
+		var yaw := s*PI*0.5+0.414*cos(x*0.292)+0.227*sin(t*8.2+i)
+		var fish := Transform3D(Basis(Vector3.UP,yaw),Vector3(x,-0.49,z-0.47))
+		drifters[0].multimesh.set_instance_transform(2*i,fish*fins[0])
+		drifters[0].multimesh.set_instance_transform(2*i+1,fish*fins[1])
+		drifters[1].multimesh.set_instance_transform(i,fish*fins[2])

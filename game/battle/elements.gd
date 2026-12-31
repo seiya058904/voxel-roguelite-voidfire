@@ -154,7 +154,12 @@ static func _burn(w,f: Field) -> void:
 			for enemy in w.enemies:
 				if enemy==v or enemy.hp<=0: continue
 				if v.p.distance_squared_to(enemy.p)<pow(1.84+enemy.radius,2):
-					w._hit(enemy,f.power*1.52,v.p.direction_to(enemy.p),3.1,Gun.DRAGON)
+					# First two overlapping clouds from this breath hit in
+					# full. Additional contacts keep their flash and impulse
+					# but no longer multiply damage linearly per neighbour.
+					var overlaps: int = f.contacts.get(enemy,0)
+					f.contacts[enemy] = overlaps+1
+					w._hit(enemy,f.power*1.52/maxi(1,overlaps),v.p.direction_to(enemy.p),3.1,Gun.DRAGON)
 
 static func _prism(w,f: Field,tip: Vector3) -> void:
 	var e := f.target

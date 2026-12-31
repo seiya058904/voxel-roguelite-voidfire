@@ -45,6 +45,8 @@ var gaze := 0.0
 var skid := 0.0
 var push := 0.0
 var lean := 0.0
+var turn_delta := 0.0
+var pivot_travel := Vector2.ZERO
 var braking_foot := 1
 var grounded := [false,false]
 
@@ -414,6 +416,8 @@ func reset_motion() -> void:
 	lean = 0.0
 	braking_foot = 1
 	grounded.fill(false)
+	turn_delta = 0.0
+	pivot_travel = Vector2.ZERO
 
 func impulse(local: Vector3, amount: float, hurt := false) -> void:
 	if not hurt: trim.glow = minf(0.771,trim.glow+amount*0.131)
@@ -628,7 +632,14 @@ func _stride(index: int, p: float, run: float) -> void:
 	# Lower the hips before solving the links, keeping planted feet on the floor.
 	if index==0:
 		position.y -= 0.228*skid+0.117*absf(lean)+0.068*push
-	grounded[index] = p<PLANT and run>0.29
+	var planted := p<PLANT and run>0.29
+	# Counter the arc swept by the supporting hip while its boot is planted.
+	# Release it through the swing, never adding distance to the gait clock.
+	if planted and grounded[index]:
+		pivot_travel[index] = clampf(pivot_travel[index]+turn_delta*HIP_SPAN*(2*index-1),-0.146,0.146)
+	else:
+		pivot_travel[index] = 0.0
+	grounded[index] = planted
 	var phase := p * 0.36 / PLANT if p < PLANT else 0.36 + (p-PLANT) * 0.64 / (1.0-PLANT)
 	super._stride(index,phase,run)
 
@@ -636,6 +647,7 @@ func _stride(index: int, p: float, run: float) -> void:
 func _place_foot(index: int, f: Vector3) -> void:
 	# The wider pumps need a shallower roll than the runner's short shoes.
 	# More toe clearance in recovery without lifting the planted phase.
+	f.x += pivot_travel[index]
 	if skid>0.0001:
 		var lead := index==braking_foot
 		f.x = lerpf(f.x,0.357 if lead else -0.216,skid)

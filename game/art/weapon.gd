@@ -84,6 +84,22 @@ func _init(kind: int = 0) -> void:
 	pose(0.0, 0.0, 0.0)
 
 
+# Load newly purchased models together during a wave transition. Do not
+# create speculative mounts or schedule work when browsing the shop.
+static func prepare(mounts: Array) -> void:
+	if not preload("bakery.gd").packaged:
+		return
+	var pending := {}
+	for mount: Build.Mount in mounts:
+		var kind := mount.kind
+		if _models.has(kind) or pending.has(kind): continue
+		var path := "res://baked/gun%d.scn"%kind
+		if ResourceLoader.load_threaded_request(path,"PackedScene")==OK:
+			pending[kind] = path
+	for kind in pending:
+		var model: PackedScene = ResourceLoader.load_threaded_get(pending[kind])
+		if model: _models[kind] = model
+
 static func warmup() -> void:
 	for kind in Build.WEAPONS:
 		_model(kind)
@@ -93,6 +109,11 @@ static func _model(kind: int) -> PackedScene:
 	# Reuse meshes across mounts. The rail's animated emission stays per instance.
 	if _models.has(kind):
 		return _models[kind]
+	var path := "res://baked/gun%d.scn"%kind
+	if preload("bakery.gd").available(path):
+		var packed := load(path) as PackedScene
+		_models[kind] = packed
+		return packed
 	var rig := Node3D.new()
 	rig.name = "Assembly"
 	var frame := K.new()

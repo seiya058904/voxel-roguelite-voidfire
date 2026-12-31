@@ -181,7 +181,10 @@ func start_wave() -> void:
 	var mounted := {}
 	for i in gear.guns.size():
 		var g := gear.guns[i]
-		g.cover = g.rank>0 and mounted.has(g.kind) and g.kind in [Build.Gun.WHEEL,Build.Gun.ROCKET,Build.Gun.MORTAR]
+		# Parallel rockets defend a flank from their first rank. Fusing back
+		# to one pod restores the lead launcher's long-range preference.
+		g.cover = mounted.has(g.kind) and (g.kind==Build.Gun.ROCKET or
+			(g.rank>0 and g.kind in [Build.Gun.WHEEL,Build.Gun.MORTAR]))
 		mounted[g.kind] = true
 		g.pos = anchor(i)
 		g.aim = Vector3(g.pos.x,0,g.pos.z).normalized()
@@ -229,6 +232,7 @@ func _clear_wave() -> void:
 	for c in cells:
 		gear.collect(c.amount)
 	cells.clear()
+	gear.last_supply = wave==DURATION.size()-2
 	if wave == DURATION.size()-1:
 		set_phase(Phase.CLEARED)
 	else:
@@ -298,7 +302,7 @@ func _spawn(dt: float) -> void:
 		timer *= 1.32
 	var pack: Array = Campaign.PACKS[wave]
 	var kind: int = pack[rng.randi_range(0,pack.size()-1)]
-	kind = Campaign.leader(station,wave,streak,kind)
+	kind = Campaign.leader(station,wave,streak,kind,boss.tier if boss else -1)
 	if wave==0 and time<7:
 		kind = 0
 	if streak % 4 == 0:
@@ -307,9 +311,14 @@ func _spawn(dt: float) -> void:
 	# approach the running line instead of always falling in behind the player.
 	var intercept := wave>=3 and streak%4==3 and velocity.length_squared()>4.0
 	var at := border(spawn_lane if streak%4<3 else (spawn_lane+2)%4,intercept)
-	var side := player.direction_to(at).cross(Vector3.UP)
-	for i in mini(Campaign.pack_size(wave,streak),capacity-enemies.size()):
+	var outward := player.direction_to(at)
+	var side := outward.cross(Vector3.UP)
+	var count := mini(Campaign.pack_size(wave,streak),capacity-enemies.size())
+	for i in count:
 		var offset := side*float((i+1)/2)*(1.12 if i%2 else -1.12)
+		if wave>=3 and count>=4 and i>0 and station!=Stations.Site.MARKET:
+			var slot := Campaign.formation(station,i)
+			offset = side*slot.x+outward*slot.y
 		var flank := 4 if wave>=6 and i==3 else 0
 		if i==1:
 			flank = Campaign.flank(station,wave,streak,flank)
@@ -359,6 +368,11 @@ func _hit(e: Enemy, raw: float, dir: Vector3, force: float, weapon: int, seconda
 		if e.age>e.deflected+0.127:
 			fx.emit("carapace",e.center(),e.dir,1.0)
 			e.deflected = e.age
+	# Execute only direct hits and only after armor. A frontal plate could
+	# otherwise leave the victim alive even though the harvest cue had fired.
+	if not secondary and gear.modules[Chip.SICKLE] and e.hp*4<e.max_hp and not Encounter.is_elite(e.kind):
+		fx.emit("harvest",e.center(),player,1.0)
+		power = e.hp
 	var amount := minf(Encounter.damage_cap(e),power * (2.0 if crit else 1.0))
 	if amount<=0:
 		return

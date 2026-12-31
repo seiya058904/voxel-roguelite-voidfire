@@ -143,8 +143,8 @@ func _target(w, origin: Vector3, kind: int, cover := false, rank := 0) -> RefCou
 				if cover:
 					weight = -near*0.87-d2*0.13
 			Gun.ROCKET, Gun.MORTAR, Gun.GRAVITY, Gun.FUSE, Gun.CLUSTER, Gun.DEW, Gun.SOLAR, Gun.THUNDER, Gun.DAWN, Gun.LOOM, Gun.LAMP:
-				# The lead launcher keeps its long-range lock. Upgraded copies
-				# guard their own side instead of all chasing the same body.
+				# The lead launcher keeps its long-range lock. Extra rocket
+				# pods and upgraded mortar copies guard their own side.
 				if cover:
 					weight = -near*0.78-d2*0.22+0.35*minf(38,e.hp)
 				else:

@@ -206,6 +206,10 @@ void fragment() {
 			float glow = exp(-83.0 * delta * delta);
 			float wash = exp(-3.1 * r * r - 4.0 * t);
 			light *= rim*(1.34+1.56*joint)+rim2*(1.0-joint)*1.69+texture_light*(glow*0.55+wash*0.72);
+			// A trailing compression ridge breaks into nine staggered arcs.
+			float backwash = abs(delta+wave*(0.146+0.058*joint));
+			float ridge = 1.0-smoothstep(0.006-aa,0.017+aa,backwash);
+			light += COLOR.rgb*ridge*joint*(1.0-t)*smoothstep(0.05,0.26,t)*1.46;
 			light *= 1.0-smoothstep(1.09,1.16,r);
 		}
 	}

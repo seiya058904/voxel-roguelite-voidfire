@@ -13,20 +13,20 @@ const COPPER := Color("bd6035")
 const BRASS := Color("dc9956")
 const HONEY := Color("ffb33c")
 const WHITE := Color("f1edd9")
-var half := Vector2.ZERO
-var site := 0
-var ground := ShaderMaterial.new()
-var cover := ShaderMaterial.new()
-var weather := ShaderMaterial.new()
-var cosmos := ShaderMaterial.new()
-var canopy := ShaderMaterial.new()
-var close_sky: MeshInstance3D
-var wide_sky: MeshInstance3D
+@export_storage var half := Vector2.ZERO
+@export_storage var site := 0
+@export_storage var ground := ShaderMaterial.new()
+@export_storage var cover := ShaderMaterial.new()
+@export_storage var weather := ShaderMaterial.new()
+@export_storage var cosmos := ShaderMaterial.new()
+@export_storage var canopy := ShaderMaterial.new()
+@export var close_sky: MeshInstance3D
+@export var wide_sky: MeshInstance3D
 var rng := RandomNumberGenerator.new()
 var assembly: Array[Callable] = []
 var portrait := false
 var step_time := 0.0
-var lamps: Array[OmniLight3D] = []
+@export var lamps: Array[OmniLight3D] = []
 
 func setup(index: int,extent: Vector2,mirror: Texture2D) -> void:
 	site = index
@@ -48,6 +48,14 @@ func setup(index: int,extent: Vector2,mirror: Texture2D) -> void:
 	_weather()
 	_schedule()
 	display(false)
+
+func restore(mirror: Texture2D) -> void:
+	ground.set_shader_parameter(&"mirror",mirror)
+	for node: MultiMeshInstance3D in find_children("*","MultiMeshInstance3D",true,false):
+		var batch := node.multimesh
+		if batch.has_meta(&"instances"):
+			batch.buffer = batch.get_meta(&"instances")
+			batch.remove_meta(&"instances")
 
 func _plane(material: ShaderMaterial,label: String,y: float) -> void:
 	var flat := MeshInstance3D.new()
@@ -117,6 +125,7 @@ func _weather() -> void:
 	cube.size = Vector3.ONE
 	motes.mesh = cube
 	motes.instance_count = 450
+	var buffer := PackedFloat32Array()
 	for i in motes.instance_count:
 		var p := Vector3(rng.randf_range(-half.x-6,half.x+6),0,rng.randf_range(-half.y-5,half.y))
 		var size := rng.randf_range(0.028,0.082)
@@ -127,8 +136,9 @@ func _weather() -> void:
 			p = Vector3(rng.randf_range(20.01,30.96),0,-rng.randf_range(17.43,22.97))
 			size *= 0.5
 		var pose := Basis.from_euler(Vector3(rng.randf(),rng.randf(),rng.randf())*PI)
-		motes.set_instance_transform(i,Transform3D(pose,p))
-		motes.set_instance_custom_data(i,Color(rng.randf(),rng.randf_range(0.128,0.351),rng.randf(),size))
+		var extra := Color(rng.randf(),rng.randf_range(0.128,0.351),rng.randf(),size)
+		Parts.append_instance(buffer,Transform3D(pose,p),Color.WHITE,extra,false)
+	Parts.upload(motes,buffer)
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = motes
 	node.layers = 2

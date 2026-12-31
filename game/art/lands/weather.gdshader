@@ -32,6 +32,10 @@ void vertex() {
 		path = vec3(0.19*sin(orbit+t*5.8),4.18*t,0.32*cos(orbit+6.4*t));
 		glint = mix(vec3(0.249,0.139,1.31),vec3(1.09,0.21,0.941),seed)*h;
 	}
+	// A common gust passes through the foreground in waves. The individual
+	// district trajectories still carry the sparks, pollen, snow and petals.
+	float gust = sin(clock*0.92+MODEL_MATRIX[3].x*0.24+MODEL_MATRIX[3].z*0.12);
+	path.xz += vec2(0.42,0.19)*gust*h*(0.37+seed);
 	VERTEX = v*(size*sqrt(max(h,0.0)))+path;
 }
 

@@ -1,6 +1,7 @@
 # Local reviews, evidence work files and private audio continuations
 /output/
 /build/
+/game/baked/
 # Earlier art studies, archives and workstation-specific reports remain local.
 /docs/concepts/
 /docs/evidence/

@@ -67,20 +67,84 @@ func _ready() -> void:
 	quay.build(lunar, half, lights)
 	gates.build(lunar,half,lights,stalls,lamps)
 	festival.build(self,half,atmosphere,tiles)
+	if DisplayServer.get_name()!="headless":
+		_prime_regions()
 
+func _prime_regions() -> void:
+	# Compile the district surfaces once during startup. No hovering, running
+	# districts or reflected cameras are needed to exercise these formats.
+	var samples := SubViewport.new()
+	samples.size = Vector2i(32,32)
+	samples.own_world_3d = true
+	samples.msaa_3d = get_viewport().msaa_3d
+	samples.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(samples)
+	var lens := Camera3D.new()
+	lens.environment = atmosphere
+	lens.position.z = 3
+	samples.add_child(lens)
+	var key := DirectionalLight3D.new()
+	key.shadow_enabled = true
+	key.directional_shadow_mode = sun.directional_shadow_mode
+	samples.add_child(key)
+	Region.Parts._prime()
+	for shader in [preload("lands/terrain.gdshader"),preload("glass.gdshader"),
+			preload("lands/vault.gdshader"),preload("lands/falls.gdshader"),
+			preload("lands/canopy.gdshader"),preload("lands/vortex.gdshader")]:
+		var patch := MeshInstance3D.new()
+		if shader==preload("lands/terrain.gdshader") or shader==preload("glass.gdshader"):
+			patch.mesh = PlaneMesh.new()
+			patch.rotation.x = PI/2
+		elif shader==preload("lands/canopy.gdshader"):
+			patch.mesh = SphereMesh.new()
+		else:
+			patch.mesh = QuadMesh.new()
+		var surface := ShaderMaterial.new()
+		surface.shader = shader
+		patch.material_override = surface
+		patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		samples.add_child(patch)
+	for shader in [preload("lands/lacquer.gdshader"),preload("lands/city.gdshader"),preload("lands/weather.gdshader")]:
+		var batch := MultiMeshInstance3D.new()
+		var tray := MultiMesh.new()
+		tray.transform_format = MultiMesh.TRANSFORM_3D
+		tray.use_colors = shader!=preload("lands/weather.gdshader")
+		tray.use_custom_data = true
+		tray.mesh = Region.Parts.meshes[0] if tray.use_colors else BoxMesh.new()
+		tray.instance_count = 1
+		tray.set_instance_transform(0,Transform3D.IDENTITY)
+		tray.set_instance_custom_data(0,Color(0.5,0.1,0.7,0.08))
+		batch.multimesh = tray
+		var surface := ShaderMaterial.new()
+		surface.shader = shader
+		batch.material_override = surface
+		samples.add_child(batch)
+	await RenderingServer.frame_post_draw
+	if is_instance_valid(samples): samples.queue_free()
 
-func prepare(index: int,immediate := false) -> void:
-	if index<=0 or index>=LANDS.size() or index==station and not immediate:
-		return
-	var deadline := 0 if immediate else Time.get_ticks_usec()+2700
+func _visit(index: int) -> void:
 	if not cache.has(index):
-		var land: Region = LANDS[index].new()
+		var path := "res://baked/land%d.scn"%index
+		var land: Region
+		if preload("bakery.gd").available(path):
+			land = (load(path) as PackedScene).instantiate()
+			land.restore(festival.mirror.get_texture())
+		else:
+			land = LANDS[index].new()
+			land.setup(index,half,festival.mirror.get_texture())
 		land.visible = false
 		add_child(land)
-		land.setup(index,half,festival.mirror.get_texture())
+		land.assemble(0)
+		if cache.size()>=2:
+			var old: int = cache.keys()[0]
+			cache[old].queue_free()
+			cache.erase(old)
 		cache[index] = land
-	if immediate or Time.get_ticks_usec()<deadline:
-		cache[index].assemble(deadline)
+	else:
+		# Bring a revisited district to the end of the two-entry cache.
+		var existing := cache[index]
+		cache.erase(index)
+		cache[index] = existing
 
 func travel(index: int) -> void:
 	if index==station or index<0 or index>=LANDS.size():
@@ -91,7 +155,7 @@ func travel(index: int) -> void:
 		district.visible = false
 		district = null
 	if station>0:
-		prepare(station,true)
+		_visit(station)
 		district = cache[station]
 		district.advance(clock)
 		district.visible = true

@@ -8,8 +8,8 @@ const DT := 1.0/60.0
 const SEED := 41037
 const RATE := 44100
 const SAMPLES := RATE/60
-const MUSIC := "Voidfire-2.0.0-Master.f32"
-const FEATURE := "Voidfire-2.0.0-Showcase-1080p60.mp4"
+const MUSIC := "Voidfire-2.1.0-Master.f32"
+const FEATURE := "Voidfire-2.1.0-Showcase-1080p60.mp4"
 
 var writer := {}
 var tap := AudioEffectCapture.new()
@@ -61,7 +61,7 @@ func _open() -> void:
 			"-i",recording,"-vf",fade,"-af","afade=in:st=0:d=0.2,afade=out:st=%.3f:d=0.71"%(seconds-0.71),
 			"-c:v","libx264","-threads","7","-preset","fast","-crf","16","-profile:v","high","-level:v","4.2",
 			"-colorspace","bt709","-color_primaries","bt709","-color_trc","bt709","-g","120",
-			"-c:a","aac","-b:a","256k","-movflags","+faststart","-metadata","title=Voxel Roguelite - Voidfire 2.0",
+			"-c:a","aac","-b:a","256k","-movflags","+faststart","-metadata","title=Voxel Roguelite - Voidfire 2.1.0",
 			"-metadata","artist=seiya058904",delivered]
 		writer = OS.execute_with_pipe("ffmpeg.exe",opts,true)
 		if writer.is_empty(): _error("FFmpeg unavailable")
@@ -268,6 +268,15 @@ func _book() -> void:
 			u._browse("grade",2)
 			u.keyboard="specimen42"
 		await _take(j,189,"fan" if j==81 else ("lily" if j==166 else ""))
+	u._browse("shelf",2)
+	u._browse("specimen",0)
+	u.keyboard="specimen0"
+	_slate("menagerie")
+	for j in 158:
+		if j==78:
+			u._browse("specimen",6)
+			u.keyboard="specimen6"
+		await _take(j,158,"mouse" if j==48 else ("patrol" if j==135 else ""))
 	u._browse("return")
 
 func _load_site(site: int,opening: int,wave: int) -> void:
@@ -327,6 +336,6 @@ func _run() -> void:
 		await _play("train",39.65,273,21.86,141)
 		await _load_site(5,0,15)
 		await _play("totality",37.19,281,20.6,173)
-		await _play("hound",45.19,499,19.93,116)
+		await _play("hound",48.19,720,19.93,116)
 		if app.w.phase!=World.Phase.CLEARED: _error("Missing finish")
 	await _end()

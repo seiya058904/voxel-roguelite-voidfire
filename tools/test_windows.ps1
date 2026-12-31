@@ -1,7 +1,7 @@
 # Verify imported source, an independent copy of the UI, and the extracted Windows zip.
 param(
     [string]$Godot = $env:GODOT_BIN,
-    [string]$Archive = (Join-Path $PSScriptRoot '..\build\Voidfire-2.0.0-Windows-x64.zip'),
+    [string]$Archive = (Join-Path $PSScriptRoot '..\build\Voidfire-2.1.0-Windows-x64.zip'),
     [string]$OutputDir = (Join-Path $PSScriptRoot '..\output\smoke')
 )
 $ErrorActionPreference = 'Stop'
@@ -28,7 +28,7 @@ function Invoke-VoidfireTest([string]$Test,[string[]]$Extra) {
 foreach ($suite in 'game/test/combat_test','game/test/arsenal_test','game/test/encounter_test',
     'game/test/upgrades_test','game/test/couplings_test','game/test/district_test','game/test/coast_test',
     'game/test/wardens_test','game/test/regents_test','game/test/timetable_test','game/test/eclipse_test',
-    'tools/d_fx_test','tools/d_fx_salvo','tools/v2/atlas','tools/v2/clockwork','tools/v2/sockets','tools/v2/overheat','tools/v2/gait') {
+    'tools/v21/regression','tools/v21/foe_review','tools/v21/soundcheck','tools/v21/soundentry','tools/v2/telegraph','tools/d_fx_test','tools/d_fx_salvo','tools/v2/atlas','tools/v2/clockwork','tools/v2/sockets','tools/v2/overheat','tools/v2/gait') {
     Invoke-VoidfireTest $suite @()
 }
 Invoke-VoidfireTest 'tools/v2/impact' @('--','--all')
@@ -43,6 +43,14 @@ $exe = Join-Path $folder 'Voidfire.exe'
 $version = (Select-String -LiteralPath "$game/project.godot" -Pattern '^config/version="(.*)"').Matches[0].Groups[1].Value
 if (!$version -or (Get-Item -LiteralPath $exe).VersionInfo.FileVersion -ne "$version.0") { throw 'Archive has a different Windows version.' }
 if ((Get-FileHash -LiteralPath "$folder/游玩说明.txt").Hash -ne (Get-FileHash -LiteralPath "$root/docs/试玩说明.txt").Hash) { throw 'Archive guide is stale.' }
+$log = Join-Path $logs 'package.log'
+& $Godot --headless --main-pack "$folder/Voidfire.pck" --script "$root/tools/v21/package.gd" *> $log
+if ($LASTEXITCODE -ne 0 -or (Select-String -LiteralPath $log -Pattern $problems -Quiet) -or
+    !(Select-String -LiteralPath $log -Pattern '^PACK resources=85 icons=128 .*failed=false' -Quiet)) {
+    Get-Content -LiteralPath $log -Tail 20 -Encoding UTF8
+    throw 'Packaged geometry failed'
+}
+Get-Content -LiteralPath $log -Tail 1 -Encoding UTF8
 $log = Join-Path $logs 'packaged-game.log'
 $proc = Start-Process -FilePath $exe -WorkingDirectory $folder -WindowStyle Hidden -Wait -PassThru -ArgumentList ('--headless --audio-driver Dummy --fixed-fps 20 --quit-after 4200 --log-file "'+$log+'" -- --replay --fast')
 $lines = Get-Content -LiteralPath $log -Encoding UTF8

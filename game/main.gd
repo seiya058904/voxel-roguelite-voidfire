@@ -26,8 +26,6 @@ func _ready() -> void:
 	if args.has("--replay"):
 		replay = Replay.new(self,args)
 	add_child(field)
-	add_child(sound)
-	field.skate.contact.connect(sound.footstep)
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(ui)
@@ -37,19 +35,27 @@ func _ready() -> void:
 	ui.demo = replay!=null
 	ui.hover.connect(func(): sound.cue("hover"))
 	if not replay and config.load(SETTINGS)==OK:
-		ui.soft = config.get_value("view","low",false)==true
-		ui.mute = config.get_value("sound","muted",false)==true
-		ui.tremor = config.get_value("view","shake",true)==true
-		ui.guidance = config.get_value("view","guidance",true)==true
-		ui.room_motion = config.get_value("view","animation",true)==true
-		var saved_view := float(config.get_value("view","size",Stage.DEFAULT_VIEW))
-		if config.get_value("view","panorama",is_equal_approx(saved_view,Stage.OLD_PANORAMA))==true:
+		ui.soft = _option("view","low",false)
+		ui.mute = _option("sound","muted",false)
+		ui.tremor = _option("view","shake",true)
+		ui.guidance = _option("view","guidance",true)
+		ui.room_motion = _option("view","animation",true)
+		var raw: Variant = config.get_value("view","size",Stage.DEFAULT_VIEW)
+		var saved_view := float(raw) if (raw is int or raw is float) and is_finite(raw) else Stage.DEFAULT_VIEW
+		if _option("view","panorama",is_equal_approx(saved_view,Stage.OLD_PANORAMA)):
 			saved_view = Stage.FAR_VIEW
 		field.view = clampf(saved_view,Stage.CLOSE_VIEW,Stage.FAR_VIEW)
+	sound.muted = ui.mute
+	add_child(sound)
+	field.skate.contact.connect(sound.footstep)
 	sound.mute(ui.mute)
 	field.quality(ui.soft)
 	field.strength = 1.0 if ui.tremor else 0.0
 	_home()
+
+func _option(section: String,key: String,fallback: bool) -> bool:
+	var value: Variant = config.get_value(section,key,fallback)
+	return value if value is bool else fallback
 
 func _save() -> void:
 	if replay:
@@ -72,6 +78,7 @@ func _home() -> void:
 	ui.pause = false
 	ui.changed()
 	w = World.new(41037,ui.starting,ui.station)
+	sound.region(ui.station)
 	ui.w = w
 	field.attach(w,true)
 	if sound.battle:
@@ -101,6 +108,7 @@ func _phase() -> void:
 	if skipping:
 		return
 	ui.changed()
+	sound.region(w.station)
 	sound.scene(w.wave,w.phase in [World.Phase.SHOP, World.Phase.CLEARED, World.Phase.LOST])
 	match w.phase:
 		World.Phase.FIGHT:
@@ -142,7 +150,7 @@ func _effect(key: String, a: Vector3, b: Vector3, value: float) -> void:
 		hit_stop = 0.012
 		next_impact = w.time+1.6
 	if not skipping:
-		sound.combat(key,value,w.arsenal.firing_rank,w.last_boss)
+		sound.combat(key,value,w.arsenal.firing_rank,w.last_boss,a-w.player,w.arsenal.burst_source,w.arsenal.burst_echo)
 
 func act(key: String, n := 0) -> void:
 	if key in ["buy","fuse","lock"] and (w.phase!=World.Phase.SHOP or n<0 or n>=w.gear.offers.size()):
@@ -159,6 +167,7 @@ func act(key: String, n := 0) -> void:
 				ui.station = n
 				_home()
 		"start_gun":
+			if not ui.menu or n<0 or n>=3: return
 			ui.starting = n
 			_home()
 		"start":
@@ -263,6 +272,9 @@ func _shop(key: String, n: int) -> void:
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and w and not replay and not ui.demo:
 		ui.pressed_key = ""
+		if ui.booth:
+			ui.booth.touch = false
+			ui.booth.inertial = 0
 		if not ui.menu and not ui.pause and w.phase==World.Phase.FIGHT:
 			act("pause")
 
@@ -336,8 +348,6 @@ func _process(dt: float) -> void:
 	if get_viewport().disable_3d!=hide_stage:
 		get_viewport().disable_3d = hide_stage
 		field.market.covered(hide_stage)
-	if ui.chart and ui.focus_time>0.97 and ui.age>0.09:
-		field.market.prepare(ui.target_station)
 	if not hide_stage:
 		field.update(frame_delta)
 	if replay:

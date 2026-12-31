@@ -62,8 +62,12 @@ static func draw(f,q,t: float) -> void:
 			var base := a.slide(Vector3.UP)+Vector3.UP*0.056
 			f._light(base,f.GROUND,Vector2.ONE*float(q.power)*2.1,PEARL,u,f.Profile.BLAST,t)
 			for j in 5:
-				var cloud := a+Vector3.RIGHT.rotated(Vector3.UP,j*TAU/5)*(0.18+t*0.85)+Vector3.UP*t*1.32
-				f._light(cloud,f.face,Vector2.ONE*(1.34+t*0.93),WHITE,0.346*u,f.Profile.HALO)
+				var drift := Vector3.RIGHT.rotated(Vector3.UP,j*TAU/5+t*0.76)
+				var cloud := a+drift*(0.18+t*0.85)+Vector3.UP*t*(1.32+0.25*sin(j*3.7))
+				var tint := PEARL.lerp(WHITE,smoothstep(0.04,0.64,t))
+				f._light(cloud,f.face,Vector2.ONE*(1.34+t*0.93),tint,0.346*u,f.Profile.HALO)
+				var fleck := cloud+drift*0.39*t+Vector3.UP*(0.65*t-1.33*t*t)
+				f._cube(fleck,Vector3(0.054,0.227,0.054)*u,PEARL,Basis(drift,j+4.7*t))
 		"prism":
 			f._ribbon(a,b,WHITE,0.98*size,u*0.78,t)
 			var verts := PackedVector3Array()

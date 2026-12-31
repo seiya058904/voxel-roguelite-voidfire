@@ -17,7 +17,9 @@ static func preheat(parent: Node3D,bank: Bank,plane: PlaneMesh) -> void:
 	var node := new()
 	node.visible = false
 	parent.add_child(node)
-	node._piece(plane)
+	for i in 14:
+		node._piece(plane)
+	node.parts.clear()
 	bank.idle.append(node)
 
 static func retire(markers: Dictionary,e: World.Enemy,bank: Bank = null) -> void:

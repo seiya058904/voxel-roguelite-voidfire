@@ -23,6 +23,7 @@ func notify(value: String, seconds := 1.5) -> void:
 	banner_time = seconds
 
 func changed() -> void:
+	page_epoch += 1
 	book = false
 	chart = false
 	result_page = 0
@@ -270,7 +271,7 @@ func _slots(at: Vector2, in_shop: bool, span := 102.0, cooldown := false, link :
 						draw_line(a-Vector2(5,0),a.lerp(b_pos,progress)-Vector2(5,0),JADE,4.6,true)
 		elif preview:
 			var opacity := 0.6+0.14*sin(clock*6) if room_motion else 0.72
-			draw_texture_rect(ICONS[pointed],Rect2(p-Vector2(47,31),Vector2(94,62)),false,Color(1,1,1,opacity))
+			draw_texture_rect(_picture(0,pointed),Rect2(p-Vector2(47,31),Vector2(94,62)),false,Color(1,1,1,opacity))
 			_text("+",r.end-Vector2(17,18),27,JADE,true,false,4)
 		else:
 			_text("+",p,23,Color("829aa5"),true)
@@ -376,7 +377,7 @@ func _indicators() -> void:
 				continue
 		var tint: Color = HUES[id]
 		_diamond(at,25,Color(INK,0.89))
-		_icon(PARTS[id],at,39)
+		_icon(_picture(1,id),at,39)
 		draw_line(at+Vector2(-16,20),at+Vector2(16,20),INK,4)
 		draw_line(at+Vector2(-16,20),at+Vector2(-16+32*f,20),tint,3)
 		at.x += 48
@@ -392,7 +393,7 @@ func _fight() -> void:
 	if badge_time>0:
 		var p := Vector2(165-273*pow(maxf(0,badge_time-1.12)/0.2,3),211)
 		_panel(Rect2(p-Vector2(138,36),Vector2(276,72)),PANEL,JADE,2)
-		_icon(PARTS[module_badge],p-Vector2(92,0),74)
+		_icon(_picture(1,module_badge),p-Vector2(92,0),74)
 		_text(Build.MODS[module_badge][0]+" ×"+str(w.gear.modules[module_badge]),p+Vector2(31,0),22,ICE)
 	_glow(Vector2(960,37),Vector2(563,245),Color("020719fc"))
 	var origin := Vector2(960,28)
@@ -438,7 +439,7 @@ func _fight() -> void:
 		draw_set_transform(Vector2(roundf(lion_offset),0))
 		_panel(Rect2(740,128,467,50),INK,GOLD if wind else BRASS)
 		_meter(Rect2(794,139,290,28),e.hp/e.max_hp,Color("ff3831"))
-		_icon(FOES[e.kind],Vector2(757,149),91)
+		_icon(_picture(2,e.kind),Vector2(757,149),91)
 		var state: String = Roster.NAMES[e.kind]
 		if Roster.is_boss(e.kind):
 			for part in Roster.THRESHOLDS:
@@ -509,7 +510,7 @@ func _upgrade() -> void:
 		_frame(r,lit,focus)
 		_glow(p-Vector2(0,113),Vector2(453,349),Color(hue,0.48))
 		_pad(p-Vector2(0,6),232,hue)
-		_icon(PARTS[id],p-Vector2(0,123+(sin(clock*2+i)*4 if room_motion else 0)),260 if lit else 244)
+		_icon(_picture(1,id),p-Vector2(0,123+(sin(clock*2+i)*4 if room_motion else 0)),260 if lit else 244)
 		if focus:
 			_panel(Rect2(p.x-136,p.y-298,272,51),Color("084438"),GOLD)
 			_text(Advice.reason(w,id),p-Vector2(0,273),24,LIGHT)
@@ -550,9 +551,9 @@ func _goods(i: int, r: Rect2) -> void:
 		if stamps[i]>=0:
 			draw_set_transform(p-Vector2(0,56))
 			if stamps[i]<GUN_COUNT:
-				draw_texture_rect(ICONS[stamps[i]],Rect2(-95,-63,190,126),false,Color(0.68,0.87,0.86,0.46))
+				draw_texture_rect(_picture(0,stamps[i]),Rect2(-95,-63,190,126),false,Color(0.68,0.87,0.86,0.46))
 			else:
-				draw_texture_rect(PARTS[stamps[i]-GUN_COUNT],Rect2(-69,-69,138,138),false,Color(0.68,0.87,0.86,0.46))
+				draw_texture_rect(_picture(1,stamps[i]-GUN_COUNT),Rect2(-69,-69,138,138),false,Color(0.68,0.87,0.86,0.46))
 			draw_set_transform(Vector2.ZERO)
 		draw_set_transform(p+Vector2(0,20),-0.10)
 		_panel(Rect2(-94,-35,188,70),Color("0f3034"),JADE,3)
@@ -587,7 +588,7 @@ func _goods(i: int, r: Rect2) -> void:
 	if gun:
 		_weapon(Vector2(p.x,y),id,268 if lit else 246)
 	else:
-		_icon(PARTS[mod],Vector2(p.x,y),175 if lit else 161)
+		_icon(_picture(1,mod),Vector2(p.x,y),175 if lit else 161)
 	if match_index>=0:
 		_panel(Rect2(r.position+Vector2(47,34),Vector2(112,41)),Color("512c13"),GOLD,2)
 		_text("升 "+Build.STARS[b.guns[match_index].rank+1]+" 阶" if fusion else "可合成",r.position+Vector2(103,54),21,GOLD)
@@ -673,7 +674,7 @@ func _shop() -> void:
 		if gun>=0:
 			_weapon(Vector2(989,883),gun,144)
 		else:
-			_icon(PARTS[mod],Vector2(989,883),116)
+			_icon(_picture(1,mod),Vector2(989,883),116)
 		var why := Advice.reason(w,mod)
 		_text(why if not why.is_empty() else "联动暂未激活",Vector2(1220,849),26,GOLD)
 		var label := Advice.label(b,mod)+"  "+Advice.stat(b,mod,true) if not why.is_empty() else "找到适配武器后可购买"
@@ -699,7 +700,7 @@ func _shop() -> void:
 			_text("选中带「合」的武器即可升阶",Vector2(1142,939),23,LIGHT)
 		else:
 			var kind: int = World.Campaign.scout(w.station,w.wave+1)
-			_icon(FOES[kind],Vector2(987,883),143)
+			_icon(_picture(2,kind),Vector2(987,883),143)
 			_text("下一波  ·  "+w.wave_name(w.wave+1),Vector2(1223,849),26,GOLD)
 			_text(Roster.TAGS[kind] if Roster.is_boss(kind) else Roster.HINTS[kind],Vector2(1223,913),21,DIM)
 	_button(Rect2(1439,833,327,101),"下一波    ›","next",0,true,true,37)
@@ -721,6 +722,8 @@ func _shop() -> void:
 		hint = "锁定后，刷新时会保留这件商品" if w.wave+2==World.DURATION.size() else "锁定后，刷新和进入下个商店都会保留这件商品"
 		if b.locked[index]:
 			hint = "解锁后，刷新时不再保留这件商品"
+		if w.wave+3==World.DURATION.size() and b.offers[index]==GUN_COUNT+Build.Chip.ABACUS:
+			hint = "翡翠算盘仅在本店刷新时保留，末次补给自动换货"
 	elif mouse_key=="refresh0":
 		hint = "补齐空位，换掉未锁定的商品    ·    刷新后无法撤回上笔交易"
 	elif mouse_key.begins_with("merge"):
@@ -729,6 +732,8 @@ func _shop() -> void:
 		hint = "出售后共有 %d 枚电池    ·    可按 Ctrl+Z 撤回" % (b.coins+b.refund(selected))
 		var lost := b.severed_by_sale(selected)
 		if not lost.is_empty():
+			var names := lost.split("、")
+			if names.size()>4: lost = "%s 等 %d 项强化"%[names[0],names.size()]
 			hint = lost+" 将暂停联动    ·    "+hint
 	elif mouse_key=="undo0":
 		hint = "还原最近一笔交易，其他商品的锁定状态保持不变"
@@ -776,7 +781,7 @@ func _pause() -> void:
 	for id in installed:
 		var r := Rect2(271+(slot%8)*102,615+(slot/8)*81,94,77)
 		_panel(r,PANEL,GOLD if review==id else EDGE,2)
-		_icon(PARTS[id],r.get_center(),79)
+		_icon(_picture(1,id),r.get_center(),79)
 		_text("×%d"%b.modules[id],r.end-Vector2(19,12),18,LIGHT,false,false,5)
 		slot += 1
 	if review>=0:
@@ -849,9 +854,12 @@ func _ending() -> void:
 	_button(Rect2(1000,856,418,94),"再来一局   ›" if win else "重试本局   ›","retry",0,true,true,33)
 	_button(Rect2(1444,856,309,94),"返回首页","home",0,false,true,29)
 
+var _trim_epoch := -1
+
 func _draw() -> void:
 	zones.clear()
 	transaction_pending = false
+	if illustrations.size()>24: page_epoch += 1
 	if not w:
 		return
 	if menu:
@@ -872,6 +880,9 @@ func _draw() -> void:
 		_shop()
 	else:
 		_ending()
+	if _trim_epoch!=page_epoch:
+		_trim_pictures()
+		_trim_epoch = page_epoch
 	if not keyboard.is_empty() and not zones.any(func(z): return z.key==keyboard):
 		keyboard = ""
 	if banner_time>0 and w.phase!=World.Phase.SHOP:

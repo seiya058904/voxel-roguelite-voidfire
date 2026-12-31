@@ -6,6 +6,9 @@ render_mode diffuse_burley, specular_schlick_ggx;
 #include "coast_motion.gdshaderinc"
 #include "warden_motion.gdshaderinc"
 
+// Local X/Z impulse and vertical landing spring. Never offset the footprint.
+instance uniform vec3 reaction = vec3(0.0);
+
 void vertex() {
 	// UV.x identifies a rigid joint, UV.y is the enamel's light output.
 	int joint = int(UV.x + 0.5);
@@ -51,6 +54,12 @@ void vertex() {
 				mat2 wag = turn(0.18 * sin(run - 0.6) - 0.42 * hit);
 				p.yz = wag * (p.yz - vec2(0.57,0.20)) + vec2(0.57,0.20);
 				n.yz = wag * n.yz;
+			} else if (joint == 5) {
+				float side = sign(p.x);
+				hinge(p.xy,n.xy,vec2(0.17*side,0.36),side*(0.18*sin(run+0.62)-0.33*hit));
+			} else if (joint == 6) {
+				hinge(p.xz,n.xz,vec2(0.0,0.287),2.52*t);
+				glow = 0.88 + 0.25*sin(run);
 			}
 			mat2 lean = turn(0.052 * sin(run));
 			p.xy = lean * (p.xy - vec2(0.0,0.40)) + vec2(0.0,0.40);
@@ -68,8 +77,11 @@ void vertex() {
 			p.y += 0.115 * max(0.0, side * sin(stride)) * walk;
 			p.x += 0.069 * side * prep;
 		} else {
-			if (joint == 13) {
+			if (joint == 13 || joint == 15) {
 				p.y += prep * (0.196 + 0.023 * sin(t * 49.0)) + 0.065 * hop;
+				if (joint == 15) hinge(p.xz,n.xz,vec2(0.0),0.316*prep-0.28*kick+0.11*sin(stride));
+			} else if (joint == 14) {
+				p.y += prep*0.066 - 0.035*kick;
 			}
 			mat2 tilt = turn(0.093 * cos(stride) * walk + 0.048 * sin(t * 44.0) * prep);
 			p.xy = tilt * (p.xy - vec2(0.0,0.5)) + vec2(0.0,0.5);
@@ -84,8 +96,14 @@ void vertex() {
 			n.xz = ring * n.xz;
 		} else if (joint == 22) {
 			p.y += 0.125 * prep - 0.043 * kick;
-		} else if (joint == 23) {
+		} else if (joint == 24) {
+			hinge(p.xz,n.xz,vec2(0.0),-t*1.64-2.1*prep);
+		} else if (joint == 23 || joint == 25) {
 			p.z += 0.145 * prep - 0.091 * kick;
+			if (joint == 25) {
+				p.z += 0.023*prep-0.031*kick;
+				glow += 1.4*prep;
+			}
 		}
 		mat2 bank = turn(0.105 * sin(3.3 * t) * (1.0 - prep));
 		p.xy = bank * (p.xy - vec2(0.0,1.1)) + vec2(0.0,1.1);
@@ -142,8 +160,9 @@ void vertex() {
 	} else if (joint < 50) {
 		// Hare, with the drive stroke and the ear flick half a beat apart.
 		float hop = sin(t*15.4);
-		if (joint == 41) {
-			mat2 ears = turn(0.15*hop-0.25*hit);
+		if (joint == 41 || joint == 46) {
+			float ear = joint == 41 ? hop : sin(t*15.4-0.51);
+			mat2 ears = turn(0.21*ear-0.25*hit);
 			p.yz = ears*(p.yz-vec2(0.65,0.21))+vec2(0.65,0.21);
 			n.yz = ears*n.yz;
 		} else if (joint == 42) {
@@ -151,49 +170,74 @@ void vertex() {
 		} else if (joint == 43) {
 			p.z = -0.38+(p.z+0.38)*(1.0+1.22*max(0.0,hop));
 			glow = 1.0+0.81*max(0.0,hop);
+		} else if (joint == 44 || joint == 45) {
+			hinge(p.yz,n.yz,vec2(0.417,0.141),(joint==44 ? 0.58 : -0.58)*hop-0.29*hit);
 		}
 		p.y += max(0.0,hop)*0.225;
 	} else if (joint < 60) {
 		if (joint == 51) {
 			p.x += 0.17*sin(t*6.5)*max(0.0,0.5-p.y);
-		} else if (joint == 52) {
+		} else if (joint == 52 || joint == 53) {
+			if (joint == 53) {
+				hinge(p.xy,n.xy,vec2(0.213,1.569),t*4.76+prep*5.11);
+				p.xy = (p.xy-vec2(0.213,1.569))*(0.91+0.28*prep+0.10*sin(t*31.0))+vec2(0.213,1.569);
+			}
 			p.y += 0.06*sin(t*36.0)*prep-0.213*kick;
 			glow = 1.0+0.68*prep*(1.0+sin(t*29.0));
 		}
 		p.xz *= 1.0+0.14*prep-0.23*kick;
-		p.y += 0.07*sin(t*5.0)+0.14*prep;
+		p.y += 0.049+0.07*sin(t*5.0)+0.14*prep;
 	} else if (joint < 70) {
 		if (joint == 61) {
 			mat2 tail = turn(0.52*cos(t*9.2));
 			p.xz = tail*(p.xz-vec2(0.0,-0.36))+vec2(0.0,-0.36);
 			n.xz = tail*n.xz;
-		} else if (joint >= 62) {
+		} else if (joint == 62 || joint == 63) {
 			float side = joint == 62 ? 1.0 : -1.0;
 			vec2 pivot = vec2(side*0.27,0.90);
 			mat2 fins = turn(side*(0.34*sin(t*8.1)+0.76*prep-0.35*kick));
 			p.xy = fins*(p.xy-pivot)+pivot;
 			n.xy = fins*n.xy;
+		} else if (joint >= 64) {
+			if (joint != 64) {
+				float side = joint==65 ? 1.0 : -1.0;
+				hinge(p.xy,n.xy,vec2(side*0.112,0.895),side*(0.22*sin(t*9.2)+0.53*prep-0.36*kick));
+			}
+			p.z += 0.018*prep-0.041*kick;
+			glow += 0.72*prep;
 		}
 		p.y += 0.12*sin(t*4.6);
 		p.z -= 0.18*kick;
 	} else if (joint < 80) {
-		if (joint >= 71) {
+		if (joint == 73) {
+			hinge(p.xy,n.xy,vec2(0.0,0.767),1.16*t+2.41*prep);
+			p.z += 0.018*prep-0.044*kick;
+		} else if (joint >= 71) {
 			mat2 canopy = turn(t*1.28+prep*3.0);
 			p.xz = canopy*p.xz*(0.92+0.22*prep);
 			n.xz = canopy*n.xz;
-			p.y += 0.28*prep-0.17*kick;
 			if (joint == 72) {
-				p.y += 0.054*sin(t*9.1+p.x);
-				p.xz *= 1.0+0.27*prep;
+				float drop = max(0.0,1.028-p.y);
+				p.y += drop*0.124*sin(t*9.1+p.x);
+				p.xz *= 1.0+drop*0.454*prep;
 			}
+			p.y += 0.28*prep-0.092*kick;
+		} else if (p.y>0.95) {
+			p.y += 0.28*prep-0.092*kick;
 		}
 		p.y += 0.068+0.067*cos(t*4.4);
 	} else if (joint < 90) {
-		if (joint == 83) {
-			p.y += (0.264+0.044*cos(t*38.0))*prep-0.045*kick;
-			mat2 lid = turn(1.57*prep);
-			p.xz = lid*p.xz;
-			n.xz = lid*n.xz;
+		if (joint == 83 || joint == 86) {
+			float extension = (0.264+0.044*cos(t*38.0))*prep-0.045*kick;
+			if (joint == 86) {
+				p.y += extension*clamp((p.y-0.967)/0.12,0.0,1.0);
+			} else {
+				p.y += extension;
+				hinge(p.xz,n.xz,vec2(0.0),1.57*prep);
+			}
+		} else if (joint == 84 || joint == 85) {
+			float side = joint==84 ? 1.0 : -1.0;
+			hinge(p.xy,n.xy,vec2(side*0.649,0.751),side*(0.107*sin(t*9.8)-0.54*prep+0.38*kick));
 		} else if (joint == 81 || joint == 82) {
 			float leg = joint == 81 ? 1.0 : -1.0;
 			p.y += 0.146*max(0.0,leg*sin(t*9.8))*(1.0-prep);
@@ -204,22 +248,30 @@ void vertex() {
 			float leg = joint == 91 ? 1.0 : -1.0;
 			p.y += 0.088*max(0.0,leg*sin(t*15.8));
 			p.z += 0.099*leg*cos(t*15.8);
+		} else if (joint==97) {
+			p.y += 0.081*prep-0.094*hit;
 		} else if (joint > 92) {
-			float side = joint == 93 ? 1.0 : -1.0;
-			mat2 claw = turn(side*(0.42*prep-0.74*kick));
+			float side = (joint==93 || joint==95) ? 1.0 : -1.0;
+			if (joint>=95) hinge(p.xz,n.xz,vec2(side*0.736,0.597),side*(0.31*prep-0.105*kick));
+			mat2 claw = turn(side*(-0.34*prep+0.77*kick));
 			vec2 pivot = vec2(side*0.47,0.39);
 			p.xz = claw*(p.xz-pivot)+pivot;
 			n.xz = claw*n.xz;
-			p.x += side*(0.235*prep-0.48*kick);
-			p.y += 0.296*prep;
-			p.z += 0.45*kick;
+			p.x += side*(0.097*prep-0.105*kick);
+			p.y += 0.113*prep;
+			p.z += 0.167*kick;
 		}
 	} else if (joint < 110) {
-		if (joint >= 102) {
+		if (joint == 102 || joint == 103) {
 			float side = joint == 102 ? 1.0 : -1.0;
 			mat2 stick = turn(side*(0.17*sin(t*11.0)+1.65*prep+1.94*kick));
 			p.xz = stick*(p.xz-vec2(side*0.44,0.0))+vec2(side*0.44,0.0);
 			n.xz = stick*n.xz;
+		} else if (joint == 104) {
+			p.z *= 1.0 + kick*0.094*cos(63.1*t)-0.054*hit;
+		} else if (joint >= 105) {
+			float side = joint==105 ? 1.0 : -1.0;
+			hinge(p.xy,n.xy,vec2(0.0,1.418),side*(0.113*cos(t*7.4)+0.414*prep-0.32*kick));
 		}
 		if (joint >= 101) {
 			mat2 drum = turn(0.34*sin(t*7.4)*(1.0-prep));
@@ -335,9 +387,13 @@ void vertex() {
 		p.y += 0.133+0.112*beat+0.24*prep+2.79*entry+0.68*surge;
 	}
 	// Keep the feet planted even on a hard hit.
-	p.y *= 1.0 - hit * 0.105;
-	p.x *= 1.0 + hit * 0.076;
-	p.z -= 0.068 * hit * max(0.0, p.y);
+	float compression = hit * 0.105 + 0.117 * reaction.z;
+	p.y *= 1.0 - compression;
+	p.x *= 1.0 + compression * 0.72;
+	vec2 lean = reaction.xy * 0.252;
+	lean.y -= 0.068 * hit * (1.0 - min(1.0,dot(reaction.xy,reaction.xy)));
+	p.xz += lean * max(0.0, p.y);
+	n.y -= dot(n.xz,lean);
 	VERTEX = p;
 	NORMAL = n;
 	occlusion = mix(0.68, 1.0, smoothstep(0.0, giant ? 1.43 : 0.44, p.y));

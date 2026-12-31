@@ -24,6 +24,7 @@ static var enamel: ShaderMaterial
 static var regalia: ShaderMaterial
 
 var body := MeshInstance3D.new()
+var heading := 0.0
 var _previous := 0.0
 var _released := -10.0
 var _slam := false
@@ -42,22 +43,31 @@ var _gesture := 0
 var _fold := 0.0
 var _held_time := 0.0
 var _last_time := -1.0
+var _reaction := Vector3.ZERO
+var _give := 1.0
+var _airborne := false
 
+
+static func geometry(kind: int) -> ArrayMesh:
+	if not meshes.has(kind):
+		var path := "res://baked/foe%d.res"%kind
+		meshes[kind] = load(path) if preload("bakery.gd").available(path) else Parts.new().build(kind)
+	return meshes[kind]
 
 func _init(kind: int = 0) -> void:
 	_small = not Fight.is_elite(kind)
+	if _small:
+		_give = clampf(0.51/Fight.RADIUS[kind],0.7,1.2)
 	_train = kind==Fight.Kind.ENGINE
 	_dog = kind==Fight.Kind.HOUND
 	_walk = _dog or kind==Fight.Kind.CONDUCTOR
 	_solar = Fight.is_boss(kind)
 	_regent = Fight.Regents.PHASES.has(kind)
-	if not meshes.has(kind):
-		meshes[kind] = Parts.new().build(kind)
 	if not enamel:
 		enamel = ShaderMaterial.new()
 		enamel.shader = Motion
 	body.name = NAMES[kind]
-	body.mesh = meshes[kind]
+	body.mesh = geometry(kind)
 	if _regent and not regalia:
 		regalia = ShaderMaterial.new()
 		regalia.shader = RegentMotion
@@ -72,6 +82,10 @@ func reset_pose() -> void:
 	_held_time = 0.0
 	_axis = Vector2.ZERO
 	_stride = 0.0
+	_airborne = false
+	if _reaction != Vector3.ZERO:
+		_reaction = Vector3.ZERO
+		body.set_instance_shader_parameter(&"reaction",_reaction)
 	if _dog: body.set_instance_shader_parameter(&"muzzle",0.0)
 	if _fold != 0.0:
 		_fold = 0.0
@@ -98,8 +112,35 @@ func protect_player(player: Vector3,eye: Vector3) -> void:
 		body.set_instance_shader_parameter(&"fold",amount)
 
 
+func _impact(t: float, flash: float, impulse: Vector3, lift: float) -> void:
+	# Offset the upper body in the shot direction. Actual lift and travel
+	# stay entirely with the simulation. Compress on the first planted beat.
+	var response := _reaction
+	var dt := maxf(0.0,t-_last_time)
+	if flash>0.0 and impulse.length_squared()>0.001:
+		var force := _give*0.125/maxf(0.01,basis.z.length())
+		response.x = impulse.dot(basis.x)*force
+		response.y = impulse.dot(basis.z)*force
+	else:
+		response.x = move_toward(response.x,0.0,dt*4.4)
+		response.y = move_toward(response.y,0.0,dt*4.4)
+	if lift>0.001:
+		_airborne = true
+		response.z = -minf(1.0,lift*4.0)
+	elif _airborne:
+		_airborne = false
+		response.z = _give
+	else:
+		response.z = move_toward(response.z,0.0,dt*7.2)
+	if _reaction != response:
+		_reaction = response
+		body.set_instance_shader_parameter(&"reaction",_reaction)
+
+
 func pose(t: float, windup: float, flash: float, slam := false, tier := 0, guard := 0.0,
-		frozen := 0.0, shed := 0.0, gesture := 0) -> void:
+		frozen := 0.0, shed := 0.0, gesture := 0, impulse := Vector3.ZERO, lift := 0.0) -> void:
+	if _small and (flash>0.0 or _reaction!=Vector3.ZERO or lift>0.001):
+		_impact(t,flash,impulse,lift)
 	if _regent and gesture!=_gesture:
 		_gesture = gesture
 		body.set_instance_shader_parameter(&"gesture",gesture)

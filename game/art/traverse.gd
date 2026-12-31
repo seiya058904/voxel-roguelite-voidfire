@@ -63,7 +63,15 @@ func _init(kind: int) -> void:
 	loadout = LOAD[kind]
 
 static func _direction(a: Vector3, b: Vector3, u: float) -> Vector3:
-	if u>=1.0 or a.dot(b)<-0.96: return b
+	if u>=1.0: return b
+	if u<=0.0: return a
+	# A 180-degree retarget used to snap even at u=0, overriding the
+	# release axis. Follow the shortest arc, with a stable pole at pi.
+	if a.dot(b)<-0.96:
+		var normal := a.cross(b)
+		if normal.length_squared()<0.000001:
+			normal = a.cross(Vector3.UP if absf(a.y)<0.9 else Vector3.RIGHT)
+		return a.rotated(normal.normalized(),a.angle_to(b)*u)
 	return a.lerp(b,u).normalized()
 
 func _align(axis: Vector3, mount: Build.Mount, dt: float, shot: bool) -> Basis:

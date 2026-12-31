@@ -101,6 +101,29 @@ func _store() -> void:
 				if i < Build.GUN_SLOTS:
 					stock[id] = true
 	_check(stock.size()==Build.WEAPONS.size(),"all guns in circulation")
+	# A complete shelf with no commission is rescued on the next refresh.
+	# Vary locks, active slot and the rank needed, including a free refresh.
+	for mask in 8:
+		for kind in Build.WEAPONS:
+			var b := Build.new(SEED+kind,kind)
+			b.open_shop()
+			b.guns[0].rank = kind%2
+			for i in range(1,Build.CAPACITY):
+				var g := Build.Mount.new((kind+i)%Build.WEAPONS.size())
+				g.rank = Build.MAX_RANK
+				b.guns.append(g)
+			for i in Build.GUN_SLOTS:
+				b.offers[i] = (kind+10+i)%Build.WEAPONS.size()
+				b.locked[i] = bool(mask & (1<<i))
+			b.locked[Build.MOD_SLOT] = true
+			if kind%2: b._install(Build.Chip.TOKEN)
+			b.coins = b.reroll_cost
+			var before := b.offers.duplicate()
+			_check(b.reroll()==(mask!=7) and (mask==7 or (b.offers.has(kind) and b.coins==0)),
+				"reroll commission %d/%d"%[kind,mask])
+			for i in Build.GUN_SLOTS:
+				_check(b.offers[i]==before[i] if b.locked[i] else not before.has(b.offers[i]),
+					"rescue respects locks and rotates the full shelf")
 
 func _modules() -> void:
 	var b := Build.new(SEED,Gun.ROCKET)
@@ -316,7 +339,18 @@ func _crossfire() -> void:
 		var b := w.gear
 		b.guns.append(Build.Mount.new(kind))
 		w.start_wave()
-		_check(not b.guns[0].cover and not b.guns[1].cover,"two unranked guns retain base targeting")
+		_check(not b.guns[0].cover and b.guns[1].cover==(kind==Gun.ROCKET),
+			"only duplicate rocket pods cover at rank I")
+		if kind==Gun.ROCKET:
+			w.enemies.clear()
+			w.player = Vector3.ZERO
+			var distant := _dummy(w,Vector3.RIGHT*7)
+			var flanker := _dummy(w,Vector3.LEFT*2.6)
+			b.guns[0].pos = Vector3.RIGHT*2+Vector3.UP
+			b.guns[1].pos = Vector3.LEFT*2+Vector3.UP
+			w.arsenal.step(w,DT)
+			_check(w.arsenal.sights[0]==distant and w.arsenal.sights[1]==flanker,
+				"rank I lead tracks distant cluster while side pod covers close flank")
 		b.guns[0].rank = 2
 		b.guns[1].rank = 1
 		w.start_wave()
@@ -461,6 +495,14 @@ func _energy() -> void:
 		_check(effects.steam==1 and effects.dragon==2 and effects.coal==(8 if rank==2 else 4)
 				and stray.hp<stray.max_hp and (edge.hp<edge.max_hp)==(rank==2),
 				"one steam cloud across overlapping burns")
+		var pack := _fixture(Gun.DRAGON,rank)
+		for j in 4:
+			_dummy(pack,Vector3(5,0,0.38*j)).frozen = 0.6
+		_fire(pack)
+		var normalized := 0.0
+		for amount in impacts: normalized += amount/pack.gear.damage(pack.gear.guns[0])
+		_check(effects.steam==4 and impacts.size()==16 and is_equal_approx(normalized,4*(1+1.52*2.5)),
+			"all steam contacts survive; third overlapping cloud deals half")
 		var gem := _fixture(Gun.PRISM,rank)
 		root_target = _dummy(gem,Vector3.RIGHT*4)
 		for bearing in [0.64,-0.64,0.0]:

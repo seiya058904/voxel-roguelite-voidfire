@@ -108,9 +108,6 @@ func amplify(w,e,power: float,d2: float,weapon: int) -> float:
 		elif e.guard>0:
 			e.guard = 0.0
 			w.fx.emit("bore",e.center(),w.player,1.0)
-	if m[Chip.SICKLE] and e.hp*4<e.max_hp and not Encounter.is_elite(e.kind):
-		w.fx.emit("harvest",e.center(),w.player,1.0)
-		return e.hp*2.0
 	return power
 
 func finish(w,e,crit: bool,weapon: int,secondary: bool) -> void:

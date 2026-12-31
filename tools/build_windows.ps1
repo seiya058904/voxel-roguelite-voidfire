@@ -27,6 +27,7 @@ function Invoke-VoidfireBuildStep([string]$Step,[string[]]$Options) {
     }
 }
 Invoke-VoidfireBuildStep 'import' @('--import')
+Invoke-VoidfireBuildStep 'geometry' @('--script',(Join-Path $PSScriptRoot 'v21/bake.gd'))
 $exe = Join-Path $bin 'Voidfire.exe'
 Invoke-VoidfireBuildStep 'export' @('--export-release','Windows',$exe)
 Invoke-VoidfireBuildStep 'notices' @('--script',(Join-Path $PSScriptRoot 'notices.gd'),'--',(Join-Path $bin 'GODOT-NOTICES.txt'))

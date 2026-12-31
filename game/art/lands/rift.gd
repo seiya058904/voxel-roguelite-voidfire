@@ -8,13 +8,13 @@ const BASALT := Color("41375b")
 const CHISEL := Color("776b98")
 const AMETHYST := Color("a852ff")
 const IRIS := Color("eeacff")
-var orbs: Array[Node3D] = []
-var circles: Array[Node3D] = []
-var shards: Array[Node3D] = []
-var anchors := PackedVector3Array()
-var sight: Node3D
-var aperture: Node3D
-var whirl := ShaderMaterial.new()
+@export var orbs: Array[Node3D] = []
+@export var circles: Array[Node3D] = []
+@export var shards: Array[Node3D] = []
+@export_storage var anchors := PackedVector3Array()
+@export var sight: Node3D
+@export var aperture: Node3D
+@export_storage var whirl := ShaderMaterial.new()
 
 func _schedule() -> void:
 	assembly.append(_well)

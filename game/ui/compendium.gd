@@ -165,7 +165,7 @@ func _title() -> void:
 	_itinerary()
 	_text(Build.WEAPONS[show][0],Vector2(112,751),28,TONES[show],false,true,4)
 	_diamond(Vector2(253,752),3.8,SILK)
-	var opener := ["连射推敌，适合边走边打","引敌排成一线，蓄力贯穿","优先炸远敌，首轮补近防"]
+	var opener := ["连射推敌，适合边走边打","引敌排成一线，蓄力贯穿","首架炸远敌，副架守近身"]
 	_text(opener[show],Vector2(277,751),24,LIGHT,false,true,5)
 	_button(Rect2(110,812,385,95),"开始战斗   ›","start",0,true,true,36)
 	_button(Rect2(518,812,182,95),"图鉴","library",0,false,true,28)
@@ -191,6 +191,7 @@ func _shelf(group: int) -> void:
 	subject = browsing[0]
 
 func _browse(action: String,n := 0) -> void:
+	if action in ["library","return","shelf","page"]: page_epoch += 1
 	var keys := not keyboard.is_empty()
 	match action:
 		"atlas":
@@ -250,6 +251,9 @@ func _book_input(event: InputEvent) -> bool:
 			return true
 		if event.keycode in [KEY_PAGEUP,KEY_PAGEDOWN]:
 			_browse("page",1 if event.keycode==KEY_PAGEDOWN else -1)
+			return true
+		if event.keycode==KEY_HOME and booth:
+			booth.reset_angle()
 			return true
 		if event.keycode in [KEY_Q,KEY_E] and booth:
 			booth.swivel(Vector2(36 if event.keycode==KEY_E else -36,0))
@@ -328,7 +332,7 @@ func _library() -> void:
 		if gun:
 			_weapon(p-Vector2(0,16),id,199 if on else 186)
 		else:
-			_icon(PARTS[id] if mod else FOES[id],p-Vector2(0,18),145 if on else 137)
+			_icon(_picture(1,id) if mod else _picture(2,id),p-Vector2(0,18),145 if on else 137)
 		var label: String = Build.WEAPONS[id][0] if gun else (Build.MODS[id][0] if mod else Roster.NAMES[id])
 		_text(label,p+Vector2(0,63),23,ICE if id==subject else LIGHT)
 	_page_keys(Vector2(563,987),leaf,ceili(browsing.size()/float(PAGE)),"page")
@@ -345,7 +349,7 @@ func _library() -> void:
 		_glow(at,Vector2(31,31),Color(SILK,0.35))
 	_glow(p+Vector2(0,215),Vector2(465,44),Color(hue,0.51))
 	_portrait(GLASS)
-	_text("拖动旋转    ·    双击复位    ·    Q / E 转向",Vector2(1461,657),21,VELLUM)
+	_text("拖动或 Q / E 转向    ·    双击或 Home 复位",Vector2(1461,657),21,VELLUM)
 	var name_text: String
 	var action_text: String
 	var notes: String

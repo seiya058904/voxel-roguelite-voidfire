@@ -34,7 +34,39 @@ func make() -> World:
 
 func _groups() -> void:
 	var intro := {}
+	var shapes := {}
 	for site in World.Stations.NAMES.size():
+		var slots: Array[Vector2] = [Vector2.ZERO]
+		for i in range(1,8):
+			var offset := World.Campaign.formation(site,i)
+			for seen in slots:
+				check(offset.distance_squared_to(seen)>1.0,"separated formation positions")
+			slots.append(offset)
+		check(not shapes.has(slots),"district-specific formation")
+		shapes[slots] = true
+		var pack := World.new(41037,0,site)
+		pack.wave = 12
+		pack.streak = 4
+		pack._spawn(1.0/60)
+		check(pack.enemies.size()==slots.size(),"unchanged wave 13 pack size")
+		var anchor := pack.enemies[0].p
+		var away := anchor.normalized()
+		for i in pack.enemies.size():
+			var position := anchor+away.cross(Vector3.UP)*slots[i].x+away*slots[i].y
+			check(pack.enemies[i].p.is_equal_approx(position),"formation applied to live spawn")
+		var escorts := {}
+		for tier in 3:
+			var w := World.new(38821,0,site)
+			w.wave = 14
+			w.start_wave()
+			w.summon(World.Campaign.champion(site,w.wave),Vector3.RIGHT*10).tier = tier
+			w.streak = 13
+			var before := w.enemies.size()
+			w._spawn(1.0/60)
+			var id := w.enemies[before].kind
+			check(id in World.Campaign.District.LOCAL[site] and not escorts.has(id),"guardian-specific escort")
+			check(w.enemies.size()==before+World.Campaign.pack_size(14,13),"unchanged escort size")
+			escorts[id] = true
 		for wave in World.DURATION.size():
 			for n in 29:
 				var leader := World.Campaign.leader(site,wave,n,0)

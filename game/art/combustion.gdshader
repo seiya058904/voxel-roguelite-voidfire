@@ -147,7 +147,10 @@ void fragment() {
 		ink = mix(ink,vec3(1.53,0.202,0.017),smoothstep(0.303,0.48,h));
 		ink = mix(ink,vec3(2.03,0.823,0.062),smoothstep(0.51,0.72,h));
 		ink = mix(ink,vec3(2.48,1.755,0.662),smoothstep(0.759,0.979,h));
-		ink += vec3(1.92,0.276,0.021)*ember;
+		// Heat fractures travel up the coal after the white core rolls over.
+		float fissure = abs(fract(coal.y*2.6+coal.z*0.51-t*1.3)-0.5);
+		float seam = (1.0-smoothstep(0.009,0.065,fissure))*smoothstep(0.14,0.39,t)*(1.0-smoothstep(0.45,0.83,t));
+		ink += vec3(1.92,0.276,0.021)*ember + vec3(1.37,0.31,0.036)*seam;
 		ink *= 0.69+0.42*lit;
 		fade *= 1.0-0.37*smoothstep(0.29,0.51,t);
 	}

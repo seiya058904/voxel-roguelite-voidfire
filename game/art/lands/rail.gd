@@ -12,12 +12,12 @@ const VERMILION := Color("ad3235")
 const BARK := Color("50243f")
 const ROOF := Color("285278")
 const MULBERRY := Color("272042")
-var express: Node3D
-var locals: Array[Node3D] = []
-var pods: Array[Node3D] = []
-var clocks: Array[Node3D] = []
-var crowns: Array[Node3D] = []
-var strips := ShaderMaterial.new()
+@export var express: Node3D
+@export var locals: Array[Node3D] = []
+@export var pods: Array[Node3D] = []
+@export var clocks: Array[Node3D] = []
+@export var crowns: Array[Node3D] = []
+@export_storage var strips := ShaderMaterial.new()
 
 func _schedule() -> void:
 	for i in 3:

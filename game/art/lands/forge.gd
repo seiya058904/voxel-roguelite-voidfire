@@ -6,11 +6,11 @@ const OXIDE := Color("541f27")
 const FIRE := Color("ff720a")
 const FLARE := Color("ffd261")
 const STONE := Color("323343")
-var wheels: Array[Node3D] = []
-var hammers: Array[Node3D] = []
-var stock: Array[Node3D] = []
-var cages: Array[Node3D] = []
-var furnace: Array[OmniLight3D] = []
+@export var wheels: Array[Node3D] = []
+@export var hammers: Array[Node3D] = []
+@export var stock: Array[Node3D] = []
+@export var cages: Array[Node3D] = []
+@export var furnace: Array[OmniLight3D] = []
 
 func _schedule() -> void:
 	assembly.append(_mountains)

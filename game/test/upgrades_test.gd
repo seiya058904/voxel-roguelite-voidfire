@@ -11,6 +11,7 @@ var events := {}
 
 func _initialize() -> void:
 	_inventory()
+	_compatibility()
 	_shop()
 	_recovery()
 	_travel()
@@ -84,6 +85,36 @@ func _inventory() -> void:
 	var line := Advice.stat(b,Chip.QUIVER,true)
 	check(b.choose(0) and line==Advice.stat(b,Chip.QUIVER,false),"on-level arrow preview")
 
+func _compatibility() -> void:
+	# Probe every single-mount rack through the same purchase and undo
+	# paths as the shop. Do not infer eligibility from the shop's answer.
+	const Gun := Build.Gun
+	for kind in Build.WEAPONS:
+		for rank in 3:
+			var b := Build.new(125,kind)
+			b.guns[0].rank = rank
+			b.open_shop()
+			b.coins = 100
+			for id in Build.MODS.size():
+				var expected := true
+				match id:
+					Chip.THREAD: expected = false
+					Chip.FUSION,Chip.REIGNITE: expected = kind in Build.EXPLOSIVES
+					Chip.SHATTER,Chip.SNOW: expected = kind in [Gun.FROST,Gun.SPIRE] or (kind==Gun.HOOK and rank==2)
+					Chip.WING: expected = kind in [Gun.THUNDER,Gun.ARC]
+					_:
+						if Build.PARTNERS.has(id): expected = kind in Build.PARTNERS[id]
+				var offer := Build.WEAPONS.size()+id
+				b.offers[Build.MOD_SLOT] = offer
+				var cost := b.price(offer)
+				var bought := b.buy(Build.MOD_SLOT)
+				var valid := bought==expected
+				if bought:
+					valid = valid and b.modules[id]==1 and b.coins==100-cost and b.mod_buys==1
+					if not b.undo(): valid = false
+				check(valid and b.coins==100 and b.mod_buys==0 and b.modules[id]==0 and b.offers[Build.MOD_SLOT]==offer,
+					"purchase and rollback %d/%d/%d"%[kind,rank,id])
+
 func _shop() -> void:
 	var b := Build.new(125)
 	b.coins = 99
@@ -104,6 +135,36 @@ func _shop() -> void:
 	for n in 12:
 		b.collect(2)
 	check(b.coins==26 and b.xp==24 and b.picked==12,"bonus income is not xp or pickups")
+	var w := sample([])
+	b = w.gear
+	w.wave = World.DURATION.size()-2
+	w.start_wave()
+	b.open_shop()
+	var abacus := Build.WEAPONS.size()+Chip.ABACUS
+	b.offers[Build.MOD_SLOT] = abacus
+	b.locked[Build.MOD_SLOT] = true
+	check(b.allowed(Chip.ABACUS),"income can still be spent before final supply")
+	b.xp = b.needed
+	w._clear_wave()
+	check(w.phase==World.Phase.CHOICE and not b.allowed(Chip.ABACUS) and b.allowed(Chip.TOKEN),
+		"no stranded income in pre-shop level choices")
+	w.level_up(0)
+	check(w.phase==World.Phase.SHOP and b.offers[Build.MOD_SLOT]!=abacus and not b.locked[Build.MOD_SLOT],
+		"replace an obsolete held offer on the last shelf")
+	w.next_wave()
+	check(not b.allowed(Chip.ABACUS) and not b.allowed(Chip.TOKEN),"no terminal discounts")
+	for profile in [[Build.Gun.ROCKET,Chip.FUSION,Chip.REIGNITE,Chip.COALS],
+			[Build.Gun.SPIRE,Chip.SHATTER,Chip.SNOW],[Build.Gun.THUNDER,Chip.WING,Chip.CAPACITOR]]:
+		b = Build.new(86,profile[0])
+		b.guns.append(Build.Mount.new(Build.Gun.WHEEL))
+		b._install(Chip.THREAD)
+		for id in profile.slice(1): b._install(id)
+		var lost := b.severed_by_sale(0)
+		for id in profile.slice(1):
+			check(lost.contains(Build.MODS[id][0]),"warn of dormant upgrade "+str(id))
+		check(lost.contains(Build.MODS[Chip.THREAD][0]),"warn of lost alternating hits")
+		b.guns.append(Build.Mount.new(profile[0]))
+		check(b.severed_by_sale(0).is_empty(),"no warning while a backup remains")
 
 func _recovery() -> void:
 	var w := sample([Chip.GOURD,Chip.PARASOL,Chip.LION])
@@ -214,6 +275,15 @@ func _triggers() -> void:
 	elite.max_hp = 1000
 	elite.guard = 2
 	check(is_equal_approx(w.boosts.amplify(w,elite,10,0,0),11.8) and elite.guard==2,"elite immune to guard break and execution")
+	w = sample([Chip.SICKLE])
+	var plate := w.summon(World.Encounter.Kind.SCARAB,Vector3.RIGHT*5)
+	plate.hp = 8.0
+	plate.guard = 1.0
+	w._hit(plate,1.0,Vector3.RIGHT,0,0,true)
+	check(plate.hp>0 and not events.has("harvest"),"no chained execution")
+	w._hit(plate,1.0,Vector3.RIGHT,0,0)
+	check(plate.hp==0 and events.get("harvest")==1 and is_equal_approx(w.gear.total_damage(),8),
+		"direct execute ignores both guard and frontal armor, no overkill credit")
 
 func _shots() -> void:
 	var w := sample([Chip.PENDULUM])
