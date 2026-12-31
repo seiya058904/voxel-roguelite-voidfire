@@ -1,0 +1,174 @@
+smoke.log
+game/test/combat_test passed
+COMBAT_TEST checks=114 failures=0
+game/test/arsenal_test passed
+ARSENAL PASS checks=2859 errors=0
+game/test/encounter_test passed
+ENCOUNTER_TEST checks=14312 failures=0
+game/test/upgrades_test passed
+UPGRADES checks=5782 failures=0
+game/test/couplings_test passed
+LINKS checks=1119 modules=18 failures=0
+game/test/district_test passed
+DISTRICT checks=3556 failures=0
+game/test/coast_test passed
+COAST cases=1047 failures=0 outward and return ticks=[128, 172]
+game/test/wardens_test passed
+WARDENS checks=10885 failures=0
+game/test/regents_test passed
+REGENTS checks=6049 failures=0
+game/test/timetable_test passed
+TIMETABLE checks=19381 failures=0
+game/test/eclipse_test passed
+ECLIPSE checks=34646 failures=0
+tools/v21/regression passed
+REGRESSION PASS
+tools/v21/foe_review passed
+FOE_REVIEW checks=5628 failures=0
+tools/v21/soundcheck passed
+SOUND checks=458 failures=0
+tools/v21/soundentry passed
+SOUND_ENTRY pairs=102 triggers=102 blasts=5
+tools/v2/telegraph passed
+TELEGRAPH PASS
+tools/d_fx_test passed
+D_FX checks=3220 failures=0
+tools/d_fx_salvo passed
+tools/v2/atlas passed
+ATLAS PASS
+tools/v2/clockwork passed
+CLOCKWORK { 3: 5, 4: 4, 5: 3, 7: 2, 8: 3, 9: 3 } poses=1746 radial vertex gaps=(0.049708, 0.040368) vertices=3427689 blade error=0.00000053312016
+tools/v2/sockets passed
+REFIRE tracks=2 live_flashes=1 reused_pulse_and_particle=true
+tools/v2/overheat passed
+OVERHEAT frames=6460 dropped=0 stale=0 live=30108 superseded=9240
+tools/v2/gait passed
+tools/v2/impact passed
+IMPACT peak 19
+tools/v2/book passed
+CODEX PASS previews=128
+tools/ui_sounds passed
+tools/d_audit passed
+AUDIT passed=23 failures=[]
+tools/campaign_test passed
+SIMULATIONS 3/3
+INPUT PASS passed=370 failures=[]
+PACK resources=85 icons=128 batches=481 instances=37429 failed=false
+COMPLETE 1 CLEARED hp 12 kills 4970 time 492.104166666548
+Windows x64 archive passed
+
+d_audit.log
+PASS number key selects railgun and Enter starts
+PASS contact with lethal clockwork mouse reaches defeat
+PASS returning from defeat animates the title diorama
+PASS wave completion opens four live offers
+PASS direction key selects first purchase
+PASS refresh and confirm in same input batch cannot purchase unseen stock
+PASS no third-tier action one battery short
+PASS third-tier action enabled at two base prices
+PASS keyboard previews the second-tier commission
+PASS full-rack commission spends exact price and keeps six mounts
+PASS Ctrl+Z restores commission, mount and price
+PASS Escape pauses combat
+PASS pause shows only one active module frame
+PASS Escape resumes combat
+PASS overtime elite kill opens the shop
+PASS new wave starts at full speed after overtime elite defeat
+CAMERA positions=8120 outside=0 HUD_overlap=0 min_head_y=167.042114257813 viewport=[P: (0.0, 0.0), S: (1920.0, 1080.0)]
+PASS eyes and feet remain inside the viewport under boss pull
+PASS eyes and feet avoid core HUD under settled boss pull
+PASS damage gates survive an oversized hit
+PASS each committed cast creates matching warning meshes and the final volley fires
+PASS death performance finishes and clears projectiles and markers
+PASS title resets eclipse light and music
+PASS foe, pulse and debris reuse is bounded across five forced reopens
+AUDIT passed=23 failures=[]
+
+game.log
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+D3D12 12_0 - Forward+ - Using Device #0: AMD - AMD Radeon RX 7900 XT
+CODEX PASS previews=128
+
+game.log
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+D3D12 12_0 - Forward+ - Using Device #0: AMD - AMD Radeon RX 7900 XT
+BORES samples=816 vertical=408 max_error=0.000008 nonvertical=0.000001 twin=0.000001 travel=0.392979 drift=0 angle=0.000007 stale=0
+FLASHES 816 effect origins max error 0.0000077 lift 0.3930
+
+game.log
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+D3D12 12_0 - Forward+ - Using Device #0: AMD - AMD Radeon RX 7900 XT
+ROUTES PASS [0, 1, 2, 3, 4, 5] nodes=[530, 530, 530]
+
+game.log
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+D3D12 12_0 - Forward+ - Using Device #0: AMD - AMD Radeon RX 7900 XT
+IMPACT pod { "salvo": 1, "hit": 1, "burst": 1 } peak=19 end=0 stamped=true alive=0
+IMPACT kiln { "mortar": 1, "hit": 1, "burst": 1 } peak=13 end=0 stamped=true alive=0
+IMPACT streak { "mortar": 1, "hit": 6, "break": 6, "burst": 1 } peak=13 end=0 stamped=true alive=0
+IMPACT critical { "critical": 1 } peak=0 end=0 stamped=true alive=0
+IMPACT peak 19
+
+game.log
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+D3D12 12_0 - Forward+ - Using Device #0: AMD - AMD Radeon RX 7900 XT
+ATLAS PASS
+
+sweep.log
+CLEARANCE 74664 poses, 52277289 detail vertices checked, 0 weapons 0 intrusions, minimum 0.06729m at 1 Fin1 tier=2 pitch=18 tick=3 by pitch {  }
+
+opposite.log
+CLEARANCE 74664 poses, 53030704 detail vertices checked, 0 weapons 0 intrusions, minimum 0.06729m at 1 Fin1 tier=2 pitch=18 tick=3 by pitch {  }
+
+captured.log
+COLD workers=4 rail_us=84 lotus_us=24 deferred=true
+MUSIC foreground us peaks (queue region, night, rush, eclipse, market) [15, 391, 514, 442, 638]
+ONSETS n=34 median=1.587 p95=1.746 max=1.769 min_side_db=8.420
+BARRAGE frames=529200 peak=-2.83 rms=-18.81 dBFS overs=0 drops=0
+SOUND checks=494 failures=0
+
+mixer-2.0.0.log
+MIXER version=2.0.0 ready_us=83105 menu_bytes=6754326
+MIXER lap=1 max_sample_bytes=6761662 settled_bytes=6756910 rest_bytes=6756910 cached=["market", "eclipse", "night", "rush"]
+MIXER lap=2 max_sample_bytes=6761662 settled_bytes=6756910 rest_bytes=6756910 cached=["market", "eclipse", "night", "rush"]
+MIXER lap=3 max_sample_bytes=6761662 settled_bytes=6756910 rest_bytes=6756910 cached=["market", "eclipse", "night", "rush"]
+MIXER after_free_bytes=8956 cached=[]
+MIXER free_repeat=1 delta_bytes=8956 cached=[]
+MIXER free_repeat=2 delta_bytes=8956 cached=[]
+MIXER free_repeat=3 delta_bytes=8956 cached=[]
+
+mixer-2.1.0.log
+MIXER version=2.1.0 ready_us=53515 menu_bytes=5264124
+MIXER lap=1 max_sample_bytes=6288086 settled_bytes=5264296 rest_bytes=4525320 cached=["market", "night_rift", "air_rift"]
+MIXER lap=2 max_sample_bytes=6288418 settled_bytes=5264628 rest_bytes=4525320 cached=["market", "night_rift", "air_rift"]
+MIXER lap=3 max_sample_bytes=6288418 settled_bytes=5264628 rest_bytes=4525320 cached=["market", "night_rift", "air_rift"]
+MIXER after_free_bytes=224076 cached=[]
+MIXER free_repeat=1 delta_bytes=224076 cached=[]
+MIXER free_repeat=2 delta_bytes=224076 cached=[]
+MIXER free_repeat=3 delta_bytes=224076 cached=[]
+
+retention.log
+RESET 1 nodes=948 resources=671 bytes=216730648 spare=1
+RESET 2 nodes=948 resources=673 bytes=216945022 spare=1
+RESET 3 nodes=948 resources=669 bytes=215061246 spare=1
+RESET 4 nodes=948 resources=665 bytes=213316181 spare=1
+RESET 5 nodes=948 resources=665 bytes=213368397 spare=1
+RESET 6 nodes=948 resources=665 bytes=213386189 spare=1
+RESET 7 nodes=948 resources=665 bytes=213316421 spare=1
+RESET 8 nodes=948 resources=665 bytes=213316421 spare=1
+RESET 9 nodes=948 resources=661 bytes=211557090 spare=1
+RESET 10 nodes=948 resources=659 bytes=211232362 spare=1
+RESET 11 nodes=948 resources=659 bytes=211232362 spare=1
+RESET 12 nodes=948 resources=661 bytes=211557282 spare=1
+RESET 13 nodes=948 resources=661 bytes=211557282 spare=1
+RESET 14 nodes=948 resources=661 bytes=211557570 spare=1
+RESET 15 nodes=948 resources=659 bytes=211232650 spare=1
+RESET 16 nodes=948 resources=659 bytes=211232650 spare=1
+DISPOSE orphan_delta=0.0 rc=0
+
+mix.log
+MIX seconds=73.9 stereo_peak=0.86439400911331 backlog_samples=4829
+REEL frames=4434 seconds=73.9 shots=0 rc=0
+
+game.log
+REEL frames=4434 seconds=73.9 shots=21 rc=0
