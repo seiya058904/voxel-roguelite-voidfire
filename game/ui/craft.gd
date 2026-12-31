@@ -25,8 +25,8 @@ const BRASS := Color("b47830")
 const EDGE := Color("52837c")
 const ICE := Color("bffff1")
 const DARK := Color("08101e")
-var font := SystemFont.new()
-var number := SystemFont.new()
+var font: Font
+var number: Font
 var gleam := GradientTexture2D.new()
 var clock := 0.0
 
@@ -48,10 +48,18 @@ func _theme() -> void:
 	for id in 3:
 		_picture(0,id)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	font.font_names = PackedStringArray(["Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC","SimHei"])
-	font.font_weight = 760
-	number.font_names = PackedStringArray(["Bahnschrift","Arial Black","Segoe UI"])
-	number.font_weight = 850
+	if OS.has_feature("web"):
+		font = load("res://web/NotoSansSC-Bold.otf")
+		number = font
+	else:
+		var face := SystemFont.new()
+		face.font_names = PackedStringArray(["Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC","SimHei"])
+		face.font_weight = 760
+		font = face
+		var digits := SystemFont.new()
+		digits.font_names = PackedStringArray(["Bahnschrift","Arial Black","Segoe UI"])
+		digits.font_weight = 850
+		number = digits
 	preload("type_cache.gd").prepare(self,font,number)
 	draw.connect(func(): _plate_slot = 0)
 	var g := Gradient.new()

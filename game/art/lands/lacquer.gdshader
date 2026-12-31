@@ -10,6 +10,7 @@ void vertex() {
 	metal = INSTANCE_CUSTOM.g;
 	local = VERTEX;
 	pigment = COLOR.rgb;
+	if (OUTPUT_IS_SRGB) pigment = pow(max(pigment,vec3(0.0)),vec3(1.0/2.2));
 }
 
 void fragment() {

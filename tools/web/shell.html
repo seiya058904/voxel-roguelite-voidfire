@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08121f">
+<meta name="revision" content="@REVISION@">
+<title>体素肉鸽 · 虚空火力</title>
+$GODOT_HEAD_INCLUDE
+<style>
+*{box-sizing:border-box}
+html,body,canvas,main{margin:0;width:100%;height:100%;overflow:hidden;background:#08121f;color:#fff4d6}
+body{font:16px/1.6 system-ui,sans-serif;user-select:none;overscroll-behavior:none}
+canvas{display:block;outline:none;touch-action:none}
+main{position:fixed;inset:0;display:grid;place-content:center;text-align:center;
+ background:radial-gradient(ellipse at 50% 44%,#173348,#08121f 65%)}
+main[hidden]{display:none}
+h1{margin:0 0 .15em;font-size:clamp(28px,7vmin,64px);letter-spacing:.14em;color:#ffc85a}
+small{letter-spacing:.24em;font-size:12px;color:#60ffcf}
+progress{margin:2em auto .75em;width:min(76vw,380px);height:9px;accent-color:#60ffcf}
+p{margin:.3em 1em;color:#c3d5e2}
+a{color:inherit}
+footer{position:fixed;bottom:3vh;width:100%;color:#a4b7c8;font-size:12px}
+aside{position:fixed;bottom:1%;left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:8px;
+ background:#08121fea;color:#ffcf76;pointer-events:none;font-size:clamp(12px,2.4vmin,18px);white-space:nowrap}
+aside:empty{display:none}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0" aria-label="虚空火力" oncontextmenu="return false">请使用支持 WebGL 2 的浏览器</canvas>
+<main id="loading">
+<h1>虚空火力</h1><small>V O I D F I R E</small>
+<progress id="bar" max="1" aria-label="加载进度"></progress>
+<div id="status" role="status">正在准备六座战场…</div>
+<p>点击或按键开启声音 · 触屏建议横屏游玩</p>
+<footer>@VERSION@　·　<a href="GODOT-NOTICES.txt">引擎许可</a>　·　<a href="OFL.txt">字体许可</a>　·　<a href="LICENSE.txt">版权</a></footer>
+</main>
+<aside role="alert" id="notice"></aside>
+<script src="$GODOT_URL"></script>
+<script>
+'use strict';
+const canvas = document.getElementById('canvas');
+const loading = document.getElementById('loading');
+const bar = document.getElementById('bar');
+const message = document.getElementById('status');
+const notice = document.getElementById('notice');
+const config = $GODOT_CONFIG;
+let db;
+let warning = '';
+function protect(text = '无法保存设置，本次更改仅在当前页面有效') {
+    db?.close();
+    db = null;
+    warning = text;
+    notice.textContent = text;
+}
+function fail(text) {
+    loading.hidden = false;
+    bar.hidden = true;
+    message.textContent = text;
+}
+function hint(text) {
+    notice.textContent = text;
+    setTimeout(() => { notice.textContent = warning; }, 3500);
+}
+window.VoidfireWeb = {
+    preferences: null,
+    protect() { protect('原设置无法读取，已保留原件。本次更改仅在当前页面有效'); },
+    save(text) {
+        if (!db) return;
+        try {
+            const tx = db.transaction('settings', 'readwrite');
+            tx.onabort = () => protect();
+            tx.objectStore('settings').put(text, 'preferences.cfg');
+        } catch { protect(); }
+    },
+    listen(event) {
+        function unlock() {
+            event('gesture');
+            for (const key of ['pointerdown','keydown']) window.removeEventListener(key, unlock, true);
+        }
+        for (const key of ['pointerdown','keydown']) window.addEventListener(key, unlock, true);
+        window.addEventListener('blur', () => event('blur'));
+        document.addEventListener('visibilitychange', () => { if (document.hidden) event('blur'); });
+    },
+    focused() { return document.hasFocus() && !document.hidden; },
+    prepare() {
+        message.textContent = '正在准备战场…';
+        bar.removeAttribute('value');
+        loading.hidden = false;
+    },
+    ready() {
+        loading.hidden = true;
+        if (!document.hidden) canvas.focus();
+    },
+    async fullscreen() {
+        try {
+            if (document.fullscreenElement) await document.exitFullscreen();
+            else await document.documentElement.requestFullscreen();
+            canvas.focus();
+        } catch { hint('全屏不可用，请使用浏览器的全屏功能'); }
+    }
+};
+
+// Pages projects can share an origin. Mount no shared /userfs database.
+// Commit one complete ConfigFile per transaction and fail closed on read errors.
+function restore() {
+    return new Promise(resolve => {
+        let done = false;
+        const timeout = setTimeout(unavailable, 3500);
+        function unavailable() {
+            if (done) return;
+            done = true;
+            clearTimeout(timeout);
+            protect();
+            resolve();
+        }
+        try {
+            const open = indexedDB.open('voxel-roguelite-voidfire', 1);
+            open.onupgradeneeded = () => open.result.createObjectStore('settings');
+            open.onblocked = open.onerror = unavailable;
+            open.onsuccess = () => {
+                if (done) { open.result.close(); return; }
+                db = open.result;
+                db.onversionchange = () => protect();
+                try {
+                    const tx = db.transaction('settings');
+                    const read = tx.objectStore('settings').get('preferences.cfg');
+                    tx.onabort = unavailable;
+                    tx.oncomplete = () => {
+                        if (done) return;
+                        done = true;
+                        clearTimeout(timeout);
+                        const value = read.result;
+                        if (value !== undefined) {
+                            if (typeof value === 'string' && value.length < 16384) VoidfireWeb.preferences = value;
+                            else VoidfireWeb.protect();
+                        }
+                        resolve();
+                    };
+                } catch { unavailable(); }
+            };
+        } catch { unavailable(); }
+    });
+}
+canvas.addEventListener('webglcontextlost', () => fail('图形设备连接中断，请关闭此页面，稍后重试'));
+async function boot() {
+    if (!window.Engine) throw new Error('Engine download failed');
+    if (Engine.getMissingFeatures({threads: $GODOT_THREADS_ENABLED}).length) {
+        fail('需要 WebGL 2 和 WebAssembly，请使用支持硬件加速的浏览器');
+        return;
+    }
+    // Godot 4.8 links generic GLES3 programs even for lighting combinations
+    // never drawn. The Web rig has no rectangular emitters. Specialize just
+    // those programs on this canvas, using the renderer's own light switch.
+    const getContext = canvas.getContext.bind(canvas);
+    canvas.getContext = (type, options) => {
+        const gl = getContext(type, options);
+        if (gl && type === 'webgl2') {
+            delete canvas.getContext;
+            const submit = gl.shaderSource.bind(gl);
+            gl.shaderSource = (shader, source) => {
+                if (source.includes('uniform uint area_light_indices[') && !source.includes('#define DISABLE_LIGHT_AREA\n')) {
+                    source = source.replace('#version 300 es\n', '#version 300 es\n#define DISABLE_LIGHT_AREA\n');
+                }
+                submit(shader, source);
+            };
+        }
+        return gl;
+    };
+    const engine = new Engine(config);
+    await restore();
+    await engine.startGame({
+        canvas, persistentPaths: [],
+        onProgress(current, total) {
+            if (total > 0) {
+                bar.value = current / total;
+                message.textContent = current < total ? '正在加载 ' + Math.floor(100 * bar.value) + '%' : '正在点亮夜市，首次加载需要一点时间…';
+            }
+        },
+        onExit() { fail('游戏已结束，请刷新页面重新开始'); }
+    });
+}
+boot().catch(error => {
+    console.error(error);
+    fail('加载失败，请检查网络并刷新页面');
+});
+</script>
+</body>
+</html>

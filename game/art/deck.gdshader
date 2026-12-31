@@ -232,6 +232,10 @@ void fragment() {
 	float tidal = exp(-abs(length(p*vec2(0.74,1.0))-11.0-0.39*sin(clock*0.68))*0.63);
 	sheen += tidal*vec3(0.065,0.022,0.006)*eclipse.x*joint*shine;
 	ALBEDO = stone;
+	if (OUTPUT_IS_SRGB) {
+		ALBEDO = pow(max(stone, vec3(0.0)), vec3(0.52));
+		sheen = pow(max(sheen, vec3(0.0)), vec3(0.63));
+	}
 	METALLIC = 0.08+rail*0.4;
 	SPECULAR = 0.18+0.07*wet;
 	ROUGHNESS = 0.67-0.39*wet-0.073*rail;

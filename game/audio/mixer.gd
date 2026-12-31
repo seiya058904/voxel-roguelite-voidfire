@@ -145,7 +145,7 @@ func _ready() -> void:
 		tones[key] = load("res://audio/tone_"+key+".wav")
 	# Four shared stereo sends. The camera faces down -Z in battle, so the
 	# lateral component from the listener is always world X. UI stays central.
-	for i in PAN.size():
+	for i in (0 if OS.has_feature("web") else PAN.size()):
 		var bus := AudioServer.get_bus_count()
 		var label := StringName("Field_%s_%s"%[get_instance_id(),i])
 		var stereo := AudioEffectPanner.new()
@@ -178,8 +178,9 @@ func shutdown() -> void:
 	fading_air.stop()
 	for voice in voices:
 		voice.stop()
-	for path in requests.values():
-		ResourceLoader.load_threaded_get(path)
+	if not OS.has_feature("web"):
+		for path in requests.values():
+			ResourceLoader.load_threaded_get(path)
 	requests.clear()
 
 func _exit_tree() -> void:
@@ -187,6 +188,8 @@ func _exit_tree() -> void:
 	# An accelerated check can finish all six closing frames between audio callbacks.
 	if not _shutdown:
 		shutdown()
+	if OS.has_feature("web"):
+		return
 	# Godot 4.7 frees stopped streams on a 512-frame mix. Some drivers request
 	# smaller chunks, so wait for a callback past that block, bounded if stalled.
 	var start := Time.get_ticks_usec()
@@ -206,7 +209,7 @@ func _queue(key: String) -> void:
 	if requests.has(key):
 		return
 	var path := "res://audio/"+key+".ogg"
-	if ResourceLoader.load_threaded_request(path,"AudioStreamOggVorbis")==OK:
+	if OS.has_feature("web") or ResourceLoader.load_threaded_request(path,"AudioStreamOggVorbis")==OK:
 		requests[key] = path
 	else:
 		push_error("Cannot request "+path)
@@ -237,7 +240,7 @@ func _poll() -> void:
 		if key==next_score and key!=current_score:
 			continue
 		var path: String = requests[key]
-		var status := ResourceLoader.load_threaded_get_status(path)
+		var status := ResourceLoader.THREAD_LOAD_LOADED if OS.has_feature("web") else ResourceLoader.load_threaded_get_status(path)
 		if status==ResourceLoader.THREAD_LOAD_IN_PROGRESS: continue
 		requests.erase(key)
 		if status!=ResourceLoader.THREAD_LOAD_LOADED:
@@ -245,7 +248,9 @@ func _poll() -> void:
 			continue
 		# A direct launch may run on the very frame of a region change.
 		# Only take a completed job, and discard any superseded result.
-		var stream: AudioStreamOggVorbis = ResourceLoader.load_threaded_get(path)
+		if key!=next_air and key!=current_score and OS.has_feature("web"):
+			continue
+		var stream: AudioStreamOggVorbis = load(path) if OS.has_feature("web") else ResourceLoader.load_threaded_get(path)
 		if key==next_air:
 			var former := air
 			air = fading_air
@@ -428,7 +433,9 @@ func _free(pool: Array) -> int:
 
 func _play(index: int, relative: Vector3) -> void:
 	var voice := voices[index]
-	if index!=16 and index!=17 and index!=27:
+	# Web Audio samples ignore AudioEffectPanner. Keep the same voice
+	# priorities, gain envelopes and original stereo recordings on Master.
+	if not pan_buses.is_empty() and index!=16 and index!=17 and index!=27:
 		var x := absf(relative.x)
 		if x<0.82:
 			voice.bus = &"Master"

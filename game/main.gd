@@ -18,6 +18,10 @@ var hit_stop := 0.0
 var slow := 0.0
 var config := ConfigFile.new()
 var rng := RandomNumberGenerator.new()
+var browser: JavaScriptObject
+var browser_event: JavaScriptObject
+var warming := false
+var warmed := false
 
 func _ready() -> void:
 	DisplayServer.window_set_title("体素肉鸽：虚空火力  |  Voxel Roguelite: Voidfire")
@@ -34,7 +38,18 @@ func _ready() -> void:
 	ui.command.connect(act)
 	ui.demo = replay!=null
 	ui.hover.connect(func(): sound.cue("hover"))
-	if not replay and config.load(SETTINGS)==OK:
+	if OS.has_feature("web"):
+		# World integrates movement and collisions in _physics_process.
+		# Empty physics spaces otherwise allocate four uncollected worker
+		# groups per tick in the single-thread Godot 4.8 template.
+		PhysicsServer2D.set_active(false)
+		PhysicsServer3D.set_active(false)
+		browser = JavaScriptBridge.get_interface("VoidfireWeb")
+		if browser:
+			AudioServer.set_bus_mute(0,true)
+			browser_event = JavaScriptBridge.create_callback(_browser_event)
+			browser.listen(browser_event)
+	if not replay and _load_preferences():
 		ui.soft = _option("view","low",false)
 		ui.mute = _option("sound","muted",false)
 		ui.tremor = _option("view","shake",true)
@@ -52,6 +67,39 @@ func _ready() -> void:
 	field.quality(ui.soft)
 	field.strength = 1.0 if ui.tremor else 0.0
 	_home()
+	if browser:
+		await RenderingServer.frame_post_draw
+		browser.ready()
+
+func _browser_event(args: Array) -> void:
+	if args[0]=="gesture":
+		AudioServer.set_bus_mute(0,ui.mute)
+	elif args[0]=="blur":
+		_focus_lost()
+
+func _load_preferences() -> bool:
+	if not browser:
+		return config.load(SETTINGS)==OK
+	# The shell restores only this game's preferences, never another
+	# GitHub Pages project's /userfs or a partially read configuration.
+	if browser.preferences == null:
+		return false
+	var saved := ConfigFile.new()
+	if saved.parse(browser.preferences)!=OK or not (saved.has_section("view") or saved.has_section("sound")):
+		browser.protect()
+		return false
+	for section in saved.get_sections():
+		for key in saved.get_section_keys(section):
+			var value: Variant = saved.get_value(section,key)
+			if section=="view" and key=="size":
+				if (value is float or value is int) and is_finite(value):
+					continue
+			elif value is bool:
+				continue
+			browser.protect()
+			return false
+	config = saved
+	return true
 
 func _option(section: String,key: String,fallback: bool) -> bool:
 	var value: Variant = config.get_value(section,key,fallback)
@@ -69,6 +117,8 @@ func _save() -> void:
 	config.set_value("view","panorama",field.view>=Stage.FAR_VIEW-0.05)
 	if config.save(SETTINGS) != OK:
 		ui.notify("本次设置无法保存")
+	elif browser:
+		browser.save(config.encode_to_text())
 
 func _home() -> void:
 	hit_stop = 0.0
@@ -153,6 +203,8 @@ func _effect(key: String, a: Vector3, b: Vector3, value: float) -> void:
 		sound.combat(key,value,w.arsenal.firing_rank,w.last_boss,a-w.player,w.arsenal.burst_source,w.arsenal.burst_echo)
 
 func act(key: String, n := 0) -> void:
+	if warming and key!="pause":
+		return
 	if key in ["buy","fuse","lock"] and (w.phase!=World.Phase.SHOP or n<0 or n>=w.gear.offers.size()):
 		return
 	if key=="slot" and (n<0 or n>=w.gear.guns.size()):
@@ -171,13 +223,33 @@ func act(key: String, n := 0) -> void:
 			ui.starting = n
 			_home()
 		"start":
-			_begin()
+			if browser and not replay and not warmed:
+				# Let the browser paint the transition before the synchronous
+				# WebGL link. The first enemy and FX passes cost no game time.
+				warming = true
+				browser.prepare()
+				await RenderingServer.frame_post_draw
+				await get_tree().process_frame
+				_begin()
+				await RenderingServer.frame_post_draw
+				field.effects.glow.visible_instance_count = 0
+				warmed = true
+				warming = false
+				browser.ready()
+				if not browser.focused(): _focus_lost()
+			else:
+				_begin()
 		"home":
 			_home()
 		"retry":
 			_begin(w.phase == World.Phase.LOST or ui.pause)
 		"exit":
 			get_tree().quit()
+		"fullscreen":
+			if browser: browser.fullscreen()
+		"zoom":
+			field.view = Stage.DEFAULT_VIEW if field.view>=Stage.FAR_VIEW-0.05 else Stage.FAR_VIEW
+			_save()
 		"pause":
 			if not ui.menu and w.phase==World.Phase.FIGHT:
 				ui.pause = not ui.pause
@@ -185,6 +257,8 @@ func act(key: String, n := 0) -> void:
 		"mute":
 			ui.mute = not ui.mute
 			sound.mute(ui.mute)
+			# A Web Audio sample may still have a buffered tail after pause.
+			if browser: AudioServer.set_bus_mute(0,ui.mute)
 			_save()
 		"quality":
 			ui.soft = not ui.soft
@@ -270,8 +344,14 @@ func _shop(key: String, n: int) -> void:
 				ui.notify("武器已升阶")
 
 func _notification(what: int) -> void:
-	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and w and not replay and not ui.demo:
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT or (browser and what==NOTIFICATION_WM_WINDOW_FOCUS_OUT):
+		_focus_lost()
+
+func _focus_lost() -> void:
+	if is_node_ready() and w and not replay and not ui.demo:
 		ui.pressed_key = ""
+		if browser:
+			ui.release_stick()
 		if ui.booth:
 			ui.booth.touch = false
 			ui.booth.inertial = 0
@@ -289,6 +369,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var code: Key = event.keycode
 	if code==KEY_F11:
+		if browser:
+			browser.fullscreen()
+			return
 		var full := DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	elif code==KEY_M:
@@ -323,9 +406,13 @@ func _direction() -> Vector3:
 		float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 	var arrows := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 	v += Vector3(arrows.x,0,arrows.y)
+	if browser:
+		v += Vector3(ui.stick.x,0,ui.stick.y)
 	return v.limit_length()
 
 func _physics_process(dt: float) -> void:
+	if warming:
+		return
 	var direction := replay.before_step() if replay else _direction()
 	if ui.menu or ui.pause or w.phase!=World.Phase.FIGHT:
 		return
@@ -350,5 +437,7 @@ func _process(dt: float) -> void:
 		field.market.covered(hide_stage)
 	if not hide_stage:
 		field.update(frame_delta)
+		if warming and not ui.menu:
+			field.effects.glow.visible_instance_count = 1
 	if replay:
 		replay.measure()

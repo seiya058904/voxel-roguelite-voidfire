@@ -87,7 +87,8 @@ func _init(kind: int = 0) -> void:
 # Load newly purchased models together during a wave transition. Do not
 # create speculative mounts or schedule work when browsing the shop.
 static func prepare(mounts: Array) -> void:
-	if not preload("bakery.gd").packaged:
+	# Single-thread exports load the same cached models on first use.
+	if OS.has_feature("web") or not preload("bakery.gd").packaged:
 		return
 	var pending := {}
 	for mount: Build.Mount in mounts:

@@ -67,7 +67,7 @@ func _ready() -> void:
 	quay.build(lunar, half, lights)
 	gates.build(lunar,half,lights,stalls,lamps)
 	festival.build(self,half,atmosphere,tiles)
-	if DisplayServer.get_name()!="headless":
+	if DisplayServer.get_name()!="headless" and not OS.has_feature("web"):
 		_prime_regions()
 
 func _prime_regions() -> void:

@@ -98,6 +98,12 @@ func quality(low: bool) -> void:
 	refresh_scene = true
 	effects.low = low
 	market.atmosphere.ssao_enabled = not low
+	if OS.has_feature("web"):
+		# Keep the full UI, geometry, shadows and particle systems. WebGL
+		# resolves MSAA into a separate framebuffer, even on small screens.
+		get_viewport().msaa_3d = Viewport.MSAA_DISABLED if low else Viewport.MSAA_2X
+		RenderingServer.directional_shadow_atlas_set_size(1024 if low else 2048,true)
+		return
 	get_viewport().msaa_3d = Viewport.MSAA_2X if low else Viewport.MSAA_4X
 	RenderingServer.directional_shadow_atlas_set_size(2048 if low else 4096,true)
 

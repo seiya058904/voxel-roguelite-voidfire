@@ -1,6 +1,7 @@
 <h1 align="center">Voxel Roguelite: Voidfire · 体素肉鸽：虚空火力</h1>
 <p align="center">
   <strong>Six worlds. Fifteen waves. One panda mechanic.</strong><br>
+  <a href="https://seiya058904.github.io/voxel-roguelite-voidfire/">Play in your browser</a> &nbsp; · &nbsp;
   <a href="https://github.com/seiya058904/voxel-roguelite-voidfire/releases/download/v2.1.1/Voidfire-2.1.1-Windows-x64.zip">Download 2.1 for Windows x64</a> &nbsp; · &nbsp;
   <a href="https://github.com/seiya058904/voxel-roguelite-voidfire/releases/download/v2.1.0/Voidfire-2.1.0-Showcase-1080p60.mp4">Watch the gameplay reel</a> &nbsp; · &nbsp;
   <a href="docs/试玩说明.txt">中文游玩指南</a> &nbsp; · &nbsp;
@@ -9,11 +10,15 @@
 
 [![The 2.1 title screen, with the panda mechanic and a six-barrel cannon by the moon gate](docs/v21/media/title.webp)](https://github.com/seiya058904/voxel-roguelite-voidfire/releases/tag/v2.1.1)
 
-**2.1.1** &nbsp; · &nbsp; Single player &nbsp; · &nbsp; Simplified Chinese &nbsp; · &nbsp; Keyboard and mouse &nbsp; · &nbsp; Godot 4.8
+**Windows 2.1.1 · Web 2.1.1-web.1** &nbsp; · &nbsp; Single player &nbsp; · &nbsp; Simplified Chinese &nbsp; · &nbsp; Godot 4.8
 
 Skate across the glass canals of a lunar night market, dodge a train on a floating railway, or face the eclipse hound at the edge of the rift. Your guns aim and fire automatically. You steer, collect batteries and decide what to fit on six orbiting mounts. Every run ends with a guardian unique to the place you chose.
 
 ## Play
+
+**[Play the full Web edition](https://seiya058904.github.io/voxel-roguelite-voidfire/)** in a hardware-accelerated WebGL 2 browser. Allow time for the first download and for shaders to compile when you enter a new scene. Click or press a key to enable sound. Use 全屏 on the title screen for fullscreen. On touchscreens, play in landscape, drag to move and tap 视野 to switch views. Losing focus pauses combat. Press P or tap 继续战斗 to resume.
+
+Only preferences persist in the browser. If storage is unavailable, changes last for the current page. Reloading ends the run. See the [Web build and test notes](docs/Web.md) and [live revision and file checksums](https://seiya058904.github.io/voxel-roguelite-voidfire/revision.json).
 
 Extract the entire [Windows archive](https://github.com/seiya058904/voxel-roguelite-voidfire/releases/download/v2.1.1/Voidfire-2.1.1-Windows-x64.zip) and run `Voidfire.exe` next to `Voidfire.pck`. The build is unsigned. It uses Direct3D 12 and needs a system font with Simplified Chinese characters.
 
@@ -73,12 +78,13 @@ Use PowerShell 7 and the official [Godot 4.8 stable Windows editor and matching 
 $env:GODOT_BIN = 'C:\Godot\Godot_v4.8-stable_win64_console.exe'
 ./tools/build_windows.ps1
 ./tools/test_windows.ps1
+./tools/build_web.ps1 -ReuseWindowsBake
 ```
 
 The build precomputes 34 weapon assemblies, 46 enemy meshes, five district scenes and 128 lossless portraits. Source runs use the procedural models. The build creates `build/Voidfire-2.1.1-Windows-x64.zip` with the player guide, license and Godot notices. For repeat runs use fresh output directories with `-OutputDir` and pass the new ZIP to the tests with `-Archive`. [Windows CI](.github/workflows/windows.yml) tests combat, all three starts, regional encounters, the arsenal, menu input and a full accelerated replay of the extracted executable.
 
 The [gameplay reel](https://github.com/seiya058904/voxel-roguelite-voidfire/releases/download/v2.1.0/Voidfire-2.1.0-Showcase-1080p60.mp4) cuts between automated runs using the release pack and in-game sound. The regular campaign and the timed performance runs are measured separately. See the [release notes](docs/v21/RELEASE.md), [paired performance measurements](docs/v21/Performance.md), [acceptance report](docs/v21/Acceptance.md), [art and screenshots](docs/v21/Art.md), [enemy artwork](docs/v21/Foes.md), [sound design](docs/v21/Sound.md) and [balance tests](docs/v21/Balance.md). The [2.0 archive](docs/v2/RELEASE.md) and [earlier art credits](docs/v2/美术与研究.md) remain available.
 
-Settings live in `%APPDATA%\Voidfire\preferences.cfg`. Quitting ends the run. There is no mid-run save.
+Windows settings live in `%APPDATA%\Voidfire\preferences.cfg`. Quitting ends the run. There is no mid-run save.
 
 © 2026 seiya058904. [All rights reserved](LICENSE). The official Windows build is available for personal, non-commercial play. The public source is available for inspection. Third-party components retain their own licenses.

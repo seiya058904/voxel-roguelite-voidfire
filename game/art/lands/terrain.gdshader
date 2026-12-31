@@ -287,6 +287,10 @@ void fragment() {
 	}
 	ALBEDO = color*mix(vec3(1),vec3(0.68,0.51,0.82),eclipse.x);
 	EMISSION = bounce*(1.0-0.53*eclipse.x)+vec3(0.126,0.078,0.05)*eclipse.y;
+	if (OUTPUT_IS_SRGB) {
+		ALBEDO = pow(max(ALBEDO, vec3(0.0)), vec3(0.52));
+		EMISSION = pow(max(EMISSION, vec3(0.0)), vec3(0.63));
+	}
 	METALLIC = metal;
 	ROUGHNESS = rough;
 	SPECULAR = portrait?0.26:0.184;

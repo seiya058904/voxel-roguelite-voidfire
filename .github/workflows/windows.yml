@@ -1,4 +1,4 @@
-name: Windows campaign
+name: Voidfire · Windows campaign and Web
 on:
   push:
     branches: [main]
@@ -24,7 +24,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Verify the official editor and Windows release template
+      - name: Verify the official editor and release templates
         run: |
           $base = 'https://github.com/godotengine/godot-builds/releases/download/4.8-stable'
           $dir = Join-Path $env:RUNNER_TEMP 'voidfire'
@@ -43,8 +43,9 @@ jobs:
           [void][IO.Directory]::CreateDirectory($templates)
           $bundle = [IO.Compression.ZipFile]::OpenRead($tpz)
           try {
-              $file = 'windows_release_x86_64.exe'
-              [IO.Compression.ZipFileExtensions]::ExtractToFile($bundle.GetEntry("templates/$file"),"$templates/$file")
+              foreach ($file in 'windows_release_x86_64.exe','web_nothreads_release.zip') {
+                  [IO.Compression.ZipFileExtensions]::ExtractToFile($bundle.GetEntry("templates/$file"),"$templates/$file")
+              }
           } finally {
               $bundle.Dispose()
           }
@@ -52,3 +53,26 @@ jobs:
         run: ./tools/build_windows.ps1
       - name: Check six regions, weapons, economy, effects, input and packaged campaign
         run: ./tools/test_windows.ps1
+      - name: Export single-thread Web and verify the pack, glyphs and audio
+        run: ./tools/build_web.ps1 -ReuseWindowsBake
+      - name: Upload only the tested Web export
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: build/web
+          retention-days: 1
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

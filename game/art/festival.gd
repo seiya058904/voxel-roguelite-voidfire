@@ -65,6 +65,18 @@ func build(parent: Node3D,half: Vector2,env: Environment,tiles: ShaderMaterial) 
 	front.position.z = 21.0-half.y
 
 func _softbox(at: Vector3, target: Vector3, size: Vector2, hue: Color, power: float) -> void:
+	if OS.has_feature("web"):
+		# Three broad, tinted pools in the same positions. Avoid compiling
+		# the rectangular emitter integral on every lit WebGL material.
+		var pool := SpotLight3D.new()
+		pool.spot_range = 5.4
+		pool.spot_angle = 45.0 + size.length()*4.0
+		pool.spot_angle_attenuation = 0.45
+		pool.light_color = hue
+		pool.light_energy = power*0.72
+		front.add_child(pool)
+		pool.look_at_from_position(at,target)
+		return
 	var fill := AreaLight3D.new()
 	fill.area_size = size
 	fill.area_range = 5.4

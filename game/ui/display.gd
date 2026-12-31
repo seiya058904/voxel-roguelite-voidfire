@@ -1,5 +1,13 @@
 extends "compendium.gd"
 
+var finger := -1
+var stick_origin := Vector2.ZERO
+var stick := Vector2.ZERO
+
+func release_stick() -> void:
+	finger = -1
+	stick = Vector2.ZERO
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -23,6 +31,7 @@ func notify(value: String, seconds := 1.5) -> void:
 	banner_time = seconds
 
 func changed() -> void:
+	release_stick()
 	page_epoch += 1
 	book = false
 	chart = false
@@ -155,6 +164,15 @@ func _navigate(event: InputEventKey) -> bool:
 func _input(event: InputEvent) -> void:
 	if demo:
 		return
+	if OS.has_feature("web") and not menu and not pause and w and w.phase==World.Phase.FIGHT:
+		if event is InputEventScreenTouch:
+			if event.pressed and finger==-1 and not zones.any(func(z): return z.bounds.has_point(event.position)):
+				finger = event.index
+				stick_origin = event.position
+			elif not event.pressed and event.index==finger:
+				release_stick()
+		elif event is InputEventScreenDrag and event.index==finger:
+			stick = ((event.position-stick_origin)/100.0).limit_length()
 	# Do not apply a second press to an offer that has yet to be drawn.
 	if transaction_pending and w and w.phase==World.Phase.SHOP:
 		if event is InputEventMouseButton or (event is InputEventKey and event.pressed and event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_R,KEY_Z]):
@@ -418,7 +436,14 @@ func _fight() -> void:
 	_diamond(Vector2(1811,61),3.4,SILK)
 	if pickup_time>0.0:
 		_text("+%d"%pickup_count,Vector2(1755,119-13*pickup_time),23,JADE,true,false,5)
-	var lit := _zone(Rect2(1830,29,63,66),"pause")
+	var touch := OS.has_feature("web") and DisplayServer.is_touchscreen_available()
+	var lit := _zone(Rect2(1830,29,63,66).grow(23 if touch else 0),"pause")
+	if touch:
+		_button(Rect2(1714,935,151,83),"视野","zoom",0,false,true,30)
+	if finger>=0:
+		draw_circle(stick_origin,104,Color(INK,0.36))
+		draw_arc(stick_origin,104,0,TAU,48,Color(JADE,0.65),4,true)
+		draw_circle(stick_origin+stick*100,37,Color(LIGHT,0.74))
 	for x in [1852,1869]:
 		var r := Rect2(x-5,46,11,32)
 		_cut(r.grow(2),INK,3)
@@ -800,7 +825,10 @@ func _pause() -> void:
 	_button(Rect2(1422,589,218,63),"界面动效  "+("开" if room_motion else "关"),"motion",0,false,true,23)
 	_button(Rect2(1190,694,450,63),"重新开始","retry")
 	_button(Rect2(1190,774,450,63),"返回首页","home")
-	_text("F11 全屏    ·    滚轮缩放    ·    战斗中 Tab 全景    ·    M 静音",Vector2(960,991),24,DIM,false,false,5)
+	if OS.has_feature("web") and DisplayServer.is_touchscreen_available():
+		_button(Rect2(810,943,300,78),"切换全屏","fullscreen",0,false,true,26)
+	else:
+		_text("F11 全屏    ·    滚轮缩放    ·    战斗中 Tab 全景    ·    M 静音",Vector2(960,991),24,DIM,false,false,5)
 
 func _ending() -> void:
 	_night()

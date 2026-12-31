@@ -1,10 +1,16 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-#include "foe_joints.gdshaderinc"
-#include "district_motion.gdshaderinc"
-#include "coast_motion.gdshaderinc"
-#include "warden_motion.gdshaderinc"
+#include "res://art/foe_joints.gdshaderinc"
+#include "res://art/district_motion.gdshaderinc"
+#include "res://art/coast_motion.gdshaderinc"
+#include "res://art/warden_motion.gdshaderinc"
+
+// ANGLE inlines every joint path. The Web materials select one family
+// before compilation. Desktop keeps its single shared vertex program.
+#ifndef FAMILY
+#define FAMILY 0
+#endif
 
 // Local X/Z impulse and vertical landing spring. Never offset the footprint.
 instance uniform vec3 reaction = vec3(0.0);
@@ -26,12 +32,22 @@ void vertex() {
 	vec3 n = NORMAL;
 	float glow = 1.0;
 	if (joint>=400) {
+#if FAMILY == 0 || FAMILY == 4
 		warden_motion(p,n,glow,joint,t,prep,hit,kick,rebound,status.w,slam,fold,drive);
-	} else if (joint>=300) {
+#endif
+	}
+#if FAMILY == 0 || FAMILY == 3
+	else if (joint>=300) {
 		coast_motion(p,n,glow,joint,t,prep,hit,kick,rebound,status.w);
-	} else if (joint>=200) {
+	}
+#endif
+#if FAMILY == 0 || FAMILY == 2
+	else if (joint>=200) {
 		district_motion(p,n,glow,joint,t,prep,hit,kick,rebound);
-	} else if (joint < 10) {
+	}
+#endif
+#if FAMILY == 0 || FAMILY == 1
+	else if (joint < 10) {
 		// Mouse. Opposite paws share a diagonal, with a planted half-stride.
 		float run = t * 18.0;
 		float step_sign = joint == 1 ? 1.0 : -1.0;
@@ -261,7 +277,10 @@ void vertex() {
 			p.y += 0.113*prep;
 			p.z += 0.167*kick;
 		}
-	} else if (joint < 110) {
+	}
+#endif
+#if FAMILY == 0 || FAMILY == 5
+	else if (joint < 110) {
 		if (joint == 102 || joint == 103) {
 			float side = joint == 102 ? 1.0 : -1.0;
 			mat2 stick = turn(side*(0.17*sin(t*11.0)+1.65*prep+1.94*kick));
@@ -386,6 +405,7 @@ void vertex() {
 		}
 		p.y += 0.133+0.112*beat+0.24*prep+2.79*entry+0.68*surge;
 	}
+#endif
 	// Keep the feet planted even on a hard hit.
 	float compression = hit * 0.105 + 0.117 * reaction.z;
 	p.y *= 1.0 - compression;
@@ -400,4 +420,4 @@ void vertex() {
 	charge_light = glow*(1.0 + 1.24 * prep + 0.84 * kick + 0.18 * status.x);
 }
 
-#include "foe_enamel.gdshaderinc"
+#include "res://art/foe_enamel.gdshaderinc"

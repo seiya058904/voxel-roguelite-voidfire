@@ -22,6 +22,21 @@ const NAMES := [
 static var meshes: Dictionary[int, ArrayMesh] = {}
 static var enamel: ShaderMaterial
 static var regalia: ShaderMaterial
+static var families: Dictionary[int,ShaderMaterial] = {}
+
+static func web_family(kind: int) -> ShaderMaterial:
+	var group := 1
+	if kind>=Fight.Kind.BARGE: group = 4
+	elif kind>=Fight.Kind.SKATER: group = 3
+	elif kind>=Fight.Kind.TOP: group = 2
+	elif kind>=Fight.Kind.RATTLE: group = 5
+	if not families.has(group):
+		var shader := Shader.new()
+		shader.code = "#define FAMILY %d\n"%group + Motion.code
+		var material := ShaderMaterial.new()
+		material.shader = shader
+		families[group] = material
+	return families[group]
 
 var body := MeshInstance3D.new()
 var heading := 0.0
@@ -63,7 +78,7 @@ func _init(kind: int = 0) -> void:
 	_walk = _dog or kind==Fight.Kind.CONDUCTOR
 	_solar = Fight.is_boss(kind)
 	_regent = Fight.Regents.PHASES.has(kind)
-	if not enamel:
+	if not enamel and not OS.has_feature("web"):
 		enamel = ShaderMaterial.new()
 		enamel.shader = Motion
 	body.name = NAMES[kind]
@@ -72,6 +87,8 @@ func _init(kind: int = 0) -> void:
 		regalia = ShaderMaterial.new()
 		regalia.shader = RegentMotion
 	body.material_override = regalia if _regent else enamel
+	if not _regent and OS.has_feature("web"):
+		body.material_override = web_family(kind)
 	body.extra_cull_margin = 1.85 if not _small else (0.69 if kind>=Fight.Kind.TOP else 0.4)
 	add_child(body)
 

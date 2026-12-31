@@ -12,7 +12,7 @@ var prediction_at := -1.0
 var predicted := Vector3.ZERO
 var camera: Camera3D
 var effects: Effects
-var version: String = ProjectSettings.get_setting("application/config/version","")
+var version: String = ProjectSettings.get_setting_with_override("application/config/version")
 var pointed := -1
 var part_detail := -1
 var recent: Array[Dictionary] = []
@@ -169,10 +169,16 @@ func _title() -> void:
 	_text(opener[show],Vector2(277,751),24,LIGHT,false,true,5)
 	_button(Rect2(110,812,385,95),"开始战斗   ›","start",0,true,true,36)
 	_button(Rect2(518,812,182,95),"图鉴","library",0,false,true,28)
-	_text("WASD / 方向键移动   ·   自动开火   ·   滚轮缩放   ·   Tab 全景",Vector2(110,982),23,LIGHT,false,true,6)
+	var hint := "WASD / 方向键移动   ·   自动开火   ·   滚轮缩放   ·   Tab 全景"
+	if OS.has_feature("web") and DisplayServer.is_touchscreen_available():
+		hint = "横屏游玩   ·   拖动移动   ·   自动开火   ·   轻触右上角暂停"
+	_text(hint,Vector2(110,982),23,LIGHT,false,true,6)
 	_button(Rect2(1556,44,171,53),"声音  "+("关" if mute else "开"),"mute",0,false,true,22)
-	_button(Rect2(1745,44,128,53),"退出","exit",0,false,true,22)
-	_text("v"+version,Vector2(1829,1021),21,DIM,true,false,4)
+	if OS.has_feature("web"):
+		_button(Rect2(1745,44,128,53),"全屏","fullscreen",0,false,true,22)
+	else:
+		_button(Rect2(1745,44,128,53),"退出","exit",0,false,true,22)
+	_text("v"+version,Vector2(1795 if OS.has_feature("web") else 1829,1021),21,DIM,true,false,4)
 
 func _shelf(group: int) -> void:
 	category = group
