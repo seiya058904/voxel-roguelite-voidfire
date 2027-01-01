@@ -61,6 +61,10 @@ func _barge() -> void:
 	_box(0,2.287,1.275,0.207,0.071,0.222,TEAL,0.02,Vector3(0,PI/4,0))
 	for s in [-1,1]:
 		_joint(400)
+		# Rope guards flank the jade seal on the raised bow.
+		for k in 3:
+			tile(Vector3(s*(0.228+0.143*k),2.302,1.301),Vector3(0.091,0.326-0.053*k,0.119),
+				BURNISHED if k!=1 else GILDING,Vector3(-PI/2,s*0.468,0))
 		_box(s*0.319,2.059,1.681,0.519,0.131,0.21,SCROLL,0.047,Vector3(0,0,s*0.288))
 		_box(s*0.618,2.151,1.681,0.191,0.24,0.217,SCROLL,0.055)
 		_box(s*0.598,2.159,1.796,0.089,0.089,0.056,TEAL)
@@ -141,6 +145,12 @@ func _buffalo() -> void:
 	_box(0,1.451,-0.117,1.821,1.471,0.193,BRASS,0.287)
 	_box(0,1.689,-0.974,1.587,1.011,0.812,METAL,0.181)
 	_box(0,2.099,-0.578,1.174,0.253,1.281,TARNISH,0.106)
+	for i in range(-2,3):
+		var slot := Vector3(0.166*i,2.233,-0.703)
+		tile(slot,Vector3(0.146,0.646,0.087),GUN,TOP)
+		_joint(420,1.14)
+		tile(slot+Vector3.UP*0.046,Vector3(0.073,0.499,0.047),EMBER,TOP)
+		_joint(420)
 	for s in [-1,1]:
 		_joint(420)
 		_box(s*0.512,1.854,0.051,0.237,0.62,1.582,BLOOD,0.112,Vector3(0,0,s*0.497))
@@ -235,6 +245,10 @@ func _weaver() -> void:
 	for s in [-1,1]:
 		_box(s*0.424,0.907,1.617,0.149,0.354,0.222,IVORY,0.046,Vector3(-0.177,0,-s*0.244))
 		_box(s*0.772,1.195,1.214,0.163,0.43,0.49,BRASS,0.06)
+		var cap := Vector3(s*0.859,1.195,1.214)
+		var face := Vector3(0,s*PI/2,0)
+		_stud(cap,0.193,0.081,CLOISONNE,face)
+		_floret(cap+Vector3.RIGHT*0.062*s,0.124,Basis.from_euler(face),GILDING)
 	_joint(442)
 	_knot(Vector3(0,0.871,1.702),1.181)
 	_joint(443)
@@ -325,6 +339,8 @@ func _stag() -> void:
 			_box(s*0.737,pin.y,pin.z,0.065,0.224,0.224,ICE,0.034,Vector3(0.781,0,0))
 			_joint(j)
 			_bar(mid,end,0.172,STEEL)
+			_stud(mid,0.202,0.294,INLET,Vector3(0,s*PI/2,0))
+			_stud(mid+Vector3.RIGHT*s*0.161,0.118,0.075,GILDING,Vector3(0,s*PI/2,0),6)
 			for i in 3:
 				wheel(mid.lerp(end,0.124+0.287*i),0.162,0.082,GILT if i==0 else PEARL,TOP)
 			_box(end.x,end.y,end.z,0.331,0.255,0.372,BRASS,0.063)
@@ -414,6 +430,8 @@ func _express() -> void:
 	wheel(Vector3(0,1.925,1.159),0.161,0.554,GUN,TOP)
 	wheel(Vector3(0,1.751,1.159),0.199,0.09,GOLD,TOP)
 	wheel(Vector3(0,2.159,1.159),0.213,0.139,BRASS,TOP)
+	collar(Vector3(0,2.249,1.159),0.219,0.151,0.112,GILDING,TOP,8,BLACK)
+	_stud(Vector3(0,2.224,1.159),0.175,0.027,BLACK,TOP)
 	_joint(488)
 	_box(0,2.019,-0.158,1.049,0.903,1.049,GUN,0.163)
 	_box(0,2.105,-0.084,1.23,0.564,0.989,INLET,0.134)
@@ -484,6 +502,11 @@ func _orrery() -> void:
 	wheel(Vector3(0,2.073,0),1.224,0.191,BRASS,TOP,12)
 	wheel(Vector3(0,2.167,0),1.145,0.077,GILT,TOP,12)
 	wheel(Vector3(0,2.233,0),0.861,0.14,NIGHT,TOP,12)
+	for i in 24:
+		var theta := i*TAU/24.0
+		var tick := Vector3(sin(theta)*0.966,2.203,cos(theta)*0.966)
+		tile(tick,Vector3(0.084 if i%3==0 else 0.057,0.188 if i%3==0 else 0.118,0.044),
+			CLOISONNE if i%3==0 else BURNISHED,Vector3(-PI/2,theta,0))
 	for i in 10:
 		var a := i*TAU/10.0
 		var orientation := Basis(Vector3.UP,a)*Basis(Vector3.RIGHT,-0.524)
@@ -548,6 +571,9 @@ func _mask(j: int,p: Vector3,r: float,tint: Color) -> void:
 		block(p+Vector3(0.24*s,0.029,0.347)*r,Vector3(0.367,0.292,0.104)*r,BLACKBERRY,0.057*r,tilt)
 		block(p+Vector3(0.25*s,0.211,0.387)*r,Vector3(0.438,0.076,0.074)*r,BLACK,0.017,tilt)
 		block(p+Vector3(0.273*s,-0.432,0.372)*r,Vector3(0.113,0.264,0.09)*r,BLACK,0.032,tilt)
+		tile(p+Vector3(0.297*s,-0.185,0.39)*r,Vector3(0.284,0.087,0.074)*r,
+			VERMILION if tint==IVORY else GILDING,tilt)
+		tile(p+Vector3(0.221*s,0.019,0.46)*r,Vector3(0.049,0.076,0.031)*r,MOONSTONE,tilt)
 		_joint(j,2.5)
 		block(p+Vector3(0.243*s,0.008,0.416)*r,Vector3(0.169,0.107,0.071)*r,HOT,0.024*r,tilt)
 		_joint(j)

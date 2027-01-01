@@ -11,6 +11,7 @@ const IRIS := Color("eeacff")
 @export var orbs: Array[Node3D] = []
 @export var circles: Array[Node3D] = []
 @export var shards: Array[Node3D] = []
+@export var armillaries: Array[Node3D] = []
 @export_storage var anchors := PackedVector3Array()
 @export var sight: Node3D
 @export var aperture: Node3D
@@ -184,6 +185,26 @@ func _border(side: int) -> void:
 		col.box(p+Vector3.UP*1.22,Vector3(2.47,0.31,1.363),GOLD)
 		col.gem(p+Vector3.BACK*0.41,Vector3(0.53,2.83,0.613),AMETHYST,Vector3.ZERO,1.26)
 	col.spawn(self,"Parapet",Vector3.ZERO,false)
+	var base := Vector3(side*20.17,0,-half.y-2.31)
+	var mount := Parts.new()
+	for k in 4:
+		mount.drum(Vector3.UP*(0.09+k*0.23),1.33-k*0.183,0.24,DARK if k%2==0 else BRASS,TOP)
+	mount.drum(Vector3.UP*1.13,0.291,0.738,BASALT,TOP)
+	var pole := Vector3.UP*2.68
+	for i in range(-3,4):
+		var r := 0.71-0.179*absi(i)
+		mount.gem(pole+Vector3.UP*(i*0.262),Vector3(r,0.28,r),AMETHYST if i%2 else IRIS,Vector3(0,i*0.31,0),0.88)
+	mount.spawn(self,"Astrolabe",base)
+	for index in 2:
+		var arc := Parts.new()
+		var radius := 1.11+0.253*index
+		arc.ring(Vector3.ZERO,radius,0.137,0.121,GOLD,24)
+		for k in 8:
+			var a := TAU*k/8
+			var p := Vector3(sin(a),cos(a),0)*radius
+			arc.box(p,Vector3(0.19,0.193,0.224),COPPER,Vector3(0,0,-a))
+			arc.drum(p+Vector3.BACK*0.122,0.054,0.042,STAR,Vector3.ZERO,0.42)
+		armillaries.append(arc.spawn(self,"GiltOrbit",base+pole,false))
 
 func _spire(s: int,index: int) -> void:
 	var mid := Vector3(s*(15.63+index*17.43),2.26,-half.y-6.7)
@@ -213,6 +234,9 @@ func _spire(s: int,index: int) -> void:
 	anchors.append(mid)
 
 func _motion(t: float) -> void:
+	for i in armillaries.size():
+		var angle := (0.384 if i%2 else -0.51)*t+float(i)*1.47
+		armillaries[i].basis = Basis(Vector3.UP,angle)*Basis(Vector3.RIGHT,0.63 if i%2 else -0.84)
 	whirl.set_shader_parameter(&"clock",t)
 	aperture.rotation.y = -0.17*t
 	sight.position.y = 2.33+0.239*sin(t*1.32)

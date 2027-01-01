@@ -1,4 +1,4 @@
-extends RefCounted
+extends Node3D
 ## North-market buildings, elevated shuttle track and cargo gantries.
 ## All moving loads stay beyond the playable edge.
 
@@ -14,19 +14,19 @@ const AMBER := Color("ff800c")
 const RED := Color("d4321a")
 const AQUA := Color("32dbfa")
 
-var train: Array[Node3D] = []
-var district_half := 32.0
-var freight_z := 42.0
+@export var train: Array[Node3D] = []
+@export var district_half := 32.0
+@export var freight_z := 42.0
 var close := false
-var track: Array[Node3D] = []
-var loads: Array[Node3D] = []
+@export var track: Array[Node3D] = []
+@export var loads: Array[Node3D] = []
 var district := K.new()
 var neon := K.new()
 
-func build(parent: Node3D, extent: Vector2, lights: ShaderMaterial) -> void:
+func build(extent: Vector2, lights: ShaderMaterial) -> void:
 	district_half = extent.x
 	freight_z = 2.0 * extent.y
-	var shore := K.pivot(parent, "NorthQuay", Vector3(0,0,-extent.y))
+	var shore := K.pivot(self, "NorthQuay", Vector3(0,0,-extent.y))
 	_track(shore, lights)
 	_batch(shore,lights,"SkyLine")
 	track.assign([shore.get_node("SkyLine"),shore.get_node("SkyLineLamps")])
@@ -217,15 +217,15 @@ func _track(parent:Node3D, lights:ShaderMaterial) -> void:
 		for i in 24:
 			var a := _route(side,i)
 			var b := _route(side,i+1)
-			var rotation := Basis.looking_at(b-a,Vector3.UP,true).get_euler()
+			var alignment := Basis.looking_at(b-a,Vector3.UP,true).get_euler()
 			var mid := a.lerp(b,0.5)
-			district.block(mid,Vector3(1.086,0.387,1.092),INK,0.069,rotation)
-			district.block(mid+Vector3.UP*0.212,Vector3(1.148,0.14,1.137),STEEL,0.042,rotation)
-			neon.block(mid+Vector3.UP*0.296,Vector3(0.234,0.057,1.087),Color("137fcf"),0.019,rotation)
+			district.block(mid,Vector3(1.086,0.387,1.092),INK,0.069,alignment)
+			district.block(mid+Vector3.UP*0.212,Vector3(1.148,0.14,1.137),STEEL,0.042,alignment)
+			neon.block(mid+Vector3.UP*0.296,Vector3(0.234,0.057,1.087),Color("137fcf"),0.019,alignment)
 			for sign in [-1,1]:
-				var edge := mid + Basis.from_euler(rotation) * Vector3(sign*0.459,0.292,0)
-				district.block(edge,Vector3(0.11,0.144,1.128),BLUE,0.017,rotation)
-				neon.block(edge+Vector3.UP*0.076,Vector3(0.079,0.051,1.14), Color("34a6ff"),0.017,rotation)
+				var edge := mid + Basis.from_euler(alignment) * Vector3(sign*0.459,0.292,0)
+				district.block(edge,Vector3(0.11,0.144,1.128),BLUE,0.017,alignment)
+				neon.block(edge+Vector3.UP*0.076,Vector3(0.079,0.051,1.14), Color("34a6ff"),0.017,alignment)
 			if i%5==2:
 				district.block(mid+Vector3.DOWN*4.051,Vector3(0.664,8.084,0.783),BRASS)
 				district.block(mid+Vector3.DOWN*2.495,Vector3(1.134,0.913,1.171),INK)

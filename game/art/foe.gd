@@ -5,6 +5,12 @@ const Fight := preload("res://battle/encounter.gd")
 const Parts := preload("hound_mesh.gd")
 const RegentMotion := preload("regent_motion.gdshader")
 const Motion := preload("foe_motion.gdshader")
+const Kind := Fight.Kind
+# Walk cycles are authored at each species' nominal speed. Floating and
+# spinning machines keep their own oscillator. Large tracked rigs use drive.
+const WALKERS := [Kind.MOUSE,Kind.BUN,Kind.LION,Kind.HARE,Kind.CENSER,Kind.CRAB,Kind.FOX,
+	Kind.SCARAB,Kind.APE,Kind.FROG,Kind.MANTIS,Kind.SKATER,Kind.WALRUS,Kind.FERRET,Kind.STAMP,
+	Kind.CRANE,Kind.BULL,Kind.WEAVER,Kind.STAG,Kind.ORRERY]
 const NAMES := [
 	&"ClockworkMouse", &"SteamBun", &"Saucer", &"Lion", &"Hare", &"Lantern", &"ShearFish",
 	&"Parasol", &"Censer", &"Crab", &"Rattle", &"Fox", &"BellKeeper", &"SolarCrow",
@@ -58,6 +64,10 @@ var _gesture := 0
 var _fold := 0.0
 var _held_time := 0.0
 var _last_time := -1.0
+var _seconds_per_metre := 0.0
+var _travelling := false
+var _last_heading := 0.0
+var _bank := 0.0
 var _reaction := Vector3.ZERO
 var _give := 1.0
 var _airborne := false
@@ -76,6 +86,8 @@ func _init(kind: int = 0) -> void:
 	_train = kind==Fight.Kind.ENGINE
 	_dog = kind==Fight.Kind.HOUND
 	_walk = _dog or kind==Fight.Kind.CONDUCTOR
+	if kind in WALKERS:
+		_seconds_per_metre = 1.0/Fight.SPEED[kind]
 	_solar = Fight.is_boss(kind)
 	_regent = Fight.Regents.PHASES.has(kind)
 	if not enamel and not OS.has_feature("web"):
@@ -97,6 +109,12 @@ func reset_pose() -> void:
 	_previous = 0.0
 	_released = -10.0
 	_held_time = 0.0
+	_travelling = false
+	_odometer = 0.0
+	_last_time = -1.0
+	if _bank!=0.0:
+		_bank = 0.0
+		body.set_instance_shader_parameter(&"corner",0.0)
 	_axis = Vector2.ZERO
 	_stride = 0.0
 	_airborne = false
@@ -161,10 +179,33 @@ func pose(t: float, windup: float, flash: float, slam := false, tier := 0, guard
 	if _regent and gesture!=_gesture:
 		_gesture = gesture
 		body.set_instance_shader_parameter(&"gesture",gesture)
-	# Hold ordinary footsteps while immobilised. Locked attacks keep ticking.
-	if _small and frozen > 0.0 and windup == 0.0 and _last_time >= 0.0:
-		_held_time += maxf(0.0,t-_last_time)
-	if _walk:
+	var dt := t-_last_time
+	if _last_time>=0.0 and dt>0.0:
+		# Hold footsteps while frozen. The final locked windup and the release
+		# always run on encounter time, even while the legs are stationary.
+		var held := _small and frozen>0.0 and windup==0.0
+		if held:
+			_held_time += dt
+		elif _seconds_per_metre>0.0 and windup==0.0 and lift<=0.0:
+			var distance := Vector2(position.x-_previous_position.x,position.z-_previous_position.z).length()
+			# A stationary bestiary preview plays the authored loop. After a
+			# real step, bound the rate on obstruction, teleports and knockback.
+			_travelling = _travelling or distance>0.0001
+			if _travelling:
+				_held_time += dt-clampf(distance*_seconds_per_metre,dt*0.19,dt*1.66)
+		if not held and (heading!=_last_heading or _bank!=0.0):
+			var turn := angle_difference(_last_heading,heading)
+			var limit := 0.082 if _small else 0.043
+			var target := clampf(0.012*turn/dt,-limit,limit)*(1.0-windup)
+			var lean := lerpf(_bank,target,1.0-exp(-dt*(12.0 if _small else 7.5)))
+			if absf(lean)<0.001: lean = 0.0
+			if lean!=_bank:
+				_bank = lean
+				body.set_instance_shader_parameter(&"corner",lean)
+	_last_heading = heading
+	if _seconds_per_metre>0.0:
+		_previous_position = position
+	if _walk and dt!=0.0:
 		var travel := 0.0
 		if _last_time>=0 and t>_last_time:
 			var delta := position-_previous_position
@@ -184,8 +225,8 @@ func pose(t: float, windup: float, flash: float, slam := false, tier := 0, guard
 		_stride = lerpf(_stride,strength,1.0-exp(-maxf(0.0,t-_last_time)*14.2))
 		body.set_instance_shader_parameter(&"drive",_odometer)
 		body.set_instance_shader_parameter(&"stride",_stride)
-	if _train:
-		if _last_time>=0 and t>=_last_time:
+	if _train and dt!=0.0:
+		if _last_time>=0 and t>_last_time:
 			var delta := position-_previous_position
 			_odometer += delta.dot(basis.z.normalized())/0.431
 		else:

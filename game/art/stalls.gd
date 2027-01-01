@@ -236,10 +236,21 @@ func lantern(parent: Node3D, material: ShaderMaterial) -> Node3D:
 	silk.wheel(Vector3(0, -0.517, 0), 0.282, 0.202, Color("ff6513"), TOP)
 	for y in [-0.393, -0.628]:
 		silk.wheel(Vector3(0, y, 0), 0.273, 0.031, FIRE, TOP)
+	for y in [-0.273,-0.761]:
+		metal.wheel(Vector3(0,y,0),0.235,0.028,GOLD,TOP)
+	# Slender ribs follow the facets of the paper shade.
+	for i in 8:
+		var a := TAU*(i+0.5)/8.0
+		var radial := Vector3(sin(a),0,cos(a))
+		metal.block(radial*0.273-Vector3.UP*0.517,Vector3(0.014,0.369,0.018),WOOD,0.003,Vector3(0,a,0),0.003)
+		for s in [-1,1]:
+			metal.block(radial*0.253+Vector3.UP*(s*0.206-0.517),Vector3(0.015,0.106,0.019),BRASS,0.003,Vector3(-s*0.49,a,0),0.003)
 	for side in [-1,1]:
 		metal.block(Vector3(0.158*side,-0.52,0.209),Vector3(0.019,0.39,0.027),WOOD)
 		metal.block(Vector3(0.058*side,-0.986,0),Vector3(0.024,0.219,0.043),GOLD)
 	metal.block(Vector3(0, -0.946, 0), Vector3(0.103, 0.214, 0.112), RED)
+	metal.wheel(Vector3(0,-0.87,0),0.086,0.041,GOLD,TOP)
+	metal.wheel(Vector3(0,-1.042,0),0.068,0.037,JADE,TOP)
 	silk.block(Vector3(-0.075, -0.459, 0.261), Vector3(0.043, 0.218, 0.035), GOLD)
 	metal.finish(hook, "Tassel")
 	silk.finish(hook, "Silk", Vector3.ZERO, material)

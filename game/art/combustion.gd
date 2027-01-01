@@ -5,9 +5,11 @@ const Kit := preload("kit.gd")
 enum Form { FLUE, LOTUS, SQUIB, CLUSTER, MINE, PYRE }
 var crowns := MultiMesh.new()
 var seals := MultiMesh.new()
+var chips := MultiMesh.new()
 var pigment := ShaderMaterial.new()
 var count := 0
 var cracks := 0
+var impacts := 0
 
 func setup(capacity: int) -> void:
 	pigment.shader = preload("combustion.gdshader")
@@ -15,11 +17,13 @@ func setup(capacity: int) -> void:
 	pigment.render_priority = -13
 	_setup(crowns,_crown(),capacity)
 	_setup(seals,_seal(),capacity)
+	_setup(chips,_splinters(),capacity)
 
 func _setup(bank: MultiMesh, mesh: Mesh, capacity: int) -> void:
 	var node := MultiMeshInstance3D.new()
 	bank.transform_format = MultiMesh.TRANSFORM_3D
 	bank.use_custom_data = true
+	bank.use_colors = bank==chips
 	bank.mesh = mesh
 	bank.instance_count = capacity
 	bank.visible_instance_count = 0
@@ -32,16 +36,19 @@ func _setup(bank: MultiMesh, mesh: Mesh, capacity: int) -> void:
 func clear() -> void:
 	count = 0
 	cracks = 0
+	impacts = 0
 	end()
 
 func begin(hero: Vector3) -> void:
 	count = 0
 	cracks = 0
+	impacts = 0
 	pigment.set_shader_parameter(&"hero",hero+Vector3.UP*0.89)
 
 func end() -> void:
 	crowns.visible_instance_count = count
 	seals.visible_instance_count = cracks
+	chips.visible_instance_count = impacts
 
 func crown(at: Vector3, face: Basis, size: float, phase: float, form: int, echo: bool) -> void:
 	var frame := Transform3D(face.scaled_local(Vector3.ONE*size),at)
@@ -54,6 +61,29 @@ func crack(at: Vector3, plane: Basis, size: float, phase: float) -> void:
 	seals.set_instance_transform(cracks,Transform3D(plane.scaled_local(Vector3.ONE*size),at))
 	seals.set_instance_custom_data(cracks,Color(phase,6,0,0))
 	cracks += 1
+
+func splinters(at: Vector3, plane: Basis, size: float, phase: float, family: int, tint: Color) -> void:
+	# One pulse submits one eight-chip cluster, including on critical hits.
+	chips.set_instance_transform(impacts,Transform3D(plane.scaled_local(Vector3.ONE*size),at))
+	chips.set_instance_custom_data(impacts,Color(phase,7,family,0))
+	chips.set_instance_color(impacts,tint)
+	impacts += 1
+
+static func _splinters() -> ArrayMesh:
+	# Eight folded slivers. The wider four bounce back along the firing axis.
+	# Local +X runs along each sliver, then the shader rotates the whole fold.
+	var body := Kit.new()
+	var rim := [Vector3(-0.49,0,0),Vector3(-0.15,-0.14,0),Vector3(0.59,0,0),Vector3(-0.15,0.14,0)]
+	var fold := Vector3(-0.139,0,0.105)
+	body.surface.set_color(Color.WHITE)
+	for i in 8:
+		var angle: float = [-0.92,-0.34,0.19,0.69,1.32,2.36,3.48,4.61][i]
+		body.surface.set_uv(Vector2(1.0 if i<4 else 0.0,i))
+		body.surface.set_uv2(Vector2(-cos(angle),sin(angle)))
+		for j in 4:
+			body._tri(fold,rim[j],rim[(j+1)%4])
+	body.surface.index()
+	return body.surface.commit()
 
 static func _crown() -> ArrayMesh:
 	# Rounded, irregular eight-sided coals, from the outermost to the

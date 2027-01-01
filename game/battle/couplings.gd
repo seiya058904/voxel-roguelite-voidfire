@@ -6,6 +6,7 @@ const Gun := Build.Gun
 const Chip := Build.Chip
 const Encounter := preload("encounter.gd")
 const NEXT := preload("kinetics.gd")
+const INTAKE_SQ := 36.0
 
 class Cast:
 	var id: int
@@ -66,6 +67,9 @@ func before(w,g: Build.Mount,v) -> void:
 	if w.gear.modules[Chip.NEEDLE] and g.kind in Build.PARTNERS[Chip.NEEDLE]:
 		_tie(w,v,g.kind)
 
+static func can_deflect(w,orb) -> bool:
+	return orb.hostile and orb.p.slide(Vector3.UP).distance_squared_to(w.player)<=20.25
+
 func fired(w,g: Build.Mount,v,tip: Vector3,dir: Vector3,power: float) -> void:
 	var m: PackedInt32Array = w.gear.modules
 	if m[Chip.REVERSE] and g.kind in Build.PARTNERS[Chip.REVERSE]:
@@ -82,7 +86,7 @@ func fired(w,g: Build.Mount,v,tip: Vector3,dir: Vector3,power: float) -> void:
 		var left := 2
 		for j in range(w.orbs.size()-1,-1,-1):
 			var orb = w.orbs[j]
-			if not orb.hostile or orb.p.slide(Vector3.UP).distance_squared_to(w.player)>20.25:
+			if not can_deflect(w,orb):
 				continue
 			w.fx.emit("deflect",tip,orb.p,1.0)
 			w.orbs.remove_at(j)
@@ -96,7 +100,7 @@ func fired(w,g: Build.Mount,v,tip: Vector3,dir: Vector3,power: float) -> void:
 	if m[Chip.TURBINE] and g.kind in Build.PARTNERS[Chip.TURBINE]:
 		for j in range(w.cells.size()-1,-1,-1):
 			var cell = w.cells[j]
-			if cell.p.distance_squared_to(v.p)<=36.0:
+			if cell.p.distance_squared_to(v.p)<=INTAKE_SQ:
 				w.fx.emit("intake",cell.p+Vector3.UP*0.4,w.player+Vector3.UP*0.8,1.0)
 				w.collect_cell(j)
 	if m[Chip.ECLIPSE] and g.kind in Build.PARTNERS[Chip.ECLIPSE]:

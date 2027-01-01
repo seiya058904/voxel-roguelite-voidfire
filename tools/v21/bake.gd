@@ -1,5 +1,5 @@
 extends SceneTree
-## Lossless build-time snapshots. Only the Windows pack uses these resources.
+## Lossless build-time snapshots. Used by Windows and Web.
 const Stage := preload("res://battle/stage.gd")
 const Bakery := preload("res://art/bakery.gd")
 const OUT := "res://baked/"
@@ -26,11 +26,18 @@ func _run() -> void:
 	for kind in Stage.World.Encounter.NAMES.size():
 		_save(Stage.Foe.Parts.new().build(kind),"foe%d.res"%kind)
 	print("Bestiary ms ",Time.get_ticks_msec()-started)
-	for i in range(1,Stage.Market.LANDS.size()):
+	for i in Stage.Market.LANDS.size():
 		started = Time.get_ticks_msec()
-		var land: Stage.Market.Region = Stage.Market.LANDS[i].new()
-		land.setup(i,Stage.World.ARENA*0.5,null)
-		land.assemble(0)
+		var land: Node3D
+		if i==0:
+			var moon := Stage.Market.Moon.new()
+			moon.build(Stage.World.ARENA*0.5)
+			land = moon
+		else:
+			var region: Stage.Market.Region = Stage.Market.LANDS[i].new()
+			region.setup(i,Stage.World.ARENA*0.5,null)
+			region.assemble(0)
+			land = region
 		for child in land.find_children("*","",true,false):
 			child.owner = land
 		var scene := PackedScene.new()
@@ -52,4 +59,4 @@ func _run() -> void:
 			if copy.get_data()!=pixels.get_data() or copy.get_size()!=pixels.get_size():
 				push_error("Lossy portrait "+key)
 	print("BAKED ",saved)
-	quit(int(saved!=213))
+	quit(int(saved!=214))

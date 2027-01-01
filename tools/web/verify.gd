@@ -34,7 +34,18 @@ func _initialize() -> void:
 		scan(root_dir,dir)
 	for c in FileAccess.get_file_as_string(root_dir+"/main.gd"):
 		if c.unicode_at(0)>=32: glyphs[c.unicode_at(0)] = true
-	var font: FontFile = load("res://web/NotoSansSC-Bold.otf")
+	if OS.get_cmdline_user_args().size() > 1:
+		# Ship a small, already imported mip of the actual title on the loading page.
+		var title: Texture2D = load("res://ui/voidfire.png")
+		var image := title.get_image()
+		check(image != null and image.get_mipmap_count()>=3 and not image.is_compressed(),"Missing title mipmaps")
+		if not failed:
+			var pixels := image.get_data().slice(image.get_mipmap_offset(2),image.get_mipmap_offset(3))
+			var mark := Image.create_from_data(image.get_width()>>2,image.get_height()>>2,false,image.get_format(),pixels)
+			check(mark.save_webp(OS.get_cmdline_user_args()[1],true,0.94)==OK,"Cannot write title")
+	var font: FontFile = load("res://web/VoidfireSC.otf")
+	for unused in ["ui/placard.png","ui/casing.png","ui/logo.png","ui/action.png","web/NotoSansSC-Bold.otf"]:
+		check(not ResourceLoader.exists("res://"+unused),"Unexpected resource "+unused)
 	check(not font.allow_system_fallback,"Must not require a local font")
 	for code in glyphs:
 		check(font.has_char(code),"Missing glyph "+String.chr(code))

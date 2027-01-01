@@ -21,6 +21,7 @@ var pickup_time := 0.0
 var shown_coins := 0
 var tray_offset := 0.0
 var lion_offset := 0.0
+var buff_offset := 0.0
 signal command(key: String, n: int)
 signal hover
 var keyboard := ""
@@ -49,11 +50,26 @@ var wave_blink := 0.0
 var coronation := 0.0
 var sun_phase := 0
 var focus_time := 0.0
+var touch_mode := OS.has_feature("web") and DisplayServer.is_touchscreen_available():
+	set(value):
+		if touch_mode == value:
+			return
+		touch_mode = value
+		release_stick()
+		zones.clear()
+		queue_redraw()
+var finger := -1
+var stick_origin := Vector2.ZERO
+var stick := Vector2.ZERO
+var pad_finger := -1
+var release_action := ""
+var confirm_until := 0.0
 
 const Booth := preload("res://art/exhibit.gd")
 const PAGE := 12
 const CATEGORIES := ["武器","强化","怪物","精英","首领"]
 const GLASS := Rect2(1095,135,744,496)
+const TOUCH_GLASS := Rect2(1158,136,624,416)
 var book := false
 var chart := false
 var target_station := -1
@@ -66,6 +82,18 @@ var booth: Booth
 var basis_gear := Build.new(41037)
 var result_page := 0
 var detail_page := 0
+
+func release_stick() -> void:
+	finger = -1
+	stick = Vector2.ZERO
+	pad_finger = -1
+	pressed_key = ""
+	release_action = ""
+	if touch_mode:
+		cursor_at = Vector2(-100,-100)
+	if booth:
+		booth.touch = false
+		booth.inertial = 0.0
 
 func _zone(r: Rect2, action: String, n := 0) -> bool:
 	var id := action+str(n)
@@ -126,6 +154,8 @@ func _button(r: Rect2, title: String, action: String, n := 0, primary := false, 
 		if lit:
 			_glow(Vector2(r.get_center().x,r.end.y),Vector2(r.size.x,23),Color(JADE,0.38))
 			tint = ICE
+	if touch_mode and enabled and down:
+		_border(r.grow(5),ICE,cut+2,3.5)
 	var left_icon := action=="library"
 	if left_icon:
 		_fan_emblem(r.get_center()-Vector2(52,-10),SILK,1.05)
@@ -133,6 +163,24 @@ func _button(r: Rect2, title: String, action: String, n := 0, primary := false, 
 	if enabled and primary and not is_tab and not purchase:
 		_text(title,center+Vector2(0,3),px,Color("6d170f"))
 	_text(title,center,px,tint)
+
+func _instructions() -> void:
+	# Keep the progression legible when no keyboard or pointer is present.
+	var start := Vector2(125,984)
+	if touch_mode:
+		var center := start+Vector2(20,0)
+		var arrow := center+Vector2(13,-10)
+		draw_circle(center,21,Color(JADE,0.14))
+		draw_arc(center,21,0,TAU,24,JADE,2.3,true)
+		draw_circle(arrow,11,ICE,true,-1,true)
+		_text("拖动走位",start+Vector2(140,0),33,LIGHT,false,false,5)
+	else:
+		_text("WASD / 方向键移动",start+Vector2(84,0),23,LIGHT,false,false,5)
+	_diamond(start+Vector2(246,0),4.5,SILK)
+	_text("自动开火",start+Vector2(345,0),33 if touch_mode else 25,LIGHT,false,false,5)
+	_diamond(start+Vector2(441,0),4.5,SILK)
+	_chip(start+Vector2(490,0),1.42)
+	_text("拾取升级",start+Vector2(599,0),33 if touch_mode else 25,ICE,false,false,5)
 
 func _title() -> void:
 	var left := Color("061225ff")
@@ -149,11 +197,10 @@ func _title() -> void:
 	_text("体素肉鸽",Vector2(245,370),26,SILK,false,false,4)
 	_clover(Vector2(322,371),SILK,0.74)
 	_text("VOXEL  ROGUELITE   /   VOIDFIRE",Vector2(526,370),24,SILK,true,false,4)
-	_rule(Vector2(111,522),589,Color(SILK,0.67))
-	_text("出战武器",Vector2(112,485),30,LIGHT,false,true,4)
+	_text("出战武器",Vector2(112,474),36 if touch_mode else 32,LIGHT,false,true,4)
 	var show := starting
 	for i in 3:
-		var r := Rect2(110+i*203,550,184,151)
+		var r := Rect2(110+i*210,550,191,151)
 		var on := _zone(r,"start_gun",i)
 		if on:
 			show = i
@@ -161,23 +208,25 @@ func _title() -> void:
 				r.position.y -= 5*focus_time
 		_leaf(r,on,starting==i,TONES[i])
 		_weapon(r.get_center()+Vector2(0,5),i,166 if on else 156)
-		_text(str(i+1),r.position+Vector2(22,21),19,ICE if starting==i else SILVER,true)
+		if not touch_mode:
+			_text(str(i+1),r.position+Vector2(22,21),19,ICE if starting==i else SILVER,true)
 	_itinerary()
-	_text(Build.WEAPONS[show][0],Vector2(112,751),28,TONES[show],false,true,4)
-	_diamond(Vector2(253,752),3.8,SILK)
+	_text(Build.WEAPONS[show][0],Vector2(112,752),34 if touch_mode else 30,TONES[show],false,true,5)
+	_diamond(Vector2(270,752),4.0,SILK)
 	var opener := ["连射推敌，适合边走边打","引敌排成一线，蓄力贯穿","首架炸远敌，副架守近身"]
-	_text(opener[show],Vector2(277,751),24,LIGHT,false,true,5)
-	_button(Rect2(110,812,385,95),"开始战斗   ›","start",0,true,true,36)
-	_button(Rect2(518,812,182,95),"图鉴","library",0,false,true,28)
-	var hint := "WASD / 方向键移动   ·   自动开火   ·   滚轮缩放   ·   Tab 全景"
-	if OS.has_feature("web") and DisplayServer.is_touchscreen_available():
-		hint = "横屏游玩   ·   拖动移动   ·   自动开火   ·   轻触右上角暂停"
-	_text(hint,Vector2(110,982),23,LIGHT,false,true,6)
-	_button(Rect2(1556,44,171,53),"声音  "+("关" if mute else "开"),"mute",0,false,true,22)
-	if OS.has_feature("web"):
-		_button(Rect2(1745,44,128,53),"全屏","fullscreen",0,false,true,22)
+	_text(opener[show],Vector2(291,752),32 if touch_mode else 26,LIGHT,false,true,5)
+	_button(Rect2(110,802,385,128 if touch_mode else 105),"开始战斗   ›","start",0,true,true,42 if touch_mode else 37)
+	_button(Rect2(518,802,203,128 if touch_mode else 105),"图鉴","library",0,false,true,36 if touch_mode else 29)
+	_instructions()
+	if touch_mode:
+		_button(Rect2(1466,40,220,112),"声音  "+("关" if mute else "开"),"mute",0,false,true,33)
+		_button(Rect2(1709,40,164,112),"全屏","fullscreen",0,false,true,33)
 	else:
-		_button(Rect2(1745,44,128,53),"退出","exit",0,false,true,22)
+		_button(Rect2(1556,44,171,53),"声音  "+("关" if mute else "开"),"mute",0,false,true,22)
+		if OS.has_feature("web"):
+			_button(Rect2(1745,44,128,53),"全屏","fullscreen",0,false,true,22)
+		else:
+			_button(Rect2(1745,44,128,53),"退出","exit",0,false,true,22)
 	_text("v"+version,Vector2(1795 if OS.has_feature("web") else 1829,1021),21,DIM,true,false,4)
 
 func _shelf(group: int) -> void:
@@ -197,7 +246,7 @@ func _shelf(group: int) -> void:
 	subject = browsing[0]
 
 func _browse(action: String,n := 0) -> void:
-	if action in ["library","return","shelf","page"]: page_epoch += 1
+	if action in ["library","return","shelf","page","related"]: page_epoch += 1
 	var keys := not keyboard.is_empty()
 	match action:
 		"atlas":
@@ -222,6 +271,17 @@ func _browse(action: String,n := 0) -> void:
 			subject = n
 		"grade":
 			grade = n
+		"related":
+			# Select the linked entry on its own shelf. The third-level
+			# anchor is the only rank-limited partner in this catalogue.
+			var target: Vector2i = _partners()[n]
+			var anchor := category==1 and target.x==0 and not Build.fits(subject,target.y,0)
+			_shelf(target.x)
+			subject = target.y
+			leaf = browsing.find(subject)/PAGE
+			grade = Build.MAX_RANK if anchor else 0
+		"reset_angle":
+			if booth: booth.reset_angle()
 		"ledger":
 			result_page += n
 		"details":
@@ -231,7 +291,7 @@ func _browse(action: String,n := 0) -> void:
 			return
 	if keys:
 		match action:
-			"library","page": keyboard = "specimen"+str(subject)
+			"library","page","related": keyboard = "specimen"+str(subject)
 			"return": keyboard = "library0"
 			"atlas": keyboard = "station"+str(station)
 			"dismiss": keyboard = "atlas0"
@@ -269,7 +329,7 @@ func _book_input(event: InputEvent) -> bool:
 			_browse("return")
 			return true
 		if event.button_index==MOUSE_BUTTON_LEFT and booth:
-			if booth.touch or event.pressed and GLASS.has_point(event.position):
+			if booth.touch or event.pressed and (TOUCH_GLASS if touch_mode else GLASS).has_point(event.position) and not zones.any(func(z): return z.bounds.has_point(event.position)):
 				pressed_key = ""
 				booth.touch = event.pressed
 				booth.inertial = 0
@@ -306,9 +366,65 @@ func _portrait(r: Rect2) -> void:
 func _page_keys(p: Vector2,current: int,count: int,action: String) -> void:
 	if count<=1:
 		return
+	if touch_mode:
+		_button(Rect2(p-Vector2(207,52),Vector2(109,104)),"‹",action,-1,false,current>0,55)
+		_text("%02d / %02d"%[current+1,count],p,31,SILK,true)
+		_button(Rect2(p+Vector2(98,-52),Vector2(109,104)),"›",action,1,false,current+1<count,55)
+		return
 	_button(Rect2(p-Vector2(176,26),Vector2(64,52)),"‹",action,-1,false,current>0,32)
 	_text("%02d    /    %02d"%[current+1,count],p,24,SILK,true)
 	_button(Rect2(p+Vector2(112,-26),Vector2(64,52)),"›",action,1,false,current+1<count,32)
+
+func _back_button(action: String) -> void:
+	if touch_mode:
+		_button(Rect2(1610,28,221,110),"‹  返回",action,0,false,true,36)
+	else:
+		_button(Rect2(1616,52,207,60),"返回   Esc",action,0,false,true,24)
+
+func _partners() -> Array[Vector2i]:
+	var list: Array[Vector2i] = []
+	if category==0:
+		for id in Build.MATCHES:
+			if Build.fits(id,subject,grade):
+				list.append(Vector2i(1,id))
+	elif category==1:
+		if Build.MATCHES.has(subject):
+			for kind in Build.MATCHES[subject]:
+				list.append(Vector2i(0,kind))
+		if subject in [Build.Chip.SNOW,Build.Chip.SHATTER]:
+			list.append(Vector2i(0,Build.Gun.HOOK))
+			list.append(Vector2i(1,Build.Chip.LION))
+		if subject==Build.Chip.LION:
+			list.append(Vector2i(1,Build.Chip.SNOW))
+			list.append(Vector2i(1,Build.Chip.SHATTER))
+	return list
+
+func _linked_entries() -> void:
+	var items := _partners()
+	if items.is_empty(): return
+	var span := 116 if touch_mode else 104
+	var x := 1555-span*items.size()
+	var caption := "查看联动"
+	for i in items.size():
+		var pair := items[i]
+		var p := Vector2(x+span*(i+0.5),82)
+		var bounds := Vector2(106,100) if touch_mode else Vector2(94,78)
+		var r := Rect2(p-bounds*0.5,bounds)
+		var hot := _zone(r,"related",i)
+		var gun := pair.x==0
+		var id := pair.y
+		var tint: Color = TONES[id] if gun else HUES[id]
+		if hot:
+			caption = Build.WEAPONS[id][0] if gun else Build.MODS[id][0]
+		_enamel(r,Color("113f46") if hot else PANEL,INK,12)
+		_border(r,JADE if hot else Color(tint,0.8),12,2.0)
+		if gun:
+			_weapon(p,id,bounds.x*0.97)
+			if not Build.fits(subject,id,0):
+				_text("Ⅲ",r.end-Vector2(21,16),22,GOLD,false,false,4)
+		else:
+			_icon(_picture(1,id),p,bounds.y*0.94)
+	_text(caption,Vector2(x-103,81),32 if touch_mode else 25,ICE)
 
 func _library() -> void:
 	_night()
@@ -318,44 +434,55 @@ func _library() -> void:
 	_text("虚空图鉴",Vector2(184,85),44,SILK,false,true)
 	_text("C O D E X",Vector2(454,90),23,SILVER,true)
 	_rule(Vector2(95,144),1730)
-	_button(Rect2(1616,52,207,60),"返回   Esc","return",0,false,true,24)
+	_back_button("return")
+	_linked_entries()
 	for i in CATEGORIES.size():
 		var count := browsing.size()
-		var label: String = CATEGORIES[i]+("   %02d"%count if category==i else "")
-		_button(Rect2(96+192*i,184,170,59),label,"shelf",i,category==i,true,24)
+		var label: String = CATEGORIES[i]+("  %02d"%count if category==i else "")
+		var tab := Rect2(96+192*i,154,178,106) if touch_mode else Rect2(96+192*i,184,170,59)
+		_button(tab,label,"shelf",i,category==i,true,33 if touch_mode else 24)
 	var gun := category==0
 	var mod := category==1
 	for i in mini(PAGE,browsing.size()-PAGE*leaf):
 		var id := browsing[PAGE*leaf+i]
 		var r := Rect2(97+239*(i%4),281+222*(i/4),216,200)
+		if touch_mode:
+			r = Rect2(97+239*(i%4),278+211*(i/4),216,194)
 		var on := _zone(r,"specimen",id)
 		var hue: Color = TONES[id] if gun else (HUES[id] if mod else GOLD)
 		if on and room_motion:
 			r.position.y -= focus_time*5
 		_leaf(r,on,subject==id,hue)
 		var p := r.get_center()
-		_text("%02d"%(leaf*PAGE+i+1),r.position+Vector2(26,21),16,SILVER,true)
+		if not touch_mode:
+			_text("%02d"%(leaf*PAGE+i+1),r.position+Vector2(26,21),16,SILVER,true)
 		if gun:
 			_weapon(p-Vector2(0,16),id,199 if on else 186)
 		else:
 			_icon(_picture(1,id) if mod else _picture(2,id),p-Vector2(0,18),145 if on else 137)
 		var label: String = Build.WEAPONS[id][0] if gun else (Build.MODS[id][0] if mod else Roster.NAMES[id])
-		_text(label,p+Vector2(0,63),23,ICE if id==subject else LIGHT)
-	_page_keys(Vector2(563,987),leaf,ceili(browsing.size()/float(PAGE)),"page")
-	_rule(Vector2(1100,700),719,Color(SILK,0.72))
-	var p := GLASS.get_center()
+		_text(label,p+Vector2(0,63),32 if touch_mode else 24,ICE if id==subject else LIGHT)
+	_page_keys(Vector2(563,976 if touch_mode else 987),leaf,ceili(browsing.size()/float(PAGE)),"page")
+	_rule(Vector2(1100,570 if touch_mode else 700),719,Color(SILK,0.72))
+	var glass := TOUCH_GLASS if touch_mode else GLASS
+	var p := glass.get_center()
+	var radius := glass.size.y*0.412
 	var hue: Color = TONES[subject] if gun else (HUES[subject] if mod else GOLD)
 	_glow(p,Vector2(853,628),Color(hue,0.24))
 	for i in 3:
-		draw_arc(p,197+9*i,-0.42-i*0.2,4.98+0.14*i,96,Color(SILK,0.26 if i==0 else 0.13),2.0,true)
+		draw_arc(p,radius-9+9*i,-0.42-i*0.2,4.98+0.14*i,96,Color(SILK,0.26 if i==0 else 0.13),2.0,true)
 	var t := clock*0.16 if room_motion else 0.0
 	for v in 6:
-		var at := p+Vector2.RIGHT.rotated(t+TAU*v/6)*206
+		var at := p+Vector2.RIGHT.rotated(t+TAU*v/6)*radius
 		_diamond(at,5.5,SILK,true)
 		_glow(at,Vector2(31,31),Color(SILK,0.35))
-	_glow(p+Vector2(0,215),Vector2(465,44),Color(hue,0.51))
-	_portrait(GLASS)
-	_text("拖动或 Q / E 转向    ·    双击或 Home 复位",Vector2(1461,657),21,VELLUM)
+	_glow(p+Vector2(0,radius+9),Vector2(465,44),Color(hue,0.51))
+	_portrait(glass)
+	if touch_mode:
+		_text("拖动旋转",Vector2(1174,512),30,VELLUM,false,false,5)
+		_button(Rect2(1714,453,135,100),"复位","reset_angle",0,false,true,32)
+	else:
+		_text("拖动或 Q / E 转向    ·    双击或 Home 复位",Vector2(1461,657),21,VELLUM)
 	var name_text: String
 	var action_text: String
 	var notes: String
@@ -366,8 +493,6 @@ func _library() -> void:
 		action_text = info[1]
 		var trial := Build.Mount.new(subject)
 		trial.rank = grade
-		for j in 3:
-			_button(Rect2(1528+j*103,728,87,50),Build.STARS[j]+" 阶","grade",j,j==grade,true,21)
 		stats = [["单次首击","%.1f"%basis_gear.damage(trial)],["开火间隔","%.2f s"%basis_gear.interval(trial)],["基础售价",str(info[2])]]
 		notes = Build.action_note(subject,grade)
 	elif mod:
@@ -377,7 +502,7 @@ func _library() -> void:
 		var limit: int = Build.LIMITS[subject]
 		stats = [["叠加上限",str(limit) if limit else "不限"],["基础售价",str(info[2])],["后续涨价","+%d"%Build.MOD_INCREMENT]]
 		notes = Build.Upgrades.NOTES.get(subject,basis_gear.requirement(subject))
-		if Build.PARTNERS.has(subject):
+		if Build.MATCHES.has(subject) and not touch_mode:
 			var links := Build.partner_names(subject)
 			_text(links,Vector2(1461,620),20 if links.length()<30 else 18,JADE,false,false,4)
 		if notes.is_empty():
@@ -389,18 +514,25 @@ func _library() -> void:
 		var named := Roster.is_elite(subject)
 		var hp := World.Campaign.champion_health(subject) if named else int(Roster.LIFE[subject])
 		stats = [["出场生命" if named else "基础生命",str(hp)],["基础移速","%.2f"%Roster.SPEED[subject]],["电池掉落",str(Roster.DROPS[subject])]]
-		if category==4:
-			for j in 3:
-				_button(Rect2(1510+j*109,728,99,50),Roster.title(subject,j),"grade",j,j==grade,true,21)
-	_text(name_text,Vector2(1104,749),40,SILK,false,true)
-	_text(action_text,Vector2(1106,817),26,LIGHT,false,true)
-	_text(notes,Vector2(1106,866),23,DIM,false,true)
+	if gun or category==4:
+		for j in 3:
+			var label: String = Build.STARS[j]+" 阶" if gun else Roster.title(subject,j)
+			var r := Rect2(1400+j*152,590,136,104) if touch_mode else Rect2(1495+j*114,728,104,54)
+			_button(r,label,"grade",j,j==grade,true,31 if touch_mode else 23)
+	if touch_mode:
+		_text(name_text,Vector2(1104,641),45,SILK,false,true)
+		_fit_text(action_text,Vector2(1460,744),760,35,LIGHT)
+		_two_lines(notes,Vector2(1460,827),760,32,VELLUM)
+	else:
+		_text(name_text,Vector2(1104,749),40,SILK,false,true)
+		_text(action_text,Vector2(1106,817),26,LIGHT,false,true)
+		_text(notes,Vector2(1106,866),23,DIM,false,true)
 	for i in stats.size():
 		var at := Vector2(1210+i*247,933)
 		if i>0:
 			draw_line(at-Vector2(124,1),at+Vector2(-124,65),Color(SILK,0.46),1.3)
-		_text(stats[i][0],at,21,VELLUM)
-		_text(stats[i][1],at+Vector2(0,49),34,ICE,stats[i][1]!="不限")
+		_text(stats[i][0],at,31 if touch_mode else 22,VELLUM)
+		_text(stats[i][1],at+Vector2(0,53),39 if touch_mode else 34,ICE,stats[i][1]!="不限")
 
 func modal() -> bool:
 	return book or chart
@@ -415,17 +547,18 @@ func _compass(p: Vector2,ink: Color,s: float) -> void:
 	draw_circle(p,2.21*s,INK)
 
 func _itinerary() -> void:
-	var r := Rect2(314,453,386,56)
+	var r := Rect2(302,414 if touch_mode else 433,419,116 if touch_mode else 80)
 	var over := _zone(r,"atlas")
 	var pass_color: Color = World.Stations.COLORS[station]
 	var ink := JADE if over else pass_color
 	_enamel(r,Color("1b414c") if over else Color("172c41"),Color("0a1829"),11)
 	_border(r,ink if over else Color(ink,0.74),11,1.8 if over else 1.23)
-	_compass(r.position+Vector2(31,28),ink,0.91)
-	_text(World.Stations.NAMES[station],r.position+Vector2(118,27),25,LIGHT)
-	_diamond(r.position+Vector2(193,28),3.46,ink)
-	_text("守住 %d 波" % World.DURATION.size(),r.position+Vector2(274,27),22,VELLUM)
-	var p := r.position+Vector2(353,27)
+	var mid := r.get_center()
+	_compass(mid+Vector2(-169,0),ink,1.22)
+	_text(World.Stations.NAMES[station],mid-Vector2(70,0),33 if touch_mode else 29,LIGHT)
+	_diamond(mid+Vector2(22,0),3.46,ink)
+	_text("换战场",mid+Vector2(100,0),32 if touch_mode else 25,ink)
+	var p := mid+Vector2(175,0)
 	if over and room_motion: p.x += sin(clock*6)*2.5
 	draw_polyline(PackedVector2Array([p+Vector2(-5,-7),p+Vector2(2,0),p+Vector2(-5,7)]),ink,2.93,true)
 
@@ -437,7 +570,7 @@ func _atlas() -> void:
 	_text("选择战场",Vector2(187,85),44,SILK,false,true)
 	_text("A T L A S",Vector2(448,90),23,SILVER,true)
 	_rule(Vector2(95,144),1730)
-	_button(Rect2(1616,52,207,60),"返回   Esc","dismiss",0,false,true,24)
+	_back_button("dismiss")
 	var step := minf(326,1755.0/CARDS.size())
 	var width := step-23
 	var offset := 960-step*CARDS.size()*0.5
@@ -474,11 +607,10 @@ func _atlas() -> void:
 		_rule(badge-Vector2(66,0),31,tint)
 		_rule(badge+Vector2(35,0),31,tint)
 		_text("%02d"%(i+1),badge,24,LIGHT,true,false,5)
-		var label := Vector2(p.x,r.end.y-98)
-		_text(World.Stations.NAMES[i],label,36,LIGHT,false,false,5)
-		_clover(label+Vector2(0,49),edge,0.83)
-		_rule(label+Vector2(-74,49),52,edge)
-		_rule(label+Vector2(22,49),52,edge)
+		var label := Vector2(p.x,r.end.y-120)
+		_text(World.Stations.NAMES[i],label,42 if touch_mode else 38,LIGHT,false,false,5)
+		var guardian: int = World.Campaign.GUARDIANS[i]
+		_text(Roster.NAMES[guardian],label+Vector2(0,57),32 if touch_mode else 25,tint,false,false,4)
 		if current:
 			var seal := Rect2(p.x-55,r.end.y-14,110,42)
 			_cut(seal,JADE,9)
@@ -487,5 +619,6 @@ func _atlas() -> void:
 			_twinkle(r.position+Vector2(26,1),11,ICE)
 	var ink: Color = World.Stations.COLORS[target_station]
 	_glow(Vector2(960,936),Vector2(872,153),Color(ink,0.136))
-	_text(World.Stations.MOTTO[target_station],Vector2(960,930),31,ink,false,false,4)
-	_text("方向键选择    ·    回车确认",Vector2(960,992),22,VELLUM)
+	_text(World.Stations.MOTTO[target_station],Vector2(960,921),35 if touch_mode else 31,ink,false,false,4)
+	var hint := "轻触选择战场" if touch_mode else "方向键选择    ·    回车确认"
+	_text("守住 %d 波，击败首领    ·    "%World.DURATION.size()+hint,Vector2(960,989),30 if touch_mode else 23,VELLUM)

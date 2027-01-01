@@ -108,6 +108,10 @@ func _scatter(parent: Node3D,shader: ShaderMaterial,at: Vector3,half: Vector2,co
 	parent.add_child(batch)
 	for i in count:
 		var start := at + Vector3(rand.randf_range(-half.x,half.x),0,rand.randf_range(-half.y,half.y))
+		# Reserve the near layer for the edges of the title diorama.
+		# Central petals still flutter between the pilot and the arch.
+		if near and absf(start.x-26.31)<2.97:
+			start.z = minf(start.z,-18.38-0.27*sin(float(i)))
 		var size := rand.randf_range(0.42,0.98) if near else rand.randf_range(0.82,1.64)
 		var axis := Basis(Vector3.UP,rand.randf()*TAU).scaled(Vector3.ONE*size)
 		m.set_instance_transform(i,Transform3D(axis,start))

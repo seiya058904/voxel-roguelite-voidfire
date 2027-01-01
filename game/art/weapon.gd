@@ -42,6 +42,8 @@ var _opposing: Node3D
 var _tip := 0.0
 var _glass: MeshInstance3D
 var _action: Node3D
+var _receiver: MeshInstance3D
+var _pressure := -1.0
 var _jet: Node3D
 var _tassel: Node3D
 var _coils: Node3D
@@ -61,6 +63,7 @@ func _init(kind: int = 0) -> void:
 	var rig := _model(kind).instantiate()
 	add_child(rig)
 	fittings.connect_pins(rig,kind)
+	_receiver = rig.get_node("Receiver")
 	_jet = rig.get_node("Induction")
 	_glass = rig.get_node_or_null("Glass")
 	_action = rig.get_node(ACTIONS.get(kind,^"Servo"))
@@ -261,10 +264,22 @@ static func _suspension(frame: K, rig: Node3D, kind: int) -> void:
 	var z := -0.245 if kind != 2 else -0.083
 	frame.wheel(Vector3(0, -0.305, z), 0.257, 0.137, COAL, TOP)
 	frame.wheel(Vector3(0, -0.387, z), 0.283, 0.084, GOLD, TOP)
-	frame.wheel(Vector3(0, -0.458, z), 0.222, 0.064, METAL, TOP)
+	frame.collar(Vector3(0,-0.458,z),0.242,0.154,0.081,METAL,TOP)
+	# Expansion gauges in the brass shoe follow the receiver's pressure.
+	# Alpha is an inlay marker on opaque steel, never transparency.
+	var tint := Color(Build.TONES[kind],0.42)
+	for i in 6:
+		var a := i*TAU/6.0
+		var axis := Vector3(sin(a),0,cos(a))
+		var foot := Vector3(0,-0.391,z)+axis*0.269
+		frame.tile(foot,Vector3(0.143,0.092,0.052),COAL,Vector3(0,a,0))
+		frame.tile(foot+axis*0.027,Vector3(0.095,0.041,0.022),tint,Vector3(0,a,0))
 	var plume := K.new()
 	plume.wheel(Vector3.ZERO, 0.165, 0.068, MINT, TOP)
-	plume.block(Vector3(0, -0.067, 0), Vector3(0.137, 0.102, 0.137), MINT, 0.01)
+	plume.wheel(Vector3(0,-0.07,0),0.088,0.093,MINT,TOP,6)
+	for i in 3:
+		var a := TAU*i/3.0
+		plume.tile(Vector3(0.121*sin(a),-0.048,0.121*cos(a)),Vector3(0.051,0.067,0.042),MINT,Vector3(0,a,0))
 	plume.finish(rig, "Induction", Vector3(0, -0.512, z), K.led(MINT, 2.4))
 	if kind not in [Gun.ROCKET,Gun.FAN,Gun.ARC,Gun.FROST,Gun.GRAVITY,Gun.MORTAR,Gun.FUSE,Gun.GONG,Gun.MINE,Gun.LAMP]:
 		return
@@ -320,26 +335,35 @@ static func _gatling(frame: K, rig: Node3D) -> void:
 		frame.block(Vector3(s * 0.3, 0.046, -0.591), Vector3(0.034, 0.149, 0.074), GOLD, 0.011)
 	frame.wheel(Vector3(0, 0, 0.086), 0.349, 0.147, METAL)
 	frame.wheel(Vector3(0, 0, 0.153), 0.31, 0.051, K.STEEL)
+	# Guard over the belt, two cold bands on the stator and six hot bores.
+	for z in [-0.528,-0.199]:
+		frame.block(Vector3(-0.228,0.361,z),Vector3(0.079,0.207,0.069),GOLD,0.015)
+	frame.block(Vector3(-0.228,0.464,-0.361),Vector3(0.092,0.079,0.407),COAL,0.02)
+	frame.tile(Vector3(-0.228,0.505,-0.36),Vector3(0.059,0.271,0.024),BRASS,TOP)
+	frame.collar(Vector3(0,0,0.257),0.304,0.286,0.218,COAL)
+	for z in [0.213,0.319]:
+		frame.collar(Vector3(0,0,z),0.322,0.296,0.061,Color("20d0db",0.42))
 	var rotary := K.new()
 	rotary.wheel(Vector3(0, 0, 0.458), 0.099, 0.616, COAL)
-	for z in [0.221, 0.624]:
+	for z in [0.51, 0.641]:
 		rotary.wheel(Vector3(0, 0, z), 0.306, 0.106, COAL, Vector3.ZERO, 12)
-		rotary.wheel(Vector3(0, 0, z + 0.021), 0.312, 0.046, K.STEEL, Vector3.ZERO, 12)
+		rotary.collar(Vector3(0,0,z+0.021),0.312,0.284,0.046,METAL,Vector3.ZERO,12)
 	for i in 6:
 		var p := Vector3(cos(TAU * i / 6), sin(TAU * i / 6), 0) * 0.178
 		rotary.wheel(p + Vector3(0, 0, 0.465), 0.084, 0.646, K.STEEL)
 		rotary.wheel(p + Vector3(0, 0, 0.73), 0.097, 0.084, METAL)
-		rotary.wheel(p + Vector3(0, 0, 0.784), 0.093, 0.039, GOLD)
-		rotary.wheel(p + Vector3(0, 0, 0.801), 0.064, 0.021, COAL)
+		rotary.collar(p+Vector3.BACK*0.791,0.093,0.064,0.062,GOLD,Vector3.ZERO,8,Color("150d17"))
+		rotary.wheel(p+Vector3.BACK*0.782,0.073,0.017,Color("090914"))
 	rotary.wheel(Vector3(0, 0, 0.764), 0.088, 0.057, BRASS)
 	var rotor := rotary.finish(rig,"Rotor")
 	var inlay := K.new()
 	for i in 6:
 		var v := Vector3(cos(TAU*i/6),sin(TAU*i/6),0)
-		inlay.wheel(v*0.178+Vector3.BACK*0.814,0.044,0.009,GOLD)
+		inlay.wheel(v*0.178+Vector3.BACK*0.793,0.025,0.009,GOLD)
 		frame.block(Vector3(0.335*v.x,0.335*v.y,0.083),Vector3(0.066,0.096,0.207),BRASS,
 			0.014,Vector3(0,0,TAU*i/6))
-	var light := K.led(Color("ff6c0e"),1.61)
+	var light := K.led(Color("ff590a"),0.0)
+	light.albedo_color = Color("140b11")
 	light.resource_local_to_scene = true
 	inlay.finish(rotor,"HotBores",Vector3.ZERO,light)
 
@@ -360,6 +384,11 @@ static func _rail(frame: K, rig: Node3D) -> void:
 	var slides := K.new()
 	var prism := K.new()
 	for s in [-1, 1]:
+		frame.collar(Vector3(0,0,-0.318+s*0.128),0.392,0.346,0.048,BRASS)
+		for j in 3:
+			var rail := Vector3(s*0.141,0.305,-0.303+j*0.087)
+			frame.tile(rail,Vector3(0.096,0.053,0.113),FOREST,TOP)
+			frame.tile(rail+Vector3.UP*0.059,Vector3(0.073,0.039,0.034),Color(MINT,0.42),TOP)
 		frame.block(Vector3(s * 0.297, -0.119, -0.279), Vector3(0.492, 0.19, 0.104), COAL, 0.03, SIDE)
 		frame.wheel(Vector3(s * 0.356, -0.084, -0.336), 0.143, 0.086, GOLD, SIDE)
 		frame.wheel(Vector3(s * 0.399, -0.084, -0.336), 0.104, 0.033, COAL, SIDE)
@@ -424,6 +453,10 @@ static func _salvo(frame: K, rig: Node3D) -> void:
 		var lid := K.new()
 		lid.block(Vector3(0, -row * 0.081, 0), Vector3(0.287, 0.175, 0.042), VERMILION, 0.015)
 		lid.block(Vector3(0, -row * 0.161, 0), Vector3(0.271, 0.031, 0.059), GOLD, 0.008)
+		lid.tile(Vector3(0,-row*0.079,0.024),Vector3(0.125,0.089,0.018),GOLD,Vector3(0,0,PI/4))
+		lid.tile(Vector3(0,-row*0.079,0.033),Vector3(0.065,0.047,0.012),LACQUER,Vector3(0,0,PI/4))
+		frame.collar(p+Vector3.FORWARD*0.806,0.096,0.061,0.037,BRASS)
+		frame.wheel(p+Vector3.FORWARD*0.803,0.053,0.017,Color(VERMILION,0.42))
 		lid.finish(rig, "Hatch%d" % i, p + Vector3(0, row * 0.148, 0.635))
 	loaded.finish(rig, "Volley")
 
@@ -470,6 +503,8 @@ static func _fan(frame: K, rig: Node3D) -> void:
 		fan.block(base+axis*0.908,Vector3(0.229,0.351,0.163),GOLD,0.049,yaw)
 		fan.block(base+axis*0.985,Vector3(0.209,0.307,0.057),METAL,0.033,yaw)
 		fan.block(base+axis*1.011,Vector3(0.14,0.243,0.02),COAL,0.027,yaw)
+		fan.tile(base+axis*1.02,Vector3(0.082,0.128,0.012),BRASS,yaw)
+		fan.tile(base+axis*1.029,Vector3(0.061,0.101,0.012),COAL,yaw)
 		var crown := base+axis*0.693+Vector3.UP*0.172
 		fan.block(crown,Vector3(0.159,0.036,0.364),BRASS,0.011,yaw)
 		fan.block(crown+Vector3.UP*0.018,Vector3(0.126,0.033,0.306),VERMILION,0.011,yaw)
@@ -503,6 +538,9 @@ static func _laser(frame: K, rig: Node3D) -> void:
 	frame.wheel(Vector3(0,0,0.824),0.149,0.131,GOLD)
 	light.wheel(Vector3(0,0,0.887),0.092,0.081,K.WHITE)
 	var iris := K.new()
+	for i in 4:
+		iris.tile(Vector3.UP.rotated(Vector3.BACK,i*PI/2)*0.262+Vector3.BACK*0.727,
+			Vector3(0.123,0.069,0.041),K.WHITE,Vector3(0,0,i*PI/2))
 	_ring(iris,Vector3(0,0,0.602),0.331,0.094,0.168,COAL,8)
 	_ring(iris,Vector3(0,0,0.693),0.307,0.063,0.069,GOLD,8)
 	iris.finish(rig,"Iris")
@@ -533,6 +571,7 @@ static func _arc(frame: K, rig: Node3D) -> void:
 			fork.block(root+Vector3.BACK*(0.188+i*0.131),Vector3(0.241,0.323,0.073),GOLD,0.025)
 		fork.wheel(root+Vector3.BACK*0.682,0.167,0.24,VIOLET)
 		fork.wheel(root+Vector3.BACK*0.764,0.173,0.11,GOLD)
+		fork.collar(root+Vector3.BACK*0.812,0.144,0.091,0.073,INDIGO)
 		fork.wheel(root+Vector3.BACK*0.832,0.104,0.072,K.WHITE)
 	light.wheel(Vector3(0,0,0.313),0.089,0.471,ICE)
 	fork.finish(rig,"Fork")
@@ -564,6 +603,8 @@ static func _frost(frame: K, rig: Node3D) -> void:
 		petals.block(v*0.299+Vector3.BACK*0.29,Vector3(0.148,0.293,0.438),K.BLUE,0.041,rot)
 		petals.block(v*0.352+Vector3.BACK*0.359,Vector3(0.121,0.209,0.389),K.WHITE,0.052,rot)
 		petals.block(v*0.372+Vector3.BACK*0.576,Vector3(0.086,0.124,0.188),ICE,0.029,rot)
+		petals.tile(v*0.415+Vector3.BACK*0.543,Vector3(0.173,0.062,0.028),K.BLUE,
+			(Basis.from_euler(rot)*Basis(Vector3.UP,PI/2)).get_euler())
 		petals.block(v*0.322+Vector3.BACK*0.256,Vector3(0.221,0.262,0.065),GOLD,0.039,rot)
 	light.wheel(Vector3(0,0,0.414),0.178,0.491,K.WHITE,Vector3.ZERO,6)
 	light.wheel(Vector3(0,0,0.714),0.091,0.167,K.WHITE,Vector3.ZERO,6)
@@ -593,6 +634,7 @@ static func _gravity(frame: K, rig: Node3D) -> void:
 	for s in [-1,1]:
 		orbit.block(center+Vector3.RIGHT*0.442*s,Vector3(0.095,0.137,0.117),BRASS,0.04)
 		orbit.block(center+Vector3.RIGHT*0.495*s,Vector3(0.04,0.104,0.098),K.WHITE,0.019)
+		orbit.collar(center+Vector3.RIGHT*0.446*s,0.123,0.081,0.047,GOLD,SIDE)
 	frame.wheel(center,0.169,0.157,INDIGO)
 	for s in [-1,1]:
 		frame.wheel(center+Vector3.BACK*0.087*s,0.127,0.062,BRASS)
@@ -615,6 +657,9 @@ static func _mortar(frame: K, rig: Node3D) -> void:
 		frame.wheel(p+Vector3.UP*0.246,0.128,0.55,COAL,TOP)
 		frame.wheel(p+Vector3.UP*0.467,0.168,0.122,GOLD,TOP)
 		frame.wheel(p+Vector3.UP*0.532,0.125,0.053,METAL,TOP)
+		frame.collar(p+Vector3.UP*0.564,0.112,0.071,0.058,BRASS,TOP)
+		for j in 3:
+			frame.tile(p+Vector3(0,0.19+j*0.079,0.117),Vector3(0.154,0.042,0.031),BRASS)
 		stacks.wheel(p+Vector3.UP*0.562,0.077,0.028,K.ORANGE,TOP)
 		frame.wheel(p+Vector3.RIGHT*s*0.11,0.174,0.107,GOLD,SIDE)
 		frame.wheel(p+Vector3.RIGHT*s*0.153,0.137,0.071,K.WHITE,SIDE)
@@ -654,6 +699,8 @@ static func _blade(frame: K, rig: Node3D) -> void:
 		var v := Vector3(cos(a),0,sin(a))
 		Ammunition.tooth(saw,a,K.WHITE)
 		saw.wheel(v*0.302+Vector3.UP*0.119,0.039,0.028,EMERALD,TOP)
+		saw.tile(v*0.304+Vector3.UP*0.119,Vector3(0.104,0.039,0.019),K.WHITE,
+			(Basis(Vector3.UP,-a-PI/8)*Basis.from_euler(TOP)).get_euler())
 	for i in 3:
 		var rib := Vector3(0,0.211,-0.299-i*0.133)
 		frame.block(rib,Vector3(0.382,0.082,0.077),GOLD,0.029)
@@ -668,7 +715,12 @@ func pose(t: float, kick: float, charge: float) -> void:
 	# Fast slide return, then a small damped overshoot before locking.
 	var hit := stroke*stroke*(1.0+0.12*_rank)-0.126*sin(stroke*PI)
 	var fill := clampf(charge, 0.0, 1.0)
+	var pressure := clampf(fill*0.61+stroke*0.79+carrier.heat*0.38,0.0,1.0)
+	if _pressure!=pressure:
+		_pressure = pressure
+		_receiver.set_instance_shader_parameter(&"pressure",pressure)
 	if not fittings.pieces.is_empty(): fittings.animate(_kind,t,hit,fill,_rank)
+	_jet.rotation.y = t*(2.35+_rank*0.7)+hit*0.7
 	_jet.scale.y = 0.94 + 0.123 * sin(t * 13.7 + _kind) + 0.43 * hit
 	if _rank >= 1:
 		_trim.position.z = 0.062*fill-0.128*hit
@@ -686,7 +738,7 @@ func pose(t: float, kick: float, charge: float) -> void:
 		_tassel.rotation = Vector3(0.189+0.213*sin(5.4*t+_kind)+0.56*hit,0,-0.17+0.12*sin(4.3*t))
 	match _kind:
 		0:
-			_bore_heat.emission_energy_multiplier = 0.72 + 1.77*fill + 2.48*stroke
+			_bore_heat.emission_energy_multiplier = 0.46*fill*fill + 3.52*stroke
 			_action.rotation.z = t * (5.74+1.42*_rank) - hit * 0.285
 			_action.position.z = -0.061 * hit
 			_tip = 0.822 + _action.position.z

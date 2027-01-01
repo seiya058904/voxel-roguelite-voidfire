@@ -32,12 +32,36 @@ func build(kind: int) -> ArrayMesh:
 func _visor(j: int,y: float,z: float,w: float,trim: Color,depth := 0.09) -> void:
 	_joint(j)
 	_box(0,y,z,w,w*0.46,depth,BLACKBERRY,w*0.08)
+	# Distinct lacquer masks sit behind the same lit red eyes. A heavier
+	# double brow signals an elite even when the health bar is off-screen.
+	var glass := MULBERRY_INK
+	var cheek := GILDING
+	if j>=240 and j<270:
+		glass = Color("642016",0.36)
+		cheek = BURNISHED
+	elif j>=270 and j<300:
+		glass = CLOISONNE
+		cheek = Color("84bf56",0.36)
+	elif j>=300 and j<340:
+		glass = Color("113872",0.36)
+		cheek = MOONSTONE
+	elif j>=340 and j<370:
+		glass = Color("133244",0.36)
+	elif j>=370 and j<400:
+		cheek = Color("dba7ff",0.36)
 	for s in [-1,1]:
 		var lean := Vector3(0,0,s*0.37)
+		var rim := z+depth*0.5
+		tile(Vector3(s*w*0.221,y,rim),Vector3(0.374*w,0.236*w,0.026),glass,lean)
+		tile(Vector3(s*w*0.373,y-0.137*w,rim),Vector3(0.204*w,0.062*w,0.046),cheek,lean)
+		if j>=400:
+			tile(Vector3(s*w*0.308,y+w*0.234,rim+0.014),Vector3(w*0.504,w*0.145,0.064),GILDING,lean)
+			tile(Vector3(s*w*0.471,y-0.068*w,rim),Vector3(0.086*w,0.257*w,0.071),trim,lean)
 		_joint(j,2.5)
-		_box(s*w*0.218,y,z+depth*0.5,w*0.185,w*0.151,0.044,HOT,0.013,lean)
+		_box(s*w*0.218,y,rim+0.009,w*0.185,w*0.151,0.044,HOT,0.013,lean)
 		_joint(j)
-		_box(s*w*0.235,y+w*0.173,z+depth*0.5+0.014,w*0.47,w*0.109,0.087,trim,0.009,lean)
+		tile(Vector3(s*w*0.193,y+0.007*w,rim+0.034),Vector3(0.063*w,0.076*w,0.018),MOONSTONE,lean)
+		_box(s*w*0.235,y+w*0.173,rim+0.014,w*0.47,w*0.109,0.087,trim,0.009,lean)
 
 func _top() -> void:
 	_joint(200)
@@ -65,6 +89,7 @@ func _top() -> void:
 	_joint(202)
 	_box(0,1.083,0,0.1,0.189,0.11,GILT)
 	_box(0,1.193,0,0.48,0.103,0.116,BRASS)
+	collar(Vector3(0,0.337,0),0.353,0.283,0.067,GILDING,TOP)
 	for s in [-1,1]:
 		_box(s*0.233,1.193,0,0.071,0.141,0.143,GILT)
 
@@ -76,6 +101,8 @@ func _sparrow() -> void:
 	_box(0,1.493,0.196,0.553,0.094,0.427,IVORY)
 	_box(0,1.558,0.108,0.102,0.135,0.421,SHELL,0.017,Vector3(-0.52,0,0))
 	_visor(210,1.256,0.411,0.577,SHELL)
+	for i in 3:
+		tile(Vector3((i-1)*0.116,1.545,0.257),Vector3(0.069,0.164,0.047),BURNISHED,TOP)
 	for s in [-1,1]:
 		_box(s*0.086,0.962,0.432,0.186,0.036,0.035,GOLD,0.007,Vector3(0,0,s*0.377))
 		_box(s*0.159,1.014,0.431,0.044,0.081,0.041,BRASS,0.006)
@@ -106,15 +133,21 @@ func _sweet(j: int,y: float,pupil: int,large := false) -> void:
 	var w := 0.649 if large else 0.551
 	var h := 0.548 if large else 0.373
 	var depth := w*0.87
+	var tilt := [-0.524,0.0,0.484][pupil] as float
 	_joint(j)
 	_box(0,y,0,w,h,depth,BLOOD,0.113)
 	_box(0,y+h*0.362,0,w*0.87,h*0.288,depth*0.91,SHELL,0.041)
 	_box(0,y-h*0.38,0,w*0.856,h*0.254,depth*0.917,Color("da3211"),0.043)
 	for s in [-1,1]:
+		_joint(j)
+		for i in 2:
+			var p := Vector3(s*(0.133+i*0.104)*w,y+h*(0.27-i*0.129),-depth*0.49)
+			tile(p,Vector3(0.05,0.063,0.049),MOONSTONE,Vector3(0,PI,s*0.61))
+		tile(Vector3(s*w*0.194,y+0.036,depth*0.5),Vector3(0.174,0.117,0.023),WINE,
+			Vector3(0,0,s*tilt))
 		_joint(j,0.25)
 		_box(s*w*0.463,y-0.043,0,0.058,0.089,w*0.63,TARNISH,0.012)
 		_joint(j,2.12)
-		var tilt := [-0.524,0.0,0.484][pupil] as float
 		_box(s*w*0.194,y+0.036,depth*0.50,0.132,0.061,0.041,CARMINE,0.015,Vector3(0,0,s*tilt))
 		if pupil!=1:
 			_box(s*w*0.145,y-0.049,depth*0.50,0.061,0.065,0.039,HOT,0.011)
@@ -154,6 +187,7 @@ func _scarab() -> void:
 	_visor(240,0.472,0.637,0.814,SHELL,0.148)
 	_box(0,0.61,0.816,0.18,0.483,0.153,BRASS,0.019,Vector3(-0.546,0,0))
 	_box(0,0.941,0.802,0.128,0.464,0.128,GILT,0.025,Vector3(-0.369,0,0))
+	tile(Vector3(0,0.934,0.863),Vector3(0.079,0.316,0.063),VERMILION,Vector3(-0.369,0,0))
 	for s in [-1,1]:
 		var wing := 243 if s==1 else 244
 		_joint(wing)
@@ -186,6 +220,8 @@ func _ape() -> void:
 	_box(0,0.748,-0.056,0.931,0.865,0.766,GUN,0.162)
 	_box(0,0.532,0.331,0.53,0.22,0.121,BLACK,0.055)
 	_box(0,1.106,0.244,0.784,0.687,0.658,IRON,0.137)
+	for i in range(-2,3):
+		tile(Vector3(0.103*i,1.551,-0.337),Vector3(0.063,0.419,0.079),GUN,TOP)
 	_visor(250,1.138,0.579,0.652,SHELL)
 	_box(0,0.933,0.65,0.529,0.303,0.231,RIM,0.069)
 	_box(0,0.91,0.74,0.446,0.131,0.104,BLACK)
@@ -228,6 +264,8 @@ func _snail() -> void:
 	_box(0,0.553,0.51,0.646,0.625,0.487,BRASS,0.116)
 	_visor(261,0.603,0.719,0.64,APRICOT)
 	_box(0,0.398,0.774,0.445,0.119,0.169,WINE)
+	for i in [-1,1]:
+		tile(Vector3(i*0.089,0.864,0.56),Vector3(0.073,0.237,0.051),WINE,TOP)
 	_joint(261,1.37)
 	_box(0,0.403,0.851,0.319,0.064,0.064,EMBER)
 	for s in [-1,1]:
@@ -266,6 +304,8 @@ func _toad() -> void:
 		_joint(272 if s==1 else 273)
 		_box(s*0.493,0.347,-0.246,0.358,0.484,0.581,PATINA,0.116)
 		wheel(Vector3(s*0.685,0.351,-0.248),0.139,0.104,BRASS,SIDE)
+		_stud(Vector3(s*0.744,0.351,-0.248),0.102,0.056,CLOISONNE,Vector3(0,s*PI/2,0),6)
+		tile(Vector3(s*0.773,0.351,-0.248),Vector3(0.146,0.05,0.037),GILDING,Vector3(0,s*PI/2,0.535))
 		_box(s*0.488,0.249,0.244,0.209,0.342,0.346,MINT,0.057)
 		_box(s*0.517,0.097,0.336,0.279,0.148,0.452,LEAF)
 		for d in [-1,1]:
@@ -302,6 +342,7 @@ func _mantis() -> void:
 	_box(0,1.328,0.236,0.583,0.394,0.447,LEAF,0.122)
 	_box(0,1.504,0.179,0.472,0.119,0.397,LIME,0.034)
 	_visor(281,1.33,0.439,0.567,SHELL)
+	_strut(Vector3(0.0,1.571,0.354),Vector3(0,1.571,0.044),0.079,CLOISONNE)
 	for s in [-1,1]:
 		_joint(281)
 		_box(0.161*s,1.697,0.181,0.049,0.369,0.059,REED,0.014,Vector3(-0.236,0,-0.348*s))
@@ -343,6 +384,8 @@ func _moth() -> void:
 	for i in 5:
 		var a := TAU*i/5.0
 		_box(sin(a)*0.376,1.589,0.133+cos(a)*0.376,0.085,0.036,0.091,IVORY,0.012,Vector3(0,a,0))
+		tile(Vector3(sin(a)*0.18,1.691,0.133+cos(a)*0.18),Vector3(0.091,0.174,0.037),
+			MOONSTONE,Vector3(-PI/2,a+0.443,0))
 	for s in [-1,1]:
 		_joint(291)
 		_box(s*0.19,1.779,0.103,0.069,0.29,0.053,SUN,0.013,Vector3(-0.26,0,-s*0.68))

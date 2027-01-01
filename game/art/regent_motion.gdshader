@@ -57,11 +57,12 @@ void foundry(inout vec3 p, inout vec3 n, inout float glow, int j, float t,
 		float smith = gesture==1 ? 1.0 : 0.0;
 		float raise = drive_in*(1.0+smith*0.96);
 		float strike = smith*max(0.0,snap);
-		float tilt = s*(0.167*sin(phase)+0.325*raise-0.311*snap+collapse*4.1);
+		float loose = smoothstep(0.112-0.067*s,0.864,collapse);
+		float tilt = s*(0.167*sin(phase)+0.325*raise-0.311*snap+loose*4.1);
 		vec3 delta = vec3(s*(0.219*sin(phase)+0.402*shift-0.415*raise-0.389*fold),
 			0.25*cos(phase)+1.01*shift-1.69*bell+raise-1.597*strike,
 			0.241*sin(phase)+1.181*strike-0.671*raise);
-		delta += vec3(s*3.61,2.919,-1.447)*collapse;
+		delta += scatter(vec3(s*3.61,-2.41,-1.447),loose,1.781);
 		vec3 crown = vec3(3.622*s,2.841,0.146);
 		if (j<632) {
 			hinge(p.xy,n.xy,crown.xy,tilt);
@@ -162,7 +163,8 @@ void peacock(inout vec3 p, inout vec3 n, inout float glow, int j, float t,
 		p -= pivot;
 		hinge(p.yz,n.yz,vec2(0.0),0.361);
 		hinge(p.xy,n.xy,vec2(0.0),sweep);
-		hinge(p.xz,n.xz,vec2(0.0),order*closed*0.192);
+		float peel = smoothstep(0.074+0.208*(1.0-edge),0.882,shed);
+		hinge(p.xz,n.xz,vec2(0.0),order*(closed*0.192+0.851*peel));
 		p.x += order*(0.327*closed+0.178*unfurl);
 		p.z += closed*edge*0.836;
 		p.z -= closed*0.136;
@@ -170,7 +172,7 @@ void peacock(inout vec3 p, inout vec3 n, inout float glow, int j, float t,
 		hinge(p.yz,n.yz,vec2(0.0),slope);
 		p *= (1.0-0.362*entry)*(1.0-0.284*fold);
 		p += pivot + vec3(0.0,0.131*beat+0.348*wreath,0.0);
-		p += vec3(1.818*order,3.961*(1.0-edge),-2.784)*shed;
+		p += scatter(vec3(1.818*order,2.86-4.66*edge,-2.784),peel,1.34);
 		glow = 1.11+0.314*breeze+0.746*max(0.0,sin(5.773*t-1.178*abs(order)));
 	} else if (j<704) {
 		float s = j<697 ? 1.0 : -1.0;
@@ -224,11 +226,14 @@ void vertex() {
 	else if (joint<780) orca(p,n,glow,joint,t,prep,kick,rebound,hit);
 	else if (joint<840) conductor(p,n,glow,joint,t,prep,kick,rebound,hit);
 	else hound(p,n,glow,joint,t,prep,kick,rebound,hit);
-	p.y *= 1.0 - hit*0.026;
-	p.z -= 0.022*hit*max(0.0,p.y);
+	float height = 1.0 - hit*0.026 - rebound*0.023;
+	vec2 lean = vec2(corner,-0.022*hit);
+	p.y *= height;
+	p.xz += lean*max(0.0,p.y);
+	n.y = n.y/height-dot(n.xz,lean);
 	VERTEX = p;
-	NORMAL = n;
-	occlusion = mix(0.67,1.0,smoothstep(0.0,1.43,p.y));
+	NORMAL = normalize(n);
+	occlusion = mix(0.67,1.046,smoothstep(0.0,2.516,p.y));
 	charge_light = glow*(1.0+0.86*prep+0.741*kick);
 }
 #include "foe_enamel.gdshaderinc"

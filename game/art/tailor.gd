@@ -13,6 +13,7 @@ const BRASS := Color("c27119")
 const BOIL := Color("ffefb2")
 const INK := Color("160f21")
 const ROWS := 18
+const FOLD_ROWS := 13
 const STEP := 1.932 / ROWS
 const PIN := Vector3(0.473,0.831,-0.378)
 const DRIVE := Vector3(0,0.424,-0.662)
@@ -20,6 +21,7 @@ var pack: MeshInstance3D
 var silk := ShaderMaterial.new()
 var tassel: MeshInstance3D
 var seam := PackedVector3Array()
+var short_seam := PackedVector3Array()
 var crossways := PackedVector3Array()
 var slots := 1
 var wind := Vector2.ZERO
@@ -51,6 +53,8 @@ func animate(clock: float, speed: float, kick: Vector2, impact: float, fall := 0
 	var sweep := 0.144*sin(clock*2.11)-gust.y*0.046
 	var lift := 0.176*jump+0.136*impact
 	seam[0] = PIN
+	short_seam[0] = PIN+Vector3(0.012,0.027,-0.058)
+	var drag := clampf(0.053*gust.y-0.32*kick.x,-0.215,0.215)
 	for i in ROWS+1:
 		var u := i / float(ROWS)
 		var pull := smoothstep(0.02,0.55,u)
@@ -66,11 +70,20 @@ func animate(clock: float, speed: float, kick: Vector2, impact: float, fall := 0
 		var up := Vector3.UP.slide(tangent).normalized().rotated(tangent,roll)
 		crossways[i] = up
 		if i<ROWS: seam[i+1] = seam[i]+tangent*STEP
+		if i<FOLD_ROWS:
+			# Fold the shorter end up from the knot. It reacts sooner to
+			# turns but its tip still has the same fixed link length.
+			var sway := clock*4.31-4.1*i/FOLD_ROWS
+			var angle := (0.366+0.219*sin(sway))*(1.0-fall)+0.13*fall
+			var side := (0.17+drag+0.137*cos(sway))*(1.0-fall)
+			var short_dir := (tangent+up*angle-tangent.cross(up)*side).normalized()
+			short_seam[i+1] = short_seam[i]+short_dir*STEP
 	silk.set_shader_parameter(&"seam",seam)
+	silk.set_shader_parameter(&"short_seam",short_seam)
 	silk.set_shader_parameter(&"crossways",crossways)
 	tassel.position = seam[ROWS]-crossways[ROWS]*0.124
-	tassel.rotation = Vector3(rush*1.089+0.173*sin(arc-1.78)+jump*0.381,
-		clock*-0.48,0.189+0.316*sin(arc-2.84)+wind.y*0.59)
+	tassel.rotation = Vector3(rush*1.089+0.285*sin(arc-1.78)+jump*0.381-0.053*gust.x,
+		0.27+0.85*sin(arc*0.41),0.189+0.386*sin(arc-2.84)+wind.y*0.59-0.08*gust.y)
 
 func settle(basis: Basis, height: float) -> void:
 	# The pendant falls sideways on touching the ground. Work in torso space
@@ -91,6 +104,11 @@ func mount(torso: Node3D, jacket: K) -> void:
 	jacket.block(Vector3(0,0.811,0.012),Vector3(1.294,0.172,0.992),FIRE,0.063,Vector3(0,0.041,-0.052),0.052)
 	jacket.block(Vector3(-0.081,0.793,0.5),Vector3(1.032,0.153,0.141),BERRY,0.053,Vector3(0,-0.023,-0.105),0.043)
 	jacket.block(Vector3(0.073,0.762,0.493),Vector3(0.946,0.115,0.116),FIRE,0.048,Vector3(-0.04,0.098,0.134),0.041)
+	# Crossed turns of the neck wrap join in a stepped fold below the chin.
+	jacket.profile(Vector3(0,0.724,0.53),PackedVector2Array([
+		Vector2(-0.43,0.004),Vector2(-0.122,-0.162),Vector2(0.297,0.05),
+		Vector2(0.14,0.11),Vector2(-0.418,0.087)]),0.107,BERRY,Vector3.ZERO,0.012)
+	jacket.block(Vector3(0.195,0.738,0.567),Vector3(0.656,0.092,0.071),FIRE,0.028,Vector3(0,0.059,0.344))
 	jacket.block(PIN,Vector3(0.349,0.291,0.306),BERRY,0.099,Vector3(0.093,0.291,-0.313),0.049)
 	_power(torso,jacket)
 	_scarf(torso)
@@ -127,28 +145,35 @@ func _power(torso: Node3D, jacket: K) -> void:
 	pack = disk.finish(torso,"SixSockets",DRIVE,power)
 	pack.extra_cull_margin = 0.07
 
-func _scarf(torso: Node3D) -> void:
-	seam.resize(ROWS+1)
-	crossways.resize(ROWS+1)
-	var ribbon := SurfaceTool.new()
-	ribbon.begin(Mesh.PRIMITIVE_TRIANGLES)
+func _hem(ribbon: SurfaceTool, rows: int, first: int) -> int:
 	var section := PackedVector2Array([Vector2(-1.0,-0.019),Vector2(-0.934,0.006),
 		Vector2(-0.65,0.013),Vector2(-0.21,0.006),Vector2(0.59,0.024),Vector2(0.95,0.007),Vector2(1.0,-0.017)])
-	for i in ROWS+1:
-		var u := i/float(ROWS)
+	for i in rows+1:
+		var u := i/float(rows)
 		var width := 0.118+0.085*smoothstep(0.06,0.47,u)-0.064*smoothstep(0.86,1.0,u)
+		if first>0: width *= 0.78
 		for j in section.size():
 			var side := section[j]
 			var prev := section[maxi(0,j-1)]
 			var next := section[mini(j+1,section.size()-1)]
-			ribbon.set_uv(Vector2(u,side.x*0.5+0.5))
+			ribbon.set_uv(Vector2(u if first==0 else u+2.0,side.x*0.5+0.5))
 			ribbon.set_normal(Vector3(0,prev.y-next.y,(next.x-prev.x)*width).normalized())
-			ribbon.add_vertex(Vector3(u*STEP*ROWS,side.x*width,side.y))
+			ribbon.add_vertex(Vector3(i*STEP,side.x*width,side.y))
 			if i>0 and j>0:
-				var id := i*section.size()+j
+				var id := first+i*section.size()+j
 				var back := id-section.size()
 				for index in [back-1,back,id-1,id-1,back,id]:
 					ribbon.add_index(index)
+	return first+(rows+1)*section.size()
+
+func _scarf(torso: Node3D) -> void:
+	seam.resize(ROWS+1)
+	short_seam.resize(FOLD_ROWS+1)
+	crossways.resize(ROWS+1)
+	var ribbon := SurfaceTool.new()
+	ribbon.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var first := _hem(ribbon,ROWS,0)
+	_hem(ribbon,FOLD_ROWS,first)
 	var piece := MeshInstance3D.new()
 	piece.name = "Brocade"
 	piece.mesh = ribbon.commit()
@@ -157,13 +182,17 @@ func _scarf(torso: Node3D) -> void:
 	piece.custom_aabb = AABB(PIN-2.19*Vector3.ONE,Vector3.ONE*4.38)
 	torso.add_child(piece)
 	var bob := K.new()
-	bob.block(Vector3.DOWN*0.066,Vector3(0.027,0.158,0.029),GOLD,0.009)
-	bob.wheel(Vector3.DOWN*0.144,0.054,0.081,GOLD,Vector3(-PI/2,0,0))
-	bob.wheel(Vector3.DOWN*0.186,0.044,0.036,SADDLE,Vector3(-PI/2,0,0))
-	for j in 8:
-		var angle := TAU*j/8.0
-		var frame := Basis(Vector3.UP,angle)*Basis(Vector3.RIGHT,0.214)
-		bob.block(frame*Vector3(0,-0.282,0.011),Vector3(0.049,0.179,0.035),GOLD if j%3 else BRASS,0.008,frame.get_euler())
+	for i in 2:
+		var center := Vector3.DOWN*(0.044+0.082*i)
+		var frame := Basis(Vector3.UP,i*PI/2.0)
+		for side in [-1,1]:
+			bob.block(center+frame.x*0.037*side,Vector3(0.022,0.083,0.024),BRASS,0.006,frame.get_euler())
+			bob.block(center+frame.y*0.043*side,Vector3(0.089,0.027,0.031),GOLD,0.009,frame.get_euler())
+	bob.wheel(Vector3.DOWN*0.188,0.059,0.074,BERRY,Vector3(-PI/2,0,0))
+	bob.block(Vector3.DOWN*0.263,Vector3(0.155,0.151,0.154),GOLD,0.027)
+	bob.block(Vector3.DOWN*0.316,Vector3(0.181,0.062,0.18),BRASS,0.014)
+	bob.block(Vector3.DOWN*0.334,Vector3(0.187,0.036,0.185),GOLD,0.011)
+	bob.wheel(Vector3.DOWN*0.351,0.047,0.036,WINE,Vector3(-PI/2,0,0))
 	tassel = bob.finish(torso,"Tassel")
 
 func optics(head: Node3D, frame: K) -> void:
@@ -202,6 +231,9 @@ func optics(head: Node3D, frame: K) -> void:
 			if j%3==1:
 				frame.block(center+basis*(rim*0.201+Vector3.BACK*0.054),
 					Vector3(0.046,0.062,0.081),BOIL,0.009,(basis*Basis(Vector3.BACK,a)).get_euler())
+			elif j%3==0:
+				frame.block(center+basis*(rim*0.174+Vector3.BACK*0.114),
+					Vector3(0.035,0.027,0.013),BRASS,0.005,(basis*Basis(Vector3.BACK,a)).get_euler())
 			for t in [Vector3.ZERO,rim.rotated(Vector3.BACK,TAU/12),rim]:
 				glass.set_normal(basis.z)
 				glass.set_uv(Vector2(t.x,t.y))

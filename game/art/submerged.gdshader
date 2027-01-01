@@ -20,4 +20,8 @@ void fragment(){
 	SPECULAR = 0.24;
 	EMISSION = (vec3(0.004,0.023,0.049) + lacquer*(0.21+0.136*bars)*depth
 		+vec3(0.018,0.168,0.189)*glint*bars)*(1.0-eclipse.x*0.67);
+	if (OUTPUT_IS_SRGB) {
+		ALBEDO = pow(ALBEDO,vec3(0.50));
+		EMISSION = pow(EMISSION,vec3(0.58));
+	}
 }

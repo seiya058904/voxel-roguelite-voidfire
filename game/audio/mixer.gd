@@ -3,7 +3,8 @@ extends Node
 const Encounter := preload("res://battle/encounter.gd")
 const REGENT := preload("res://battle/regent_fx.gd")
 const Sites := preload("res://battle/stations.gd")
-const Gun := preload("res://battle/build.gd").Gun
+const Build := preload("res://battle/build.gd")
+const Gun := Build.Gun
 const K := preload("res://battle/species.gd").Id
 const BLAST := {Gun.ROCKET:"pop",Gun.MORTAR:"crater",Gun.FUSE:"cracker",Gun.CLUSTER:"shards",Gun.MINE:"coins"}
 const MATERIAL := {
@@ -20,6 +21,11 @@ const PAN := [-0.45,-0.21,0.21,0.45]
 const ACCENTS := [18,19,30,31,32,33]
 const CONTACTS := [25,26]
 const IMPACTS := [28,29]
+const STRIKES := [34,35]
+# Build.Impact order. Short pitched attacks leave space for the full-length
+# material of a broken enemy, and for the main explosive tail.
+const ATTACKS := ["shellac","porcelain","spring","pop","silk","bronze"]
+const ATTACK_PITCH := [1.42,1.18,1.31,1.63,1.24,1.55]
 const MASTERS := ["round","rail","salvo","scatter","laser","arc","frost","gravity","mortar","blade"]
 const CUES := {
 	"round":[-16,52], "rail":[-12,90], "salvo":[-12.5,90], "burst":[-9,105],
@@ -155,7 +161,7 @@ func _ready() -> void:
 		AudioServer.set_bus_send(bus,&"Master")
 		AudioServer.add_bus_effect(bus,stereo)
 		pan_buses.append(label)
-	for i in 34:
+	for i in STRIKES[-1]+1:
 		var voice := AudioStreamPlayer.new()
 		add_child(voice)
 		voices.append(voice)
@@ -477,8 +483,29 @@ func _contact(key: String, pitch: float, relative: Vector3, blast: bool) -> void
 	_level(index,(-14.5 if blast else -20.0)-density*0.68,1.14)
 	_play(index,relative)
 
+func _strike(source: int, power: float, relative: Vector3, critical: bool) -> void:
+	# Gate the whole impact layer, not each victim of the same blast. A crit
+	# can lead the next beat earlier. It still cannot evict a hazard tell.
+	if source<0 or mix_time-float(layer_times.get("hit",-2000.0))<(64.0 if critical else 104.0):
+		return
+	layer_times["hit"] = mix_time
+	var index := _free(STRIKES)
+	var voice := voices[index]
+	var family := Build.impact(source)
+	var weight := smoothstep(4.0,47.0,power)
+	voice.stream = tones[ATTACKS[family]]
+	voice.pitch_scale = ATTACK_PITCH[family]*(1.04-0.18*weight)
+	var distance := clampf((relative.length()-4.0)*0.38,0.0,4.0)
+	_level(index,-22.0+weight*3.0-distance-density*0.77,1.34)
+	_play(index,relative)
+
 func combat(key: String, value: float, rank := 0, boss := -1, relative := Vector3.ZERO, source := -1, echo := false) -> void:
 	if muted:
+		return
+	if key=="hit" or key=="critical":
+		_strike(source,value,relative,key=="critical")
+		if key=="critical":
+			_layer("critical",22,rng.randf_range(0.97,1.08),0.0,relative)
 		return
 	if REGENT.LIFE.has(key):
 		# A secondary cue can overlap the main cast. An entire six-petal
@@ -527,9 +554,6 @@ func combat(key: String, value: float, rank := 0, boss := -1, relative := Vector
 		elif kill_count%3==0:
 			var note: float = NOTES[mini(5,kill_count/3-1)]
 			_layer("chime",20,note*(1.05946 if theme=="night" else 1.0))
-		return
-	if key=="critical":
-		_layer("critical",22,rng.randf_range(0.97,1.08),0.0,relative)
 		return
 	if key in ["arrival","phase"]:
 		eclipse_tier = 0 if key=="arrival" else int(value)

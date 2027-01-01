@@ -161,6 +161,12 @@ void fragment() {
 			color = mix(color,vec3(0.008,0.012,0.024),1.0-smoothstep(0.01,0.06,intake));
 			float slat = band(mod(panel.x-0.36*panel.y,0.51)-0.255,0.127,aa);
 			color += slat*vec3(0.022,0.027,0.037)*(1.0-smoothstep(-0.19,-0.13,intake));
+			// Recessed firebox. The cooler slats remain opaque over the coals.
+			float opening = (1.0-slat)*(1.0-smoothstep(-0.31,-0.20,intake));
+			float firebed = stone_noise(panel*vec2(1.8,3.1)+vec2(0.0,clock*0.82)+vein);
+			float draft = 0.33+0.67*smoothstep(0.22,0.89,firebed+0.18*sin(2.1*clock+panel.x));
+			bounce += vec3(1.07,0.196,0.017)*opening*draft*(0.5+0.5*cos(panel.x*1.09));
+			bounce += vec3(0.121,0.019,0.002)*slat*band(intake+0.32,0.05,aa);
 			color += gold*(band(intake-0.037,0.042,aa)*0.36+band(intake-0.211,0.021,aa)*0.26);
 			float strip = band(intake+0.16,0.032,aa)*step(0.7,fract((panel.x+clock*0.41)*0.32));
 			bounce += vec3(0.27,0.032,0.006)*strip;
@@ -193,6 +199,9 @@ void fragment() {
 		rough = 0.51-0.27*moisture;
 		metal = 0.045;
 		gap = mix(0.32,1.0,gap);
+		float fringe = (1.0-smoothstep(0.022,0.101,edge+0.053*(fine-0.5)))*moss;
+		color = mix(color,vec3(0.044,0.117,0.043)*(0.43+0.77*vein),fringe);
+		bounce += vec3(0.004,0.047,0.072)*moisture*smoothstep(0.55,0.83,n+0.12*vein);
 	} else if (district==3) {
 		// Thin translucent fissures beneath a frosted surface.
 		vec2 ice = ice_sheet((p+0.334*vec2(n,vein)+0.08*fine)*vec2(0.283,0.369));
@@ -200,6 +209,13 @@ void fragment() {
 		float powder = (1.0-smoothstep(0.48,2.71,outside+0.8*(vein-n)))*(0.27+0.69*n);
 		color = mix(vec3(0.018,0.039,0.089),vec3(0.052,0.109,0.167),0.6*n+0.25*ice.y);
 		color += (powder+0.21*crack)*vec3(0.24,0.29,0.36);
+		// Bubbles under the ice have a blue shadow and a displaced upper glint.
+		vec2 pocket = p*1.87;
+		float inclusion = plate_id(floor(pocket));
+		vec2 bubble = fract(pocket)-0.22-0.56*vec2(fract(inclusion*19.4),fract(inclusion*47.6));
+		float air = band(length(bubble)-0.079,0.018,aa*1.85)*step(0.84,inclusion);
+		color += vec3(0.039,0.124,0.167)*air*(0.67-3.6*bubble.y);
+		color += vec3(0.009,0.042,0.061)*band(ice.x-0.042,0.009,aa*0.3);
 		if (max(q.x,q.y)<5.8) { color += flake(p*0.92,aa)*vec3(0.094,0.154,0.186); }
 		bounce = vec3(0.039,0.079,0.117)*(exp(-ice.x*13.0)+side*0.76);
 		bounce += vec3(0.39,0.084,0.009)*lamp;
@@ -232,6 +248,9 @@ void fragment() {
 		float rain = stone_noise(p*vec2(1.23,0.068)+n*0.318);
 		bounce = (side*0.52+queue*0.26+lamp*0.43)*mix(vec3(0.034,0.227,0.35),vec3(0.671,0.113,0.21),rain);
 		bounce += vec3(0.371,0.143,0.026)*lamp;
+		// Reflections along the train glass, broken up by wet tile seams.
+		float station_light = exp(-abs(cut-0.46)*1.64)*smoothstep(0.41,0.88,rain+0.12*fine);
+		bounce += mix(vec3(0.04,0.24,0.32),vec3(0.49,0.19,0.081),step(0.0,p.x*p.y))*station_light;
 		metal = 0.22;
 		rough = 0.38-0.23*moisture;
 	} else if (district==5) {
@@ -262,6 +281,12 @@ void fragment() {
 			bounce += vec3(0.28,0.147,0.041)*constellation*constellation;
 		}
 		color += gold*min(1.0,lines)*0.54;
+		vec2 stars = p*vec2(3.2,3.9);
+		float seed = plate_id(floor(stars));
+		vec2 point = fract(stars)-0.5;
+		float pinpoint = max(0.0,1.0-dot(point,point)*57.0)*step(0.957,seed);
+		bounce += vec3(0.079,0.127,0.253)*pinpoint*(0.69+0.27*cos(clock*1.7+seed*814.0));
+		bounce += vec3(0.033,0.007,0.078)*smoothstep(0.69,0.89,vein*0.39+0.77*n);
 		bounce += vec3(0.137,0.038,0.29)*(0.42*exp(-cut*0.86)+0.62*side+0.52*lamp);
 		gap = mix(0.55,1.0,gap);
 		rough = 0.48-0.19*moisture;
@@ -276,6 +301,11 @@ void fragment() {
 		}
 	}
 	color *= (0.45+0.55*gap)*wear;
+	if (district!=3) {
+		float up = cell.x<cell.y ? uv.x : uv.y;
+		color *= 1.0-0.31*(1.0-up)*(1.0-smoothstep(0.02,0.112,edge));
+		color += vec3(0.025,0.036,0.047)*bevel*up;
+	}
 	color += vec3(0.009,0.014,0.022)*bevel*(0.64+0.29*plate);
 	bounce *= (0.19+0.88*moisture)*(0.47+0.61*fine)*gap;
 	if (portrait) {

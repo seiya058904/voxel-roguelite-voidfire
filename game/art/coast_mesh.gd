@@ -36,6 +36,9 @@ func _skater() -> void:
 	_box(0.082,0.86,0.387,0.126,0.144,0.122,SHELL)
 	_box(0,1.101,0.087,0.722,0.511,0.669,POLAR,0.145)
 	_box(0,1.35,0.038,0.563,0.107,0.471,INLET,0.044)
+	tile(Vector3(0,1.403,0.038),Vector3(0.082,0.414,0.052),GILDING,TOP)
+	for s in [-1,1]:
+		tile(Vector3(s*0.148,1.404,0.038),Vector3(0.069,0.241,0.039),MOONSTONE,Vector3(-PI/2,s*0.364,0))
 	_visor(300,1.096,0.407,0.672,POLAR)
 	_box(0,0.987,0.481,0.203,0.113,0.238,GOLD,0.018)
 	_box(0,0.949,0.606,0.144,0.061,0.113,APRICOT)
@@ -69,6 +72,9 @@ func _walrus() -> void:
 		_box(s*0.544,0.717,-0.171,0.142,0.547,0.148,BRASS)
 		_box(s*0.598,0.551,-0.171,0.097,0.239,0.263,GILT)
 		_box(s*0.648,0.551,-0.171,0.05,0.129,0.124,TARNISH)
+		for i in 3:
+			tile(Vector3(s*0.246,0.916,-0.36+0.165*i),Vector3(0.271,0.079,0.057),
+				GILDING if i==0 else FROST,Vector3(-PI/2,s*0.214,0))
 		_joint(311 if s>0 else 312)
 		_box(s*0.509,0.209,0.241,0.312,0.342,0.695,INLET,0.081,Vector3(0,s*0.39,0))
 		for i in 3:
@@ -113,6 +119,9 @@ func _ray() -> void:
 	_visor(320,1.004,0.608,0.682,POLAR)
 	for s in [-1,1]:
 		_joint(320)
+		for i in 3:
+			tile(Vector3(s*0.164,1.301,0.083-i*0.117),Vector3(0.163,0.053,0.054),
+				MOONSTONE,Vector3(-PI/2,s*0.623,0))
 		_box(s*0.317,0.914,0.611,0.135,0.174,0.141,GOLD)
 		_box(s*0.354,0.828,0.779,0.11,0.104,0.339,APRICOT,0.023,Vector3(0.386,s*0.13,0))
 		_box(s*0.329,0.756,0.992,0.059,0.064,0.223,GILT,0.019,Vector3(0.286,-s*0.423,0))
@@ -141,6 +150,9 @@ func _ferret() -> void:
 	for i in 3:
 		_box(0,0.616,0.078-i*0.194,0.531,0.167,0.178,POLAR,0.059,Vector3(0.25,0,0))
 		_box(0,0.711,0.093-i*0.194,0.115,0.134,0.13,ICE,0.021,Vector3(-0.37,0,0))
+		for s in [-1,1]:
+			tile(Vector3(s*0.14,0.694,0.106-i*0.194),Vector3(0.132,0.073,0.048),GILDING,
+				Vector3(-PI/2+0.25,s*0.559,0))
 	_joint(331)
 	_box(0,0.521,0.444,0.621,0.493,0.585,SNOW,0.114)
 	_visor(331,0.557,0.711,0.597,FROST)
@@ -174,6 +186,10 @@ func _cat() -> void:
 	_box(0,0.408,0,0.602,0.087,0.471,BRASS,0.052)
 	_box(0,0.747,0,0.609,0.118,0.476,CHERRY,0.076)
 	_box(0,0.731,0.257,0.139,0.107,0.112,GILT,0.018,Vector3(0,0,PI*0.25))
+	tile(Vector3(0,0.583,0.247),Vector3(0.239,0.167,0.062),MOONSTONE,Vector3(0,0,-0.117))
+	for i in range(-1,2):
+		tile(Vector3(i*0.059,0.586-i*0.007,0.282),Vector3(0.032,0.093,0.026),
+			VERMILION if i==0 else NIGHT,Vector3(0,0,-0.117))
 	for s in [-1,1]:
 		_joint(341 if s>0 else 342)
 		_box(s*0.172,0.184,0,0.152,0.269,0.17,INLET)
@@ -220,6 +236,8 @@ func _signalman() -> void:
 	_box(0,0.847,-0.065,0.717,0.502,0.81,BLACKBERRY,0.145)
 	_box(0,1.016,-0.147,0.632,0.314,0.685,BRASS,0.111)
 	for s in [-1,1]:
+		_strut(Vector3(s*0.123,1.174,-0.426),Vector3(s*0.123,1.174,0.114),0.085,GILDING)
+	for s in [-1,1]:
 		_joint(350)
 		_box(s*0.343,0.891,-0.164,0.196,0.412,0.704,NIGHT,0.096,Vector3(0.117,0,0))
 		_box(s*0.348,1.069,-0.167,0.213,0.098,0.638,GILT,0.042,Vector3(0.117,0,0))
@@ -259,6 +277,9 @@ func _courier() -> void:
 	_box(0,0.448,-0.268,0.346,0.324,0.441,NIGHT,0.08)
 	_box(0,0.529,0.427,0.292,0.439,0.214,ENGINE,0.057,Vector3(-0.26,0,0))
 	wheel(Vector3(0,0.653,0.551),0.158,0.131,GOLD)
+	collar(Vector3(0,0.653,0.655),0.147,0.096,0.076,BURNISHED)
+	for s in [-1,1]:
+		tile(Vector3(s*0.349,0.713,0.398),Vector3(0.103,0.102,0.151),VERMILION)
 	_box(0,0.714,0.397,0.781,0.071,0.078,BLACK)
 	_box(0,0.372,0.487,0.356,0.137,0.343,POLAR,0.072)
 	_joint(360,1.23)
@@ -312,6 +333,10 @@ func _jelly() -> void:
 	wheel(Vector3(0,1.646,0),0.184,0.123,GILT,TOP)
 	wheel(Vector3(0,1.771,0),0.067,0.19,BRASS,TOP)
 	_box(0,1.902,0,0.146,0.146,0.134,GILT,0.021,Vector3(0,0,PI*0.25))
+	for i in 5:
+		var a := i*TAU/5
+		tile(Vector3(sin(a)*0.405,1.544,cos(a)*0.405),Vector3(0.097,0.165,0.055),
+			MOONSTONE,Vector3(-PI/2,a+0.341,0))
 	_joint(371,0.76)
 	for i in 10:
 		var a := i*TAU/10
@@ -346,6 +371,10 @@ func _squid() -> void:
 	_box(0,1.605,0.161,0.115,0.066,0.236,GOLD,0.014)
 	_box(0,1.693,0.051,0.113,0.166,0.061,GOLD,0.014)
 	_box(0,1.76,-0.115,0.113,0.076,0.391,GOLD,0.014)
+	for s in [-1,1]:
+		for i in 2:
+			tile(Vector3(s*(0.249-0.074*i),1.317+i*0.156,0.42-0.159*i),Vector3(0.099,0.169,0.061),
+				GILDING if i else MULBERRY_INK,Vector3(0,0,-0.44*s))
 	_box(0,1.873,-0.217,0.156,0.115,0.154,GILT,0.018,Vector3(0,PI/4,0))
 	for s in [-1,1]:
 		_joint(381)
@@ -382,6 +411,10 @@ func _hourglass() -> void:
 	wheel(Vector3(0,1.408,0),0.448,0.109,GOLD,TOP)
 	wheel(Vector3(0,1.534,0),0.393,0.201,TARNISH,TOP)
 	wheel(Vector3(0,1.619,0),0.291,0.168,BRASS,TOP)
+	for i in 8:
+		var a := i*PI/4
+		tile(Vector3(sin(a)*0.322,1.636,cos(a)*0.322),Vector3(0.073,0.101,0.046),
+			GILDING if i%2 else MOONSTONE,Vector3(-PI/2,a,0))
 	wheel(Vector3(0,1.741,0),0.166,0.121,GOLD,TOP)
 	_box(0,1.898,0,0.066,0.346,0.093,GILT)
 	_box(0,1.898,0,0.242,0.064,0.093,GILT)

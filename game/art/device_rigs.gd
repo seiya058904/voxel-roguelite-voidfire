@@ -52,6 +52,9 @@ static func _kite(f: K,left: K,right: K,led: K) -> void:
 	f.block(Vector3(0,-0.104,-0.121),Vector3(0.69,0.085,1.249),IRON,0.029)
 	for s: int in [-1,1]:
 		f.block(Vector3(s*0.327,-0.064,-0.126),Vector3(0.068,0.106,1.235),GOLD,0.016)
+		for j in 3:
+			f.tile(Vector3(s*0.367,-0.192,0.291-0.17*j),Vector3(0.106,0.101,0.024),
+				Color(MINT,0.42) if j==0 else CREAM,Vector3(0,s*PI/2,0.227*s))
 		for i in 6:
 			f.block(Vector3(s*0.244,-0.049,-0.661+i*0.19),Vector3(0.048,0.022,0.106),CREAM,0.009)
 		led.block(Vector3(s*0.29,-0.19,0.512),Vector3(0.106,0.093,0.054),SNOW,0.012)
@@ -101,6 +104,7 @@ static func _fort(f: K,barrel: K,spire: K,led: K) -> void:
 		var shoe := out*0.654-Vector3.UP*0.409
 		band(f,out*0.303-Vector3.UP*0.152,shoe,0.141,0.146,INK)
 		f.wheel(shoe,0.121,0.136,GOLD,TOP,6)
+		f.collar(shoe+Vector3.UP*0.062,0.123,0.086,0.044,RED,TOP,6)
 		f.wheel(shoe-Vector3.UP*0.067,0.084,0.068,RED,TOP,6)
 	_eaves(f,0.177,0.978)
 	f.block(Vector3(0,0.39,-0.043),Vector3(0.584,0.241,0.589),RED,0.039)
@@ -137,6 +141,7 @@ static func _mine(f: K,bomb: K,cord: K,led: K) -> void:
 			var p := Vector3(s*0.437,-0.249,0.313*(i-1))
 			f.wheel(p,0.158,0.126,INK,SIDE)
 			f.wheel(p+Vector3(s*0.063,0,0),0.091,0.058,GOLD,SIDE,6)
+			f.tile(p+Vector3(s*0.098,0,0),Vector3(0.097,0.039,0.018),INK,Vector3(0,s*PI/2,0.61*s))
 		for i in 8:
 			f.block(Vector3(s*0.344,-0.104,-0.439+0.123*i),Vector3(0.221,0.123,0.097),K.ORANGE,0.017)
 	f.wheel(Vector3(0,0.02,0),0.516,0.36,HOT,TOP,10)
@@ -173,12 +178,15 @@ static func _gate(f: K,left: K,right: K,led: K) -> void:
 			side.block(foot+Vector3.UP*y,Vector3(0.208,0.076,0.215),BRASS,0.012)
 		side.block(foot+Vector3.UP*0.418,Vector3(0.201,0.219,0.211),NAVY,0.029)
 		side.wheel(foot+Vector3(0,0.418,0.121),0.089,0.034,GOLD,Vector3.ZERO,4)
+		side.tile(foot+Vector3(0,0.418,0.143),Vector3(0.066,0.066,0.027),HOT,Vector3(0,0,PI/4))
 		var eave := foot+Vector3(-s*0.224,0.723,0)
 		side.block(eave,Vector3(0.827,0.117,0.211),HOT,0.014,Vector3(0,0,-s*0.106))
 		side.block(eave+Vector3.UP*0.061,Vector3(0.901,0.102,0.261),SEAL,0.026,Vector3(0,0,-s*0.106))
 		side.block(foot+Vector3(s*0.143,0.77,0),Vector3(0.172,0.144,0.299),NAVY,0.034)
 		var lantern := foot+Vector3(s*0.176,0.457,0)
 		side.block(lantern,Vector3(0.124,0.186,0.132),TORCH,0.022)
+		side.tile(lantern+Vector3.BACK*0.069,Vector3(0.079,0.13,0.022),CREAM)
+		side.tile(lantern+Vector3.DOWN*0.167,Vector3(0.057,0.116,0.047),HOT)
 		side.wheel(lantern+Vector3.UP*0.121,0.064,0.118,BRASS,TOP)
 		side.wheel(lantern-Vector3.UP*0.112,0.066,0.045,GOLD,TOP)
 		var pier := tile+Vector3(s*0.538,0.149,0.296)
@@ -196,6 +204,7 @@ static func _clock(f: K,gear: K,hand: K,led: K) -> void:
 		gear.wheel(rim,0.336,0.162,NAVY,SIDE,12)
 		ring(gear,rim+Vector3.RIGHT*0.083*s,0.277,0.047,0.066,BRASS,SIDE,12)
 		gear.wheel(rim+Vector3.RIGHT*0.121*s,0.091,0.056,GOLD,SIDE)
+		gear.collar(rim+Vector3.RIGHT*0.11*s,0.173,0.123,0.047,PINE,SIDE,12)
 		for i in 12:
 			var rot := Basis(Vector3.RIGHT,i*TAU/12)
 			gear.block(rim+rot.y*0.513,Vector3(0.198,0.108,0.112),GOLD,0.017,rot.get_euler())
@@ -226,6 +235,8 @@ static func _dawn(f: K,left: K,right: K,led: K) -> void:
 				wing.block(at,Vector3(0.154,0.033,0.149),NOVA if (i+j)%3 else NAVY,0.005)
 				wing.block(at+Vector3.UP*0.018,Vector3(0.136,0.009,0.009),CLOUD,0.001)
 		wing.block(p+Vector3.DOWN*0.039,Vector3(0.489,0.041,0.807),SEAL,0.021)
+		for end in [-1,1]:
+			wing.tile(p+Vector3(0.264*s,0.047,0.349*end),Vector3(0.074,0.128,0.061),GOLD,TOP)
 	for i in 4:
 		var at := Vector3.BACK*(0.34+i*0.067)
 		var r := 0.193+0.071*i
@@ -264,6 +275,7 @@ static func _lamp(f: K,left: K,right: K,led: K) -> void:
 					band(wing,root.lerp(out,d),p,0.021,0.076,MINT)
 			wing.wheel(mid+Vector3.UP*0.048,0.082,0.048,CREAM,TOP,5)
 			wing.wheel(mid+Vector3.UP*0.078,0.038,0.031,GOLD,TOP,5)
+			wing.tile(out+Vector3.UP*0.033,Vector3(0.112,0.136,0.054),CREAM,Vector3(-PI/2,0.301*s,0))
 		var eye := Vector3(0.133*s,0.354,0.204)
 		f.wheel(eye,0.083,0.097,INK)
 		led.wheel(eye+Vector3.BACK*0.048,0.052,0.029,SNOW)
@@ -287,6 +299,7 @@ static func _loom(f: K,drum: K,shuttle: K,led: K) -> void:
 		band(f,vertex,vertex+Vector3.UP*0.322,0.121,0.089,BRASS)
 		var jewel := vertex+Vector3.UP*0.333
 		gem(f,jewel,0.103,MAGENTA)
+		f.collar(jewel-Vector3.UP*0.052,0.116,0.077,0.063,GOLD,TOP)
 	drum.wheel(Vector3.ZERO,0.123,1.261,GOLD,SIDE)
 	for j in 7:
 		var at := Vector3((j-3)*0.142,0,0)
@@ -336,6 +349,8 @@ static func pose(kind: int,a: Node3D,b: Node3D,led: Node3D,t: float,hit: float,f
 			var flap := sin(t*8.61)*0.116+0.167*fill-0.47*hit
 			a.rotation.z = -flap
 			b.rotation.z = flap
+			a.rotation.x = 0.091*sin(t*8.61-1.23)+0.084*hit
+			b.rotation.x = a.rotation.x
 			a.position.z = -0.056*hit
 			b.position.z = a.position.z
 		Gun.FORT:
@@ -369,6 +384,8 @@ static func pose(kind: int,a: Node3D,b: Node3D,led: Node3D,t: float,hit: float,f
 			var beat := 0.385*cos(t*15.64)+0.172*fill-0.212*hit
 			a.rotation.z = -beat
 			b.rotation.z = beat
+			a.rotation.y = 0.073*sin(t*15.64-0.417)+0.182*hit
+			b.rotation.y = -a.rotation.y
 			led.scale = Vector3.ONE*(1.0+0.021*fill+sin(t*6.31)*0.01)
 		Gun.LOOM:
 			a.position = Vector3(0,0.301,-0.543)

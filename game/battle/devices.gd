@@ -293,6 +293,16 @@ static func _scan(w,o: Order) -> void:
 			w.fx.emit("sunmark",v.center(),o.dir,1.0)
 	o.pos = p
 
+static func nearest_cell(w,at: Vector3) -> int:
+	var best := 9.64*9.64
+	var index := -1
+	for i in w.cells.size():
+		var d := at.distance_squared_to(w.cells[i].p)
+		if d<best:
+			best = d
+			index = i
+	return index
+
 static func _courier(w,o: Order,dt: float) -> void:
 	var p := o.pos
 	if o.count==0:
@@ -305,13 +315,7 @@ static func _courier(w,o: Order,dt: float) -> void:
 			o.timer = o.age+0.064
 	elif o.age<0.94 and o.count<=1+o.gun.rank:
 		if o.age>=o.timer:
-			var best := 9.64*9.64
-			var index := -1
-			for i in w.cells.size():
-				var d := o.pos.distance_squared_to(w.cells[i].p)
-				if d<best:
-					best = d
-					index = i
+			var index := nearest_cell(w,o.pos)
 			if index<0:
 				o.timer = o.age+0.064
 			else:

@@ -100,7 +100,8 @@ void hound(inout vec3 p, inout vec3 n, inout float glow, int j, float t,
 		p *= 1.0+0.196*flare+0.226*cast;
 		p += hip;
 		p.y += 0.581*dip+0.214*flare;
-		p += vec3(extra*4.47*u,3.0*u,-2.16)*fall;
+		float comet = smoothstep(0.287-0.251*u+0.047*extra,0.84,fall);
+		p += scatter(vec3(extra*4.47*u,1.2*u,-2.16),comet,1.957*u);
 		glow = 0.83+0.267*sin(4.61*t-u*6.78)+0.448*cast;
 	} else {
 		if (j==842) {
@@ -145,5 +146,7 @@ void hound(inout vec3 p, inout vec3 n, inout float glow, int j, float t,
 		p.y += dip;
 	}
 	hinge(p.xy,n.xy,vec2(0.0,1.134),-0.733*fall);
-	p.y *= 1.0-0.26*fall-0.206*fold;
+	float height = 1.0-0.26*fall-0.206*fold;
+	p.y *= height;
+	n.y /= height;
 }

@@ -33,7 +33,8 @@ Invoke-VoidfireBuildStep 'export' @('--export-release','Windows',$exe)
 Invoke-VoidfireBuildStep 'notices' @('--script',(Join-Path $PSScriptRoot 'notices.gd'),'--',(Join-Path $bin 'GODOT-NOTICES.txt'))
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination $bin
 Copy-Item -LiteralPath (Join-Path $root 'docs\试玩说明.txt') -Destination (Join-Path $bin '游玩说明.txt')
-$parts = 'Voidfire.exe','Voidfire.pck','GODOT-NOTICES.txt','LICENSE','游玩说明.txt'
+Copy-Item -LiteralPath (Join-Path $root 'tools/web/OFL.txt') -Destination $bin
+$parts = 'Voidfire.exe','Voidfire.pck','GODOT-NOTICES.txt','LICENSE','OFL.txt','游玩说明.txt'
 foreach ($part in $parts) {
     if ((Get-Item -LiteralPath (Join-Path $bin $part)).Length -le 0) { throw "Empty $part" }
 }

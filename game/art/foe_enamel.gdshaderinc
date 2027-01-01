@@ -1,23 +1,30 @@
 void fragment() {
 	vec3 enamel = pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4));
-	float brass = step(0.47, enamel.g) * step(enamel.b, 0.18) * step(0.81, enamel.r);
+	float brass = step(0.41, enamel.g) * step(enamel.b, 0.18) * step(0.81, enamel.r);
 	ALBEDO = mix(enamel * occlusion, vec3(1.0,0.62,0.34), 0.19 * flash);
 	METALLIC = 0.12 + brass * 0.32;
 	ROUGHNESS = 0.34 - brass * 0.12;
 #ifndef REGALIA
 	// The patrol's gilt hardware, glazed enamel and fibrous silk/paper
 	// share one pass. Colour alpha is data, never alpha blending.
-	if (UV.x < 110.0 && COLOR.a < 0.8) {
+	if (COLOR.a < 0.8) {
 		bool metal = COLOR.a < 0.25;
 		bool matte = COLOR.a > 0.52;
 		METALLIC = metal ? 0.62 : (matte ? 0.015 : 0.055);
 		ROUGHNESS = metal ? 0.265 : (matte ? 0.62 : 0.197);
 	}
 #endif
-	float rim = pow(1.0 - max(0.0, dot(NORMAL, VIEW)), 3.0);
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW),0.0,1.0), 3.0);
+	// Two broad reflected bands follow each facet, brightest on the
+	// brow and shoulder. Keep the paper weave and undersides matte.
+	vec3 mirror_dir = reflect(-VIEW,NORMAL);
+	float strip = 1.0-smoothstep(0.041,0.187,abs(mirror_dir.y-0.32*mirror_dir.x-0.62));
+	vec3 sky = mix(vec3(0.182,0.394,0.68),vec3(1.0,0.54,0.114),max(brass,METALLIC));
+	float gloss = max(0.0,0.62-ROUGHNESS);
 	ALBEDO = mix(ALBEDO,vec3(0.32,0.69,0.98),status.z*0.62);
 	EMISSION = enamel * UV.y * charge_light + flash *
 		(enamel * 0.81 + vec3(1.0,0.73,0.48) * (0.18 + rim));
+	EMISSION += sky*gloss*occlusion*(0.428*rim+0.273*strip)*(1.0-status.z);
 	vec3 guard = UV.x>=130.0 && UV.x<200.0 ? vec3(1.0,0.41,0.084) : vec3(0.94,0.26,0.91);
 	if (UV.x>=600.0) guard = UV.x<660.0 ? vec3(1.0,0.31,0.03) : vec3(0.14,0.91,0.72);
 #ifdef REGALIA

@@ -66,6 +66,10 @@ static func draw(f,q,t: float) -> void:
 				var cloud := a+drift*(0.18+t*0.85)+Vector3.UP*t*(1.32+0.25*sin(j*3.7))
 				var tint := PEARL.lerp(WHITE,smoothstep(0.04,0.64,t))
 				f._light(cloud,f.face,Vector2.ONE*(1.34+t*0.93),tint,0.346*u,f.Profile.HALO)
+				if j%2==0:
+					var roll: Basis = f.face*Basis(Vector3.BACK,(j-2)*t*0.74)
+					var width := 0.47+t*0.86
+					f.brush.stamp(f.Mark.SLIP,cloud,roll,width,width*1.42,tint,u*0.81,t,j*0.37)
 				var fleck := cloud+drift*0.39*t+Vector3.UP*(0.65*t-1.33*t*t)
 				f._cube(fleck,Vector3(0.054,0.227,0.054)*u,PEARL,Basis(drift,j+4.7*t))
 		"prism":
@@ -96,6 +100,15 @@ static func draw(f,q,t: float) -> void:
 				_lightning(f,b,t,size*0.91)
 				var h := Vector3.UP*0.27
 				f._ribbon(a+h,b+h,LILAC,1.14*float(q.power),u*0.69,t)
+				# A broken centre conductor flashes between the two pillars.
+				# The outer rails below still mark the complete width.
+				var start := a+h
+				var pulse := floorf(t*4.61)
+				for j in range(1,8):
+					var bend := sin(j*4.86+pulse*1.54)*sin(j*PI/7.0)
+					var point: Vector3 = a.lerp(b,j/7.0)+h+side*bend*q.power*0.49
+					f._line(start,point,0.081*u,WHITE if j%2 else LILAC)
+					start = point
 				for s: int in [-1,1]:
 					var v := h+side*float(q.power)*s
 					f._line(a+v,b+v,0.058*u,LILAC)
@@ -151,6 +164,15 @@ static func _breath(f,a: Vector3,b: Vector3,side: Vector3,radius: float,t: float
 	var pos := a.lerp(end,0.5)
 	f._light(pos,basis,Vector2(a.distance_to(end),radius*v*2.28),SCARLET,fade,f.Profile.FIRE,t)
 	f._pool_light(pos,radius*1.76,SCARLET,fade*0.52)
+	# Counter-rotating tongues separate above the fan, with their roots
+	# attached to the outflow. The last carbons lift and cool in place.
+	for j in range(-2,3):
+		var lane := j*0.394+0.075*sin(j*2.39+t*9.4)
+		var root := a.lerp(end,0.21+0.027*j)+side*radius*lane*v*0.21
+		var crown := end+side*radius*lane*v+Vector3.UP*(0.544+0.314*sin(j*4.29+t*12.0))*v
+		var length := 0.73+0.247*cos(j*1.83+t*7.32)
+		f.brush.stroke(f.Mark.METEOR,root,root.lerp(crown,length),
+			(0.393+0.117*radius)*v,GOLD,0.728*fade,t,j*0.25)
 	for i in 22:
 		var u := fposmod(i*0.371+t*1.72,1)
 		var k := sin(u*11.6+t*7.8+i*2.718)

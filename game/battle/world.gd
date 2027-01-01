@@ -132,6 +132,9 @@ var boss_seen := false
 var ending := false
 var spawn_lane := 0
 var last_hit := -1
+# Scoped to the hit signal. Delayed fields and follow-up shots may land on
+# the same tick as a different mount's trigger.
+var hit_source := -1
 var wave_kills := 0
 
 func _init(value: int, start_gun: int = 0, site := 0) -> void:
@@ -385,7 +388,10 @@ func _hit(e: Enemy, raw: float, dir: Vector3, force: float, weapon: int, seconda
 		e.impulse = (e.impulse+dir*force).limit_length(8.0)
 		if force>3.3:
 			e.lift_v = maxf(e.lift_v,force*0.86)
+	var previous := hit_source
+	hit_source = weapon
 	fx.emit("critical" if crit else "hit",e.center(),dir,amount)
+	hit_source = previous
 	if e.hp <= 0:
 		gear.kills += 1
 		wave_kills += 1
@@ -486,9 +492,13 @@ func _hostiles(dt: float) -> void:
 		var at := prev if prev.is_equal_approx(end) else Geometry3D.get_closest_point_to_segment(player,prev,end)
 		if not arsenal.elements.shields.is_empty() and arsenal.elements.intercept(self,o,at):
 			orbs.remove_at(i)
+			# A parry can kill the guardian. The victory beat starts now,
+			# before another projectile in the same step can damage the pilot.
+			if final_clock>=0: return
 		elif at.distance_to(player) <= PLAYER_R+Encounter.SHOT_RADIUS:
 			_hurt(2 if o.big else 1,o.p,o.source)
 			orbs.remove_at(i)
+			if gear.hp<=0: return
 		elif o.source==Encounter.Kind.RAY and end.is_equal_approx(o.home if o.recalled else o.turn):
 			if o.recalled:
 				orbs.remove_at(i)
@@ -578,12 +588,13 @@ func step(dt: float, input: Vector3) -> void:
 	for point in pending:
 		summon(int(point.y),Vector3(point.x,0,point.z))
 	pending.clear()
+	if final_clock<0 and gear.hp>0:
+		_hostiles(dt)
 	if final_clock>=0:
 		orbs.clear()
 		enemies.clear()
 		arsenal.reset()
 		return
-	_hostiles(dt)
 	if gear.hp>0:
 		_pickups(dt)
 	for i in range(enemies.size()-1,-1,-1):

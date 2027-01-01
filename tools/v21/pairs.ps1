@@ -3,8 +3,8 @@
 param(
     [Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Series,
     [ValidateSet('switch','wide','scene','pressure','campaign')][string[]]$Cases = @('switch','wide','scene','pressure'),
-    [string]$Baseline = 'build/2.0.0',
-    [string]$Candidate = 'build/2.1.1'
+    [string]$Baseline = 'build/2.1.1',
+    [string]$Candidate = 'build/3.0.0'
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/../..").Path

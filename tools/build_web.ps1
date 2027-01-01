@@ -35,12 +35,12 @@ if (!$ReuseWindowsBake) {
 }
 Invoke-VoidfireWebStep export @('--path',$game,'--export-release','Web',"$dest/$base.html")
 Invoke-VoidfireWebStep geometry @('--main-pack',"$dest/$base.pck",'--script',"$PSScriptRoot/v21/package.gd")
-Invoke-VoidfireWebStep coverage @('--main-pack',"$dest/$base.pck",'--script',"$PSScriptRoot/web/verify.gd",'--',$game)
+Invoke-VoidfireWebStep coverage @('--main-pack',"$dest/$base.pck",'--script',"$PSScriptRoot/web/verify.gd",'--',$game,"$dest/$base.brand.webp")
 Invoke-VoidfireWebStep notices @('--path',$game,'--script',"$PSScriptRoot/notices.gd",'--',"$dest/GODOT-NOTICES.txt")
 Copy-Item -LiteralPath "$root/LICENSE" -Destination "$dest/LICENSE.txt"
 Copy-Item -LiteralPath "$PSScriptRoot/web/OFL.txt" -Destination $dest
 $html = Get-Content -LiteralPath "$dest/$base.html" -Raw -Encoding UTF8
-if (!$html.Contains('threads: false') -or !$html.Contains($base+'.pck') -or !$html.Contains('@REVISION@') -or !$html.Contains('@PROGRAMS_URL@')) {
+if (!$html.Contains('threads: false') -or !$html.Contains($base+'.pck') -or !$html.Contains('@REVISION@') -or !$html.Contains('@BRAND_URL@') -or !$html.Contains('@PROGRAMS_URL@') -or !$html.Contains('@ENCOUNTERS_URL@')) {
     throw 'Missing single-thread shell or wrong asset prefix'
 }
 # Patch only the pinned Godot 4.8 Emscripten WebGL calls so VoidfirePrograms
@@ -69,28 +69,31 @@ foreach ($entry in $hooks.GetEnumerator()) {
 $prelude = Get-Content -LiteralPath "$PSScriptRoot/web/programs.js" -Raw -Encoding UTF8
 ($prelude + "`n;`n" + $loader) | Set-Content -LiteralPath $loaderPath -Encoding UTF8 -NoNewline
 
-$programsSource = Join-Path $PSScriptRoot 'web/first_battle_programs.json.gz'
-$programsUrl = ''
-if (Test-Path -LiteralPath $programsSource) {
+function Copy-VoidfirePrograms([string]$Source,[string]$Suffix) {
+    $programsSource = Join-Path $PSScriptRoot "web/$Source.json.gz"
+    if (!(Test-Path -LiteralPath $programsSource)) { return '' }
     $fs = [IO.File]::OpenRead($programsSource)
     try {
         $gz = [IO.Compression.GZipStream]::new($fs, [IO.Compression.CompressionMode]::Decompress)
         $sr = [IO.StreamReader]::new($gz, [Text.Encoding]::UTF8)
         $parsed = $sr.ReadToEnd() | ConvertFrom-Json
         if ($parsed.Count -ne 3 -or $parsed[0].Count -le 0 -or $parsed[0].Count -ge 16000 -or $parsed[1].Count -le 0 -or $parsed[1].Count -gt 640 -or $parsed[2].Count -le 0 -or $parsed[2].Count -gt 320) {
-            throw 'Invalid first-battle shader catalogue schema'
+            throw "Invalid shader catalogue schema in $Source"
         }
     } finally {
         $fs.Dispose()
     }
-    $programsUrl = "$base.programs.gz"
+    $programsUrl = "$base.$Suffix.gz"
     Copy-Item -LiteralPath $programsSource -Destination "$dest/$programsUrl"
+    return $programsUrl
 }
+$programsUrl = Copy-VoidfirePrograms first_battle_programs programs
+$encountersUrl = Copy-VoidfirePrograms encounter_programs encounters
 # The HTML entry is stable. Every referenced runtime file has a revision
 # prefix, so a cached page can never mix two releases.
 Move-Item -LiteralPath "$dest/$base.html" -Destination "$dest/index.html"
-$html.Replace('@REVISION@',$revision).Replace('@VERSION@',$version).Replace('@PROGRAMS_URL@',$programsUrl) | Set-Content -LiteralPath "$dest/index.html" -Encoding UTF8
-foreach ($suffix in 'js','wasm','pck','audio.worklet.js','audio.position.worklet.js') {
+$html.Replace('@REVISION@',$revision).Replace('@VERSION@',$version).Replace('@PROGRAMS_URL@',$programsUrl).Replace('@ENCOUNTERS_URL@',$encountersUrl).Replace('@BRAND_URL@',"$base.brand.webp") | Set-Content -LiteralPath "$dest/index.html" -Encoding UTF8
+foreach ($suffix in 'js','wasm','pck','brand.webp','audio.worklet.js','audio.position.worklet.js') {
     if ((Get-Item -LiteralPath "$dest/$base.$suffix").Length -le 0) { throw "Missing $suffix" }
 }
 $files = foreach ($item in Get-ChildItem -LiteralPath $dest -File | Sort-Object Name) {

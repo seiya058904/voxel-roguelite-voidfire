@@ -1,4 +1,4 @@
-extends RefCounted
+extends Node3D
 ## Moored courier ships below the south apron, and air scrubbers built into
 ## the east and west spurs. No geometry crosses the walking surface.
 
@@ -16,10 +16,10 @@ const AMBER := Color("ff850f")
 
 var solids := K.new()
 var beacons := K.new()
-var fans: Array[Node3D] = []
+@export var fans: Array[Node3D] = []
 
 
-func build(parent: Node3D, lights: ShaderMaterial, extent: Vector2) -> void:
+func build(lights: ShaderMaterial, extent: Vector2) -> void:
 	var blades := K.new()
 	for i in 7:
 		var yaw := TAU * i / 7
@@ -27,7 +27,7 @@ func build(parent: Node3D, lights: ShaderMaterial, extent: Vector2) -> void:
 			Vector3(0.103, 0.068, 0.316), SILVER, 0.015, Vector3(0, yaw + 0.314, 0))
 	var matte := K.enamel.duplicate() as StandardMaterial3D
 	matte.roughness = 0.64
-	var fan_mesh := blades.finish(parent, "Rotor",Vector3.ZERO,matte)
+	var fan_mesh := blades.finish(self, "Rotor",Vector3.ZERO,matte)
 	for s in [-1, 1]:
 		_shuttle(Vector3(9 * s, -0.415, extent.y + 2.144), JADE if s < 0 else RED)
 		for z in [-0.42 * extent.y, 0.42 * extent.y]:
@@ -43,7 +43,7 @@ func build(parent: Node3D, lights: ShaderMaterial, extent: Vector2) -> void:
 				solids.wheel(at + Vector3.UP * 0.269, 0.177, 0.131, COPPER, TOP)
 				var fan: MeshInstance3D = fan_mesh if fans.is_empty() else fan_mesh.duplicate()
 				if not fan.get_parent():
-					parent.add_child(fan)
+					add_child(fan)
 				fan.position = at + Vector3.UP * 0.267
 				fans.append(fan)
 			for i in 3:
@@ -51,8 +51,8 @@ func build(parent: Node3D, lights: ShaderMaterial, extent: Vector2) -> void:
 					Vector3(0.284, 0.241, 0.394), COPPER)
 		_freight(Vector3((extent.x - 5.4) * s, -0.422, extent.y + 1.83))
 	_bridge(extent.y)
-	solids.finish(parent, "Moorings",Vector3.ZERO,matte)
-	beacons.finish(parent, "Navigation", Vector3.ZERO, lights)
+	solids.finish(self, "Moorings",Vector3.ZERO,matte)
+	beacons.finish(self, "Navigation", Vector3.ZERO, lights)
 
 
 func _shuttle(at: Vector3, enamel: Color) -> void:

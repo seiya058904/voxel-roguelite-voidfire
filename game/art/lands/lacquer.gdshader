@@ -14,9 +14,11 @@ void vertex() {
 }
 
 void fragment() {
-	float edge = smoothstep(0.94,0.981,max(abs(local.x)+abs(local.z),abs(local.y)+abs(local.z)));
-	float grain = sin(dot(local,vec3(112.4,0.93,2.1)))*0.017;
-	ALBEDO = pigment*(0.98+0.045*local.y+grain) + edge*0.047;
+	vec3 q = abs(local);
+	float edge = smoothstep(0.91,0.976,max(max(q.x,q.y)+q.z,q.x+q.y));
+	float grain = sin(dot(local,vec3(92.4,0.93,2.1)))*0.013;
+	float lip = 1.0-smoothstep(-0.49,-0.34,local.y);
+	ALBEDO = pigment*(0.98+0.096*local.y+grain-0.14*lip) + edge*0.052;
 	METALLIC = metal;
 	SPECULAR = 0.32+0.17*metal;
 	ROUGHNESS = 0.60 - 0.23*metal - 0.19*edge + grain;

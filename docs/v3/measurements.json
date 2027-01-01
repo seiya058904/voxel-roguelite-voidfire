@@ -1,0 +1,644 @@
+{
+  "revisions": {
+    "A": "d067557953094371b6ae83fa00da6f4894344986",
+    "B": "d067557953094371b6ae83fa00da6f4894344986-dirty"
+  },
+  "browser": "159.0.8154.113",
+  "visible": true,
+  "renderer": "ANGLE (AMD, AMD Radeon RX 7900 XT (0x0000744C) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "medians": {
+    "A": {
+      "cold": {
+        "title": 5537,
+        "transition": 275,
+        "frames": 969,
+        "title_callback": 6844,
+        "battle_callback": 316,
+        "p95": 9.4,
+        "p99": 10.2,
+        "worst": 34.3,
+        "over50": 0,
+        "over100": 0,
+        "submitted": 248,
+        "matched": 246
+      },
+      "warm": {
+        "title": 2559,
+        "transition": 235,
+        "frames": 984,
+        "title_callback": 2615,
+        "battle_callback": 255,
+        "p95": 9.4,
+        "p99": 9.5,
+        "worst": 34.4,
+        "over50": 0,
+        "over100": 0,
+        "submitted": 248,
+        "matched": 246
+      },
+      "pressure": {
+        "average_fps": 77.133,
+        "low_1pct_fps": 10.67,
+        "p50_ms": 11.4,
+        "p95_ms": 18.7,
+        "p99_ms": 22.3,
+        "p100_ms": 1612.5,
+        "frames": 2900,
+        "over_16_67ms": 370,
+        "video_peak_mib": 193.111,
+        "min_crowd": 95,
+        "peak_crowd": 124,
+        "peak_orbs": 80,
+        "peak_batch": 1310,
+        "steps": 2318,
+        "kills": 1555,
+        "hp": 983,
+        "elapsed": 36.054
+      },
+      "windows": {
+        "wall_ms": 10972,
+        "engine_ms": 9828,
+        "peak_working_bytes": 269664256
+      },
+      "paired": {
+        "wall_ms": 10790,
+        "engine_ms": 9399,
+        "peak_working_bytes": 268881920
+      }
+    },
+    "B": {
+      "cold": {
+        "title": 5706,
+        "transition": 274,
+        "frames": 894,
+        "title_callback": 6982,
+        "battle_callback": 321,
+        "p95": 9.4,
+        "p99": 15.7,
+        "worst": 90.5,
+        "over50": 1,
+        "over100": 0,
+        "submitted": 277,
+        "matched": 246
+      },
+      "warm": {
+        "title": 2204,
+        "transition": 224,
+        "frames": 924,
+        "title_callback": 2264,
+        "battle_callback": 243,
+        "p95": 9.4,
+        "p99": 12.5,
+        "worst": 40.7,
+        "over50": 0,
+        "over100": 0,
+        "submitted": 277,
+        "matched": 246
+      },
+      "pressure": {
+        "average_fps": 82.139,
+        "low_1pct_fps": 35.022,
+        "p50_ms": 11.2,
+        "p95_ms": 18.9,
+        "p99_ms": 23.1,
+        "p100_ms": 66.6,
+        "frames": 2961,
+        "over_16_67ms": 374,
+        "video_peak_mib": 184.736,
+        "min_crowd": 95,
+        "peak_crowd": 124,
+        "peak_orbs": 80,
+        "peak_batch": 1203,
+        "steps": 2317,
+        "kills": 1542,
+        "hp": 983,
+        "elapsed": 36.037
+      },
+      "windows": {
+        "wall_ms": 11618,
+        "engine_ms": 10397,
+        "peak_working_bytes": 263258112
+      },
+      "paired": {
+        "wall_ms": 8960,
+        "engine_ms": 7968,
+        "peak_working_bytes": 264318976
+      }
+    }
+  },
+  "trials": {
+    "A": {
+      "cold": [
+        {
+          "title": 6621,
+          "transition": 303,
+          "frames": 822,
+          "title_callback": 8338,
+          "battle_callback": 350,
+          "p95": 9.5,
+          "p99": 12.6,
+          "worst": 31.3,
+          "over50": 0,
+          "over100": 0,
+          "submitted": 248,
+          "matched": 246
+        },
+        {
+          "title": 4682,
+          "transition": 269,
+          "frames": 976,
+          "title_callback": 5942,
+          "battle_callback": 314,
+          "p95": 9.3,
+          "p99": 9.5,
+          "worst": 34.3,
+          "over50": 0,
+          "over100": 0,
+          "submitted": 248,
+          "matched": 246
+        },
+        {
+          "title": 5537,
+          "transition": 275,
+          "frames": 969,
+          "title_callback": 6844,
+          "battle_callback": 316,
+          "p95": 9.4,
+          "p99": 10.2,
+          "worst": 46.9,
+          "over50": 0,
+          "over100": 0,
+          "submitted": 248,
+          "matched": 246
+        }
+      ],
+      "warm": [
+        {
+          "title": 2739,
+          "transition": 244,
+          "frames": 984,
+          "title_callback": 2811,
+          "battle_callback": 263,
+          "p95": 9.4,
+          "p99": 9.5,
+          "worst": 28.1,
+          "over50": 0,
+          "over100": 0,
+          "submitted": 248,
+          "matched": 246
+        },
+        {
+          "title": 2559,
+          "transition": 235,
+          "frames": 964,
+          "title_callback": 2615,
+          "battle_callback": 255,
+          "p95": 9.4,
+          "p99": 12.5,
+          "worst": 34.5,
+          "over50": 0,
+          "over100": 0,
+          "submitted": 248,
+          "matched": 246
+        },
+        {
+          "title": 2113,
+          "transition": 213,
+          "frames": 1007,
+          "title_callback": 2168,
+          "battle_callback": 232,
+          "p95": 9.3,
+          "p99": 9.4,
+          "worst": 34.4,
+          "over50": 0,
+          "over100": 0,
+          "submitted": 248,
+          "matched": 246
+        }
+      ],
+      "pressure": [
+        {
+          "average_fps": 83.7468982630273,
+          "low_1pct_fps": 11.4658353936006,
+          "p50_ms": 10.3,
+          "p95_ms": 18.5,
+          "p99_ms": 23.2,
+          "p100_ms": 1435.3,
+          "frames": 3132,
+          "over_16_67ms": 323,
+          "video_peak_mib": 193.110760688782,
+          "min_crowd": 95,
+          "peak_crowd": 124,
+          "peak_orbs": 80,
+          "peak_batch": 1310,
+          "steps": 2318,
+          "kills": 1555,
+          "hp": 983,
+          "elapsed": 36.0541666666659,
+          "programs": {
+            "active": true,
+            "submitted": 248,
+            "matched": 246,
+            "missed": 33,
+            "fallbackCompiles": 0,
+            "loadFailed": false
+          }
+        },
+        {
+          "average_fps": 77.1334035513283,
+          "low_1pct_fps": 10.5377906976744,
+          "p50_ms": 11.4,
+          "p95_ms": 18.7,
+          "p99_ms": 21.8,
+          "p100_ms": 1621.9,
+          "frames": 2900,
+          "over_16_67ms": 370,
+          "video_peak_mib": 193.107831001282,
+          "min_crowd": 95,
+          "peak_crowd": 124,
+          "peak_orbs": 80,
+          "peak_batch": 1309,
+          "steps": 2318,
+          "kills": 1555,
+          "hp": 983,
+          "elapsed": 36.0541666666659,
+          "programs": {
+            "active": true,
+            "submitted": 248,
+            "matched": 246,
+            "missed": 33,
+            "fallbackCompiles": 0,
+            "loadFailed": false
+          }
+        },
+        {
+          "average_fps": 76.5306801987187,
+          "low_1pct_fps": 10.6700025755179,
+          "p50_ms": 11.5,
+          "p95_ms": 18.7,
+          "p99_ms": 22.3,
+          "p100_ms": 1612.5,
+          "frames": 2873,
+          "over_16_67ms": 380,
+          "video_peak_mib": 193.110760688782,
+          "min_crowd": 95,
+          "peak_crowd": 124,
+          "peak_orbs": 80,
+          "peak_batch": 1353,
+          "steps": 2318,
+          "kills": 1555,
+          "hp": 983,
+          "elapsed": 36.0541666666659,
+          "programs": {
+            "active": true,
+            "submitted": 248,
+            "matched": 246,
+            "missed": 33,
+            "fallbackCompiles": 0,
+            "loadFailed": false
+          }
+        }
+      ],
+      "windows": [
+        {
+          "n": 1,
+          "wall_ms": 10972,
+          "engine_ms": 9828,
+          "peak_working_bytes": 268414976,
+          "seed": 41037,
+          "steps": 2319,
+          "min": 95,
+          "max": 124,
+          "orbs": 80,
+          "batch": 1318,
+          "kills": 1557
+        },
+        {
+          "n": 2,
+          "wall_ms": 10928,
+          "engine_ms": 9756,
+          "peak_working_bytes": 270041088,
+          "seed": 41037,
+          "steps": 2319,
+          "min": 95,
+          "max": 124,
+          "orbs": 80,
+          "batch": 1318,
+          "kills": 1557
+        },
+        {
+          "n": 3,
+          "wall_ms": 11015,
+          "engine_ms": 9968,
+          "peak_working_bytes": 269664256,
+          "seed": 41037,
+          "steps": 2319,
+          "min": 95,
+          "max": 124,
+          "orbs": 80,
+          "batch": 1318,
+          "kills": 1557
+        }
+      ],
+      "paired": [
+        {
+          "n": 1,
+          "wall_ms": 10790,
+          "engine_ms": 9399,
+          "peak_working_bytes": 284311552,
+          "seed": 41037,
+          "steps": 2319,
+          "min": 95,
+          "max": 124,
+          "orbs": 80,
+          "batch": 1318,
+          "kills": 1557
+        },
+        {
+          "n": 1,
+          "wall_ms": 9521,
+          "engine_ms": 8536,
+          "peak_working_bytes": 268881920,
+          "seed": 41037,
+          "steps": 2319,
+          "min": 95,
+          "max": 124,
+          "orbs": 80,
+          "batch": 1318,
+          "kills": 1557
+        },
+        {
+          "n": 1,
+          "wall_ms": 20188,
+          "engine_ms": 19214,
+          "peak_working_bytes": 268750848,
+          "seed": 41037,
+          "steps": 2319,
+          "min": 95,
+          "max": 124,
+          "orbs": 80,
+          "batch": 1318,
+          "kills": 1557
+        }
+      ]
+    },
+    "B": {
+      "cold": [
+        {
+          "title": 5669,
+          "transition": 347,
+          "frames": 904,
+          "title_callback": 6944,
+          "battle_callback": 385,
+          "p95": 9.4,
+          "p99": 15.7,
+          "worst": 90.5,
+          "over50": 1,
+          "over100": 0,
+          "submitted": 277,
+          "matched": 246
+        },
+        {
+          "title": 6233,
+          "transition": 274,
+          "frames": 894,
+          "title_callback": 7507,
+          "battle_callback": 321,
+          "p95": 9.4,
+          "p99": 15.7,
+          "worst": 84.4,
+          "over50": 1,
+          "over100": 0,
+          "submitted": 277,
+          "matched": 246
+        },
+        {
+          "title": 5706,
+          "transition": 266,
+          "frames": 867,
+          "title_callback": 6982,
+          "battle_callback": 301,
+          "p95": 9.5,
+          "p99": 18.7,
+          "worst": 103.2,
+          "over50": 1,
+          "over100": 1,
+          "submitted": 277,
+          "matched": 246
+        }
+      ],
+      "warm": [
+        {
+          "title": 2204,
+          "transition": 231,
+          "frames": 614,
+          "title_callback": 2264,
+          "battle_callback": 256,
+          "p95": 12.6,
+          "p99": 18.7,
+          "worst": 50.0,
+          "over50": 0,
+          "over100": 0,
+          "submitted": 277,
+          "matched": 246
+        },
+        {
+          "title": 2092,
+          "transition": 224,
+          "frames": 970,
+          "title_callback": 2138,
+          "battle_callback": 243,
+          "p95": 9.4,
+          "p99": 12.5,
+          "worst": 40.7,
+          "over50": 0,
+          "over100": 0,
+          "submitted": 277,
+          "matched": 246
+        },
+        {
+          "title": 2218,
+          "transition": 220,
+          "frames": 924,
+          "title_callback": 2275,
+          "battle_callback": 240,
+          "p95": 9.4,
+          "p99": 12.5,
+          "worst": 31.2,
+          "over50": 0,
+          "over100": 0,
+          "submitted": 277,
+          "matched": 246
+        }
+      ],
+      "pressure": [
+        {
+          "average_fps": 89.8639266870314,
+          "low_1pct_fps": 35.6756756756757,
+          "p50_ms": 10.2,
+          "p95_ms": 17.9,
+          "p99_ms": 22.1,
+          "p100_ms": 55.2,
+          "frames": 3236,
+          "over_16_67ms": 279,
+          "video_peak_mib": 184.735854148865,
+          "min_crowd": 95,
+          "peak_crowd": 124,
+          "peak_orbs": 80,
+          "peak_batch": 1219,
+          "steps": 2317,
+          "kills": 1542,
+          "hp": 983,
+          "elapsed": 36.0374999999992,
+          "programs": {
+            "active": false,
+            "submitted": 277,
+            "matched": 275,
+            "missed": 4,
+            "fallbackCompiles": 0,
+            "loadFailed": false,
+            "retired": 2
+          }
+        },
+        {
+          "average_fps": 53.8812039491433,
+          "low_1pct_fps": 3.01068794219479,
+          "p50_ms": 12.6,
+          "p95_ms": 28.2,
+          "p99_ms": 165.5,
+          "p100_ms": 554.8,
+          "frames": 2177,
+          "over_16_67ms": 507,
+          "video_peak_mib": 184.735854148865,
+          "min_crowd": 95,
+          "peak_crowd": 124,
+          "peak_orbs": 79,
+          "peak_batch": 1199,
+          "steps": 2317,
+          "kills": 1542,
+          "hp": 983,
+          "elapsed": 36.0374999999992,
+          "programs": {
+            "active": false,
+            "submitted": 277,
+            "matched": 275,
+            "missed": 4,
+            "fallbackCompiles": 0,
+            "loadFailed": false,
+            "retired": 2
+          }
+        },
+        {
+          "average_fps": 82.139112198532,
+          "low_1pct_fps": 35.0221807144525,
+          "p50_ms": 11.2,
+          "p95_ms": 18.9,
+          "p99_ms": 23.1,
+          "p100_ms": 66.6,
+          "frames": 2961,
+          "over_16_67ms": 374,
+          "video_peak_mib": 180.673064231873,
+          "min_crowd": 95,
+          "peak_crowd": 124,
+          "peak_orbs": 80,
+          "peak_batch": 1203,
+          "steps": 2319,
+          "kills": 1557,
+          "hp": 983,
+          "elapsed": 36.0708333333326,
+          "programs": {
+            "active": false,
+            "submitted": 277,
+            "matched": 275,
+            "missed": 4,
+            "fallbackCompiles": 0,
+            "loadFailed": false,
+            "retired": 2
+          }
+        }
+      ],
+      "windows": [
+        {
+          "n": 1,
+          "wall_ms": 11792,
+          "engine_ms": 10470,
+          "peak_working_bytes": 277360640,
+          "seed": 41037,
+          "steps": 2319,
+          "min": 95,
+          "max": 124,
+          "orbs": 80,
+          "batch": 1198,
+          "kills": 1557
+        },
+        {
+          "n": 2,
+          "wall_ms": 10853,
+          "engine_ms": 9546,
+          "peak_working_bytes": 263258112,
+          "seed": 41037,
+          "steps": 2319,
+          "min": 95,
+          "max": 124,
+          "orbs": 80,
+          "batch": 1198,
+          "kills": 1557
+        },
+        {
+          "n": 3,
+          "wall_ms": 11618,
+          "engine_ms": 10397,
+          "peak_working_bytes": 262746112,
+          "seed": 41037,
+          "steps": 2319,
+          "min": 95,
+          "max": 124,
+          "orbs": 80,
+          "batch": 1198,
+          "kills": 1557
+        }
+      ],
+      "paired": [
+        {
+          "n": 1,
+          "wall_ms": 19597,
+          "engine_ms": 9576,
+          "peak_working_bytes": 277168128,
+          "seed": 41037,
+          "steps": 2319,
+          "min": 95,
+          "max": 124,
+          "orbs": 80,
+          "batch": 1198,
+          "kills": 1557
+        },
+        {
+          "n": 1,
+          "wall_ms": 8960,
+          "engine_ms": 7968,
+          "peak_working_bytes": 262930432,
+          "seed": 41037,
+          "steps": 2319,
+          "min": 95,
+          "max": 124,
+          "orbs": 80,
+          "batch": 1198,
+          "kills": 1557
+        },
+        {
+          "n": 1,
+          "wall_ms": 8583,
+          "engine_ms": 7631,
+          "peak_working_bytes": 264318976,
+          "seed": 41037,
+          "steps": 2319,
+          "min": 95,
+          "max": 124,
+          "orbs": 80,
+          "batch": 1198,
+          "kills": 1557
+        }
+      ]
+    }
+  }
+}

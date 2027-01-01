@@ -47,6 +47,8 @@ var last_final := -1.0
 var refresh_scene := true
 var fall: Foe
 var fall_center := Vector3.ZERO
+var fall_age := 0.0
+var fall_heading := 0.0
 var lead := Vector3.ZERO
 var pivot_angle := 0.0
 var rack_origin := Vector3.ZERO
@@ -96,7 +98,8 @@ func _ready() -> void:
 
 func quality(low: bool) -> void:
 	refresh_scene = true
-	effects.low = low
+	# The browser's device hint changes antialiasing and shadow resolution only.
+	effects.low = low and not OS.has_feature("web")
 	market.atmosphere.ssao_enabled = not low
 	if OS.has_feature("web"):
 		# Keep the full UI, geometry, shadows and particle systems. WebGL
@@ -157,12 +160,6 @@ func attach(sim: World, showroom := false) -> void:
 	update(0.0)
 
 
-# The solar bird projects radial casts. Bank the wings toward the target
-# without turning them edge-on and hiding the detached pieces of its halo.
-func _yaw(e: World.Enemy) -> float:
-	if e.kind==World.Encounter.Kind.HOUND: return atan2(e.dir.x,e.dir.z)
-	return e.dir.x*0.61 if World.Encounter.is_boss(e.kind) else atan2(e.dir.x,e.dir.z)
-
 func _take(kind: int) -> Foe:
 	var model: Foe
 	if reserve[kind].is_empty():
@@ -183,41 +180,47 @@ func _return_model(model: Foe, kind: int) -> void:
 	reserve[kind].append(model)
 
 func _enemies(dt: float) -> void:
-	for e in units.keys():
+	for e: World.Enemy in units.keys():
 		if e.hp <= 0 or w.ending or w.final_clock>=0:
 			if World.Encounter.is_boss(e.kind) and w.final_clock>=0:
 				fall = units[e]
-				fall_center = e.p
+				# Continue the guardian's own animation clock and airborne
+				# pose, including a hound defeated at the top of a pounce.
+				fall_age = e.age
+				fall_heading = fall.rotation.y
+				fall_center = Vector3(e.p.x,fall.position.y,e.p.z)
 			else:
 				_return_model(units[e],e.kind)
 			units.erase(e)
 			Warning.retire(markers,e,warning_bank)
 	if fall:
 		var t := clampf(w.final_clock/0.80,0.0,1.0)
-		fall.position = fall_center + Vector3.UP*(sin(t*PI)*1.31)
-		fall.rotation.y *= exp(-dt*15)
+		var settle := w.final_clock*18.0
+		fall.position = fall_center+Vector3.UP*(sin(t*PI)*1.31-fall_center.y*smoothstep(0.0,0.78,t))
+		fall.rotation.y = fall_heading*(1.0+settle)*exp(-settle)
 		fall.scale = Vector3.ONE*maxf(0.005,1.0-smoothstep(0.47,1.0,t))
-		fall.pose(w.elapsed+w.final_clock,t,0.1+t*0.85,false,2,0.4,0.0,t)
+		fall.pose(fall_age+w.final_clock,t,0.1+t*0.85,false,2,0.4,0.0,t)
 		if t>=1.0:
 			fall.queue_free()
 			fall = null
 	var turn := 1.0-exp(-dt*17.0)
 	for e in w.enemies:
-		var facing := _yaw(e)
 		var model: Foe = units.get(e)
-		if not model:
+		var first := model == null
+		if first:
 			model = _take(e.kind)
-			model.heading = facing
 			units[e] = model
-		else:
-			model.heading = lerp_angle(model.heading,facing,turn)
+		# Classification stays fixed across pool reuse. Radial casts bank
+		# toward the player without turning the wings edge-on.
+		var facing := e.dir.x*0.61 if model._solar and not model._dog else atan2(e.dir.x,e.dir.z)
+		model.heading = facing if first else lerp_angle(model.heading,facing,turn)
 		# Publish the full transform once. Avoid decomposing the scaled basis
 		# into Euler angles for every body on every simulation tick.
 		var rise := smoothstep(0.00,0.28,e.age)
-		var body_scale := 1.0 if World.Encounter.is_elite(e.kind) else 0.91
+		var body_scale := 0.91 if model._small else 1.0
 		var frame := Basis(Vector3.UP,model.heading).scaled(Vector3.ONE*maxf(0.015,body_scale*rise))
 		model.transform = Transform3D(frame,e.p+Vector3.UP*e.lift)
-		if World.Encounter.is_boss(e.kind):
+		if model._solar:
 			rise = smoothstep(0.0,0.63,e.age)
 			model.scale = Vector3.ONE*maxf(0.015,rise)
 			model.rotation.z = -e.dir.x*0.092*sin(e.age*2.4)
@@ -241,7 +244,7 @@ func _enemies(dt: float) -> void:
 					model.scale.y *= 1.0-0.116*sin(PI*smoothstep(0.593,0.87,e.age))
 				_:
 					model.position.y += 4.5*(1.0-rise)+0.16*sin(e.age*3.3)*rise
-		if World.Encounter.is_boss(e.kind) or e.kind==World.Encounter.Kind.MASK:
+		if model._solar or e.kind==World.Encounter.Kind.MASK:
 			model.protect_player(w.player,EYE)
 		var change := 0.0
 		if e.kind==World.Encounter.Kind.FERRET: change = e.momentum
@@ -250,7 +253,9 @@ func _enemies(dt: float) -> void:
 		if e.attack>=World.Encounter.Art.TONGS:
 			gesture = 1+(e.attack-World.Encounter.Art.TONGS)%4
 		model.pose(e.age,e.wind,e.flash,e.slam,e.tier,e.guard,e.frozen,change,gesture,e.impulse,e.lift)
-		Warning.sync(self,markers,e,plane,warning_bank)
+		# Leaving an attack still needs one sync to return its warning.
+		if (e.state!=World.Act.WALK and e.state!=World.Act.RECOVER) or markers.has(e):
+			Warning.sync(self,markers,e,plane,warning_bank)
 
 func _guns(blend := 1.0, clock := -1.0) -> void:
 	for g in barrels.keys():
@@ -287,8 +292,14 @@ func accent(key: String, a: Vector3, b: Vector3, power: float, rank: int) -> voi
 	match key:
 		"hurt":
 			panda.impulse(actor.basis.inverse()*(a-b),10.0,true)
+			var push := (a-b).slide(Vector3.UP).normalized()
+			recoil_speed = (recoil_speed+push*3.73).limit_length(4.8)
 		"critical":
 			afterglow.strike(a,b,power)
+			# A charged hit carries through the struck chassis. Short automatic
+			# bursts already have recoil at the muzzle and need no second kick.
+			if power>22.0:
+				recoil_speed = (recoil_speed+b*1.23*smoothstep(22.0,75.0,power)).limit_length(4.8)
 		"break":
 			if World.Encounter.is_elite(int(power)):
 				afterglow.rupture(a,0.0,true,World.Encounter.is_boss(int(power)))
@@ -296,6 +307,9 @@ func accent(key: String, a: Vector3, b: Vector3, power: float, rank: int) -> voi
 				afterglow.rupture(a,1.95,false,false)
 		"burst":
 			afterglow.rupture(a,power,false,false)
+			var away := (w.player-a).slide(Vector3.UP)
+			var pressure := 1.0-smoothstep(power,11.0,away.length())
+			recoil_speed = (recoil_speed+away.normalized()*pressure*1.82).limit_length(4.8)
 		"rail","scatter","salvo","mortar","round","twin","bow","ram","cluster","hook","shear","dragon","thunder","gong","solar","parry":
 			var kick := (a-b).slide(Vector3.UP).normalized()
 			var force := 1.34
@@ -346,7 +360,11 @@ func _camera(dt: float) -> void:
 	var falloff := exp(-22.0*dt)
 	recoil = (recoil+spring*dt)*falloff
 	recoil_speed = (recoil_speed-spring*(22.0*dt))*falloff
-	var jitter := (Vector3(sin(wobble*112.0),0,cos(wobble*149.0))*effects.shake+recoil)*strength
+	# Keep the main vibration under 12 Hz so it still reads as a jolt at
+	# 30 fps. A slower counter-motion keeps repeated salvos from droning.
+	var vibration := Vector3(sin(wobble*63.0),0,cos(wobble*73.0))*0.69
+	vibration += Vector3(sin(wobble*29.0),0,cos(wobble*41.0))*0.31
+	var jitter := (vibration*effects.shake+recoil)*strength
 	camera.look_at_from_position(focus+EYE+jitter,focus+jitter)
 
 func update(dt: float) -> void:
@@ -383,9 +401,12 @@ func update(dt: float) -> void:
 		effort = clampf(delta_speed/(tick*World.ACCELERATION),-1.0,1.0)
 		braking = clampf(-delta_speed/(tick*World.BRAKE),0.0,1.0) if w.hit_flash<0.05 else 0.0
 		last_velocity = w.velocity
+	# Victory freezes both simulation endpoints. Pin the pilot and mounts
+	# to the last position while their own celebration clocks keep ticking.
+	var blend := Engine.get_physics_interpolation_fraction() if dt>0 and w.final_clock<0 else 1.0
 	var prev := actor.position
 	if dt>0 or last_step<0:
-		actor.position = rack_origin.lerp(w.player,Engine.get_physics_interpolation_fraction())
+		actor.position = rack_origin.lerp(w.player,blend)
 	elif last_step!=w.elapsed:
 		actor.position = w.player
 	var moved := Vector2(actor.position.x-prev.x,actor.position.z-prev.z).length()
@@ -402,7 +423,6 @@ func update(dt: float) -> void:
 	panda.turn_delta = rotation_step
 	var to_gun := w.gear.guns[0].aim
 	var cue := angle_difference(target,atan2(to_gun.x,to_gun.z))
-	var blend := Engine.get_physics_interpolation_fraction() if dt>0 and w.final_clock<0 else 1.0
 	_guns(blend,lerpf(pose_time,w.elapsed,blend)+maxf(0.0,w.final_clock))
 	panda.trim.slots = w.gear.guns.size()
 	panda.move_body(dt,run,pivot_angle,effort,clampf(cue,-0.88,0.88)*(1-0.71*run),
@@ -412,7 +432,7 @@ func update(dt: float) -> void:
 	if w.final_clock>0.21:
 		var bow := w.final_clock-0.21
 		actor.rotation.y = lerp_angle(target,0.0,smoothstep(0.0,0.314,bow))
-		actor.position.y = panda.finish_pose(bow,true)
+		actor.position.y = panda.finish_pose(bow,true,run_time)
 	else:
 		actor.position.y = sin(w.hit_flash*PI)*0.14
 	if last_step != w.elapsed or w.final_clock>=0.0:

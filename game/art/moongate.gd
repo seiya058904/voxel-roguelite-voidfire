@@ -1,4 +1,4 @@
-extends RefCounted
+extends Node3D
 ## The two ferry gates share one set of meshes. The train passes behind their
 ## open centres. All geometry and all shafts of steam stay beyond the north lip.
 const K := preload("kit.gd")
@@ -12,19 +12,20 @@ const GOLD := Color("ffb638")
 const WOOD := Color("902c23")
 const SILK := Color("e8280a")
 const AMBER := Color("ff961f")
-var moon: MeshInstance3D
+@export var moon: MeshInstance3D
 var mass := K.new()
 var glow := K.new()
-var cogs: Array[Node3D] = []
-var dials: Array[Node3D] = []
+@export var cogs: Array[Node3D] = []
+@export var dials: Array[Node3D] = []
 
-func build(parent: Node3D, half: Vector2, lights: ShaderMaterial, stalls: RefCounted, lamps: Array[Node3D]) -> void:
-	var pier := K.pivot(parent,"LanternFerry",Vector3(FERRY_X,0,-half.y))
+func build(half: Vector2, lights: ShaderMaterial, stalls: RefCounted, lamps: Array[Node3D]) -> void:
+	var pier := K.pivot(self,"LanternFerry",Vector3(FERRY_X,0,-half.y))
 	_arch()
 	for s in [-1,1]:
 		_inn(float(s))
 		_cart(float(s))
 		_lights(float(s))
+		_festoons(float(s))
 	var coat := K.enamel.duplicate() as StandardMaterial3D
 	coat.metallic = 0.27
 	coat.roughness = 0.39
@@ -32,7 +33,7 @@ func build(parent: Node3D, half: Vector2, lights: ShaderMaterial, stalls: RefCou
 	glow.finish(pier,"PaperLights",Vector3.ZERO,lights).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var west := pier.duplicate() as Node3D
 	west.position.x *= -1
-	parent.add_child(west)
+	add_child(west)
 	var gear := K.new()
 	gear.wheel(Vector3.ZERO,0.395,0.16,BRONZE,Vector3.ZERO,16)
 	gear.wheel(Vector3(0,0,0.088),0.34,0.03,INK,Vector3.ZERO,16)
@@ -129,6 +130,29 @@ func _lights(s: float) -> void:
 		mass.block(at+Vector3(0.219*k,1.515,0.214),Vector3(0.067,0.698,0.065),WOOD)
 	mass.block(at+Vector3.UP*1.988,Vector3(0.65,0.129,0.627),JADE)
 	mass.block(at+Vector3.UP*2.096,Vector3(0.294,0.121,0.288),GOLD)
+
+func _festoons(side: float) -> void:
+	# A slack red silk cord, twisted gold binding and weighted bell between
+	# each pair of lanterns. The true suspension points follow the same curve.
+	var previous := Vector3.ZERO
+	for i in 25:
+		var u := i/8.0
+		var at := Vector3(side*(2.49+1.04*u),2.95+0.104*(u-1.5)*(u-1.5)-0.108*absf(sin(PI*u)),-0.14)
+		if i>0:
+			var length := at.distance_to(previous)
+			var twist := atan2((at.y-previous.y)*side,absf(at.x-previous.x))
+			mass.block((at+previous)*0.5,Vector3(length+0.026,0.034,0.04),
+				BRONZE if i%4==0 else SILK,0.005,Vector3(0,0,twist),0.004)
+		if i%8==4:
+			mass.block(at-Vector3.UP*0.088,Vector3(0.025,0.18,0.026),SILK)
+			mass.wheel(at-Vector3.UP*0.199,0.049,0.102,GOLD,TOP)
+			mass.wheel(at-Vector3.UP*0.244,0.071,0.028,BRONZE,TOP)
+			glow.wheel(at-Vector3.UP*0.271,0.023,0.043,AMBER,TOP)
+		previous = at
+	for n in 3:
+		var p := Vector3(side*(3.56+0.37*n),2.43,-0.91)
+		for k in [-1,1]:
+			mass.block(p+Vector3(k*0.088,0.025,0.024),Vector3(0.032,0.29,0.042),WOOD,0.005,Vector3(0,0,k*0.69))
 
 func _inn(s: float) -> void:
 	var x := 4.13*s

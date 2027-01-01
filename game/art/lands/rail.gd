@@ -17,6 +17,7 @@ const MULBERRY := Color("272042")
 @export var pods: Array[Node3D] = []
 @export var clocks: Array[Node3D] = []
 @export var crowns: Array[Node3D] = []
+@export var signals: Array[Node3D] = []
 @export_storage var strips := ShaderMaterial.new()
 
 func _schedule() -> void:
@@ -174,6 +175,21 @@ func _local() -> void:
 
 func _station(s: int) -> void:
 	var depot := Parts.new()
+	var post := Vector3(s*20.98,0,-half.y-0.91)
+	depot.box(post+Vector3.UP*0.438,Vector3(0.62,0.846,0.63),MULBERRY)
+	depot.box(post+Vector3.UP*1.91,Vector3(0.19,3.58,0.19),BRASS)
+	for h in [0.817,1.79,3.32]:
+		depot.box(post+Vector3.UP*h,Vector3(0.34,0.136,0.346),ROOF)
+	for i in 2:
+		var panel := post+Vector3(0.56*s,2.36+i*0.657,0.087)
+		depot.box(panel,Vector3(1.21,0.601,0.331),BARK)
+		depot.box(panel+Vector3.BACK*0.18,Vector3(1.028,0.436,0.054),BRASS)
+		depot.box(panel+Vector3.BACK*0.22,Vector3(0.913,0.344,0.046),BLACK)
+		depot.box(panel+Vector3(0,0.319,0.162),Vector3(1.25,0.085,0.62),LAKE)
+		var face := Parts.new()
+		for k in 5:
+			face.box(Vector3((k-2)*0.161,0,0),Vector3(0.13,0.232,0.044),HONEY if i==0 else TEAL,Vector3.ZERO,1.51)
+		signals.append(face.spawn(self,"Departure",panel+Vector3.BACK*0.254,false))
 	# Glazed canopy and four clocks. Leave a clear sight line to the train.
 	for i in 5:
 		var p := Vector3((0.31+i*4.27)*s,0,-half.y-1.51)
@@ -287,6 +303,9 @@ func _motion(t: float) -> void:
 		x += 92.0*pow((cycle-13.7)/6.3,1.67)
 	express.position.x = x
 	express.position.y = 0.826+sin(3.59*t)*0.036
+	# Amber at the platform, jade only once the express pulls away.
+	for i in signals.size():
+		signals[i].visible = (i%2==0)==(cycle>2.0 and cycle<13.7)
 	for i in pods.size():
 		var u := fposmod(6.93*t-3.21*i+48.0,126.0)-63.0
 		pods[i].position = Vector3(u,_bridge_height(u)+0.72,-34.3)

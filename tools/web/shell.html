@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#08121f">
 <meta name="revision" content="@REVISION@">
 <title>体素肉鸽 · 虚空火力</title>
@@ -11,29 +11,109 @@ $GODOT_HEAD_INCLUDE
 *{box-sizing:border-box}
 html,body,canvas,main{margin:0;width:100%;height:100%;overflow:hidden;background:#08121f;color:#fff4d6}
 body{font:16px/1.6 system-ui,sans-serif;user-select:none;overscroll-behavior:none}
+body{position:fixed;inset:0;height:100dvh;-webkit-user-select:none;-webkit-touch-callout:none}
+#stage{position:absolute;inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);display:grid;place-items:center}
 canvas{display:block;outline:none;touch-action:none}
 main{position:fixed;inset:0;display:grid;place-content:center;text-align:center;
- background:radial-gradient(ellipse at 50% 44%,#173348,#08121f 65%)}
-main[hidden]{display:none}
+ background:radial-gradient(ellipse at 50% 44%,#173348,#08121f 65%);padding:env(safe-area-inset-top) 1rem env(safe-area-inset-bottom)}
+[hidden]{display:none!important}
 h1{margin:0 0 .15em;font-size:clamp(28px,7vmin,64px);letter-spacing:.14em;color:#ffc85a}
 small{letter-spacing:.24em;font-size:12px;color:#60ffcf}
-progress{margin:2em auto .75em;width:min(76vw,380px);height:9px;accent-color:#60ffcf}
 p{margin:.3em 1em;color:#c3d5e2}
 a{color:inherit}
-footer{position:fixed;bottom:3vh;width:100%;color:#a4b7c8;font-size:12px}
-aside{position:fixed;bottom:1%;left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:8px;
- background:#08121fea;color:#ffcf76;pointer-events:none;font-size:clamp(12px,2.4vmin,18px);white-space:nowrap}
+footer{position:fixed;bottom:max(3vh,env(safe-area-inset-bottom));width:100%;color:#a4b7c8;font-size:12px}
+aside{position:fixed;bottom:env(safe-area-inset-bottom,0px);left:50%;transform:translateX(-50%);padding:2px 12px;line-height:1.35;border-radius:7px;
+ background:#08121fea;color:#ffcf76;pointer-events:none;font-size:clamp(12px,2.4vmin,18px);width:max-content;max-width:92vw;text-align:center}
 aside:empty{display:none}
+button{margin:12px auto;padding:10px 22px;color:#fff4d6;background:#183448;border:1px solid #ffc85a;border-radius:8px;font:inherit}
+#loading{background:radial-gradient(ellipse at 50% 50%,#143553 0,#071930 58%,#040c1b);isolation:isolate}
+#loading:before{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;opacity:.72;
+ background:radial-gradient(circle at 24% 35%,#ffeaba 0 .75px,transparent 1.2px) 0 0/229px 183px,
+ radial-gradient(circle at 78% 68%,#9adccf 0 .65px,transparent 1.1px) 0 0/167px 141px}
+#brand{display:grid;justify-items:center;align-items:center;width:min(84vw,68vh,580px);position:relative}
+#arc{width:100%;overflow:visible}
+#brand h1{display:grid;place-items:center;width:84%;margin:-11% 0 0;z-index:1;line-height:1}
+#brand img{width:100%;height:auto;display:block}
+#brand small{margin-top:1%;font:bold clamp(10px,1.8vh,16px) system-ui;color:#ffe393;letter-spacing:.72em;text-indent:.72em}
+#brand small:before,#brand small:after{content:'';display:inline-block;width:clamp(24px,7vmin,76px);height:1px;vertical-align:middle;
+ background:linear-gradient(90deg,transparent,#e9b350);margin:0 1em}
+#brand small:after{transform:rotate(180deg)}
+#bar{appearance:none;-webkit-appearance:none;display:block;margin:clamp(10px,3vh,28px) auto .6em;
+ width:92%;height:clamp(14px,2.7vh,22px);border:2px solid #ffd16d;padding:3px;border-radius:5px;background:#061327}
+#bar::-webkit-progress-bar{background:#061327}
+#bar::-webkit-progress-value{background:var(--jade)}
+#bar::-moz-progress-bar{background:var(--jade)}
+#bar{--jade:repeating-linear-gradient(125deg,transparent 0 34px,#048e8c80 34px 37px),linear-gradient(#bcffdb,#42f6ca 44%,#00cda8)}
+#status{color:#adfbe5;font-size:clamp(13px,2.4vh,17px)}
+#tip{color:#ffe6aa;letter-spacing:.08em;margin:.5em 0 0;font-size:clamp(14px,2.4vh,20px)}
+#gear{transform-origin:364px 94px;animation:turn 25s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#gear{animation:none}}
+@media(max-height:510px) and (min-aspect-ratio:13/10){
+ #brand{width:min(86vw,180vh);grid-template-columns:40% 60%;grid-template-rows:auto auto auto auto}
+ .flourish{display:none}
+ #arc{grid-column:1;grid-row:1/5;width:98%;transform:translateY(-9%)}
+ #brand h1{margin:0;width:min(92%,82vh)}
+ #brand small{margin:0}
+ #bar{margin:4vh auto 2vh}
+ footer{font-size:11px}
+}
+@media(max-height:350px){footer{display:none}}
+@media(max-height:300px),(max-height:440px) and (max-aspect-ratio:13/10){#tip,#arc{display:none}#brand{display:flex;flex-direction:column}#brand h1{margin:0;width:min(78vw,82vh)}}
 </style>
 </head>
 <body>
-<canvas id="canvas" tabindex="0" aria-label="虚空火力" oncontextmenu="return false">请使用支持 WebGL 2 的浏览器</canvas>
+<div id="stage"><canvas id="canvas" tabindex="0" aria-label="虚空火力" oncontextmenu="return false">请使用支持 WebGL 2 的浏览器</canvas></div>
 <main id="loading">
-<h1>虚空火力</h1><small>V O I D F I R E</small>
+<div id="brand">
+<svg id="arc" aria-hidden="true" viewBox="0 0 480 248" fill="none">
+<defs>
+ <linearGradient id="brass" x2="0" y2="1"><stop stop-color="#fff2a3"/><stop offset=".4" stop-color="#ffc450"/><stop offset="1" stop-color="#b35e23"/></linearGradient>
+ <linearGradient id="post" x2="0" y2="1"><stop stop-color="#ad5421"/><stop offset=".28" stop-color="#e5a046"/><stop offset="1" stop-color="#ac691d" stop-opacity="0"/></linearGradient>
+ <radialGradient id="halo"><stop stop-color="#ffd979" stop-opacity=".4"/><stop offset="1" stop-color="#ffc258" stop-opacity="0"/></radialGradient>
+ <path id="arch" d="M44 219a196 196 0 0 1 392 0"/>
+ <path id="star" d="M0 -8 3 -2 8 0 3 2 0 8 -3 2 -8 0 -3 -2Z" fill="#ffefaa"/>
+ <g id="pillar">
+  <path d="M27 216h34v60H27z" fill="url(#post)"/>
+  <rect x="21" y="201" width="46" height="18" rx="6" fill="#0b918c" stroke="#58e2c8"/>
+  <rect x="16" y="214" width="56" height="12" rx="4" fill="url(#brass)" stroke="#7b431c" stroke-width="2"/>
+  <g class="flourish"><path d="M-182 162H6q-27 0-27-14c0-22 55-20 55-4 0 13-29 10-21 1m-141 18q0 13 13 13H-9" stroke="#cf944c" stroke-width="1.5"/>
+  <use href="#star" x="-7" y="176"/></g>
+ </g>
+</defs>
+<use href="#arch" stroke="#062032" stroke-width="38"/>
+<use href="#arch" stroke="#097480" stroke-width="30" stroke-dasharray="44 33"/>
+<use href="#arch" stroke="#f6b541" stroke-width="4" stroke-dasharray="27 14"/>
+<path d="M64 219a176 176 0 0 1 352 0" stroke="url(#brass)" stroke-width="7"/>
+<path d="M28 220a212 212 0 0 1 424 0" stroke="#6e381d" stroke-width="15"/>
+<path d="M28 219a212 212 0 0 1 424 0" stroke="url(#brass)" stroke-width="12" stroke-dasharray="42 2"/>
+<use href="#pillar"/><use href="#pillar" transform="translate(480) scale(-1 1)"/>
+<path d="M230 18h20v27h-20z" fill="#b77327"/>
+<rect x="219" y="0" width="42" height="42" rx="7" fill="url(#brass)" stroke="#974c24" stroke-width="3"/>
+<path d="M240 5l16 16-16 16-16-16z" fill="#16988e" stroke="#08414d" stroke-width="2"/>
+<path d="M240 13l8 8-8 8-8-8z" fill="#92ffcf"/>
+<g id="gear">
+ <circle cx="364" cy="94" r="29" stroke="#ffbf46" stroke-width="14" stroke-dasharray="9 7.56"/>
+ <circle cx="364" cy="94" r="27" fill="#112038" stroke="url(#brass)" stroke-width="6"/>
+ <path d="M339 94h50m-37-22 24 44m-24 0 24-44" stroke="#e59c33" stroke-width="4"/>
+ <circle cx="364" cy="94" r="7" fill="#ffca5a"/>
+</g>
+<circle cx="243" cy="143" r="94" fill="url(#halo)"/>
+<path d="M244 66a62 62 0 1 1-65 83 59 59 0 0 0 65-83" fill="#fff1ad"/>
+<ellipse cx="240" cy="132" rx="98" ry="23" transform="rotate(-14 240 132)" stroke="#ffe490" stroke-width="1.25"/>
+<use href="#star" x="193" y="122"/><use href="#star" x="317" y="127"/>
+</svg>
+<h1><img src="@BRAND_URL@" width="524" height="187" alt="虚空火力"></h1><small>VOIDFIRE</small>
 <progress id="bar" max="1" aria-label="加载进度"></progress>
 <div id="status" role="status">正在准备六座战场…</div>
-<p>点击或按键开启声音 · 触屏建议横屏游玩</p>
+</div>
+<p id="tip">移动躲开红圈，武器自动开火</p>
+<button type="button" id="retry" hidden>重新加载</button>
 <footer>@VERSION@　·　<a href="GODOT-NOTICES.txt">引擎许可</a>　·　<a href="OFL.txt">字体许可</a>　·　<a href="LICENSE.txt">版权</a></footer>
+</main>
+<main id="rotate" hidden>
+<h1>请横屏游玩</h1><p>横过手机，左手移动，右手切换视野</p>
+<button id="stay" type="button">保持竖屏</button>
 </main>
 <aside role="alert" id="notice"></aside>
 <script src="$GODOT_URL"></script>
@@ -45,28 +125,83 @@ const bar = document.getElementById('bar');
 const message = document.getElementById('status');
 const notice = document.getElementById('notice');
 const config = $GODOT_CONFIG;
+const stage = document.getElementById('stage');
+const rotate = document.getElementById('rotate');
+const retry = document.getElementById('retry');
+const touch = matchMedia('(pointer:coarse)').matches && navigator.maxTouchPoints > 0;
+let acceptPortrait = false, terminal = false, listener;
+const portrait = () => touch && !acceptPortrait && innerWidth < innerHeight;
+function fit() {
+    // Own the physical canvas on phones. Keep Godot's 1920x1080 viewport
+    // and the browser's input rectangle at the same aspect, outside notches.
+    if (terminal || !touch) return;
+    if (innerWidth >= innerHeight) acceptPortrait = false;
+    const scale = Math.min(stage.clientWidth/16, stage.clientHeight/9);
+    if (scale > 0) {
+        const unit = Math.min(120, Math.max(1, Math.round(scale * devicePixelRatio)));
+        if (canvas.width !== 16*unit || canvas.height !== 9*unit) {
+            canvas.width = 16*unit;
+            canvas.height = 9*unit;
+        }
+        canvas.style.width = 16*scale+'px';
+        canvas.style.height = 9*scale+'px';
+    }
+    const wasHidden = rotate.hidden;
+    rotate.hidden = !loading.hidden || !portrait();
+    if (!rotate.hidden && wasHidden) {
+        listener?.('blur');
+        document.getElementById('stay').focus();
+    } else if (rotate.hidden && !wasHidden && !document.hidden) canvas.focus();
+}
+if (touch) {
+    config.canvasResizePolicy = 0;
+    window.addEventListener('keydown', event => {
+        if (!rotate.hidden && !['Tab','Enter',' '].includes(event.key)) event.preventDefault();
+        if (!rotate.hidden) event.stopImmediatePropagation();
+    }, true);
+    fit();
+    const resize = () => { listener?.('cancel'); fit(); };
+    window.addEventListener('resize', resize);
+    window.visualViewport?.addEventListener('resize', resize);
+    window.addEventListener('orientationchange', () => { listener?.('blur'); fit(); });
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+    document.getElementById('stay').onclick = () => { acceptPortrait = true; fit(); canvas.focus(); };
+}
+retry.onclick = () => location.reload();
 let db;
-let warning = '';
+let warning = '', noticeTimer;
 function protect(text = '无法保存设置，本次更改仅在当前页面有效') {
     db?.close();
     db = null;
     warning = text;
-    notice.textContent = text;
+    hint(text);
 }
-function fail(text) {
+function fail(text, canRetry = false) {
+    if (terminal) return;
+    terminal = true;
+    if (!canRetry) listener?.('suspend');
+    listener = null;
+    canvas.blur();
+    canvas.inert = true;
+    rotate.hidden = true;
     loading.hidden = false;
     bar.hidden = true;
+    retry.hidden = !canRetry;
+    document.getElementById('tip').hidden = true;
     message.textContent = text;
 }
 function hint(text) {
     notice.textContent = text;
-    setTimeout(() => { notice.textContent = warning; }, 3500);
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => { notice.textContent = ''; }, 4000);
 }
 window.VoidfireWeb = {
+    touch,
+    economy: touch && (navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4),
     preferences: null,
     protect() { protect('原设置无法读取，已保留原件。本次更改仅在当前页面有效'); },
     save(text) {
-        if (!db) return;
+        if (!db) { if (warning) hint(warning); return; }
         try {
             const tx = db.transaction('settings', 'readwrite');
             tx.onabort = () => protect();
@@ -74,23 +209,38 @@ window.VoidfireWeb = {
         } catch { protect(); }
     },
     listen(event) {
-        function unlock() {
-            event('gesture');
-            for (const key of ['pointerdown','keydown']) window.removeEventListener(key, unlock, true);
-        }
+        listener = event;
+        let unlocked = false;
+        const unlock = e => {
+            if (terminal || !rotate.hidden) return;
+            if (e.pointerType === 'touch' && !this.touch) { this.touch = true; event('touch'); }
+            if (!unlocked && !document.hidden) { unlocked = true; event('gesture'); }
+        };
         for (const key of ['pointerdown','keydown']) window.addEventListener(key, unlock, true);
-        window.addEventListener('blur', () => event('blur'));
-        document.addEventListener('visibilitychange', () => { if (document.hidden) event('blur'); });
+        const suspend = () => { unlocked = false; listener?.('suspend'); };
+        window.addEventListener('pagehide', suspend);
+        window.addEventListener('pageshow', fit);
+        window.addEventListener('pointercancel', () => listener?.('cancel'));
+        window.addEventListener('blur', () => listener?.('blur'));
+        document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(); else fit(); });
     },
-    focused() { return document.hasFocus() && !document.hidden; },
+    enteredBattle() { setTimeout(() => window.VoidfirePrograms?.encounters('@ENCOUNTERS_URL@'), 12000); },
+    focused() { return document.hasFocus() && !document.hidden && !portrait(); },
     prepare() {
+        if (terminal) return;
         message.textContent = '正在准备战场…';
         bar.removeAttribute('value');
         loading.hidden = false;
     },
     ready() {
+        if (terminal) return;
+        const first = !this.started;
+        this.started = true;
         loading.hidden = true;
-        if (!document.hidden) canvas.focus();
+        if (first && warning) hint(warning);
+        if (first) requestAnimationFrame(() => window.VoidfirePrograms?.afterTitle());
+        fit();
+        if (!document.hidden && rotate.hidden) canvas.focus();
     },
     async fullscreen() {
         try {
@@ -103,6 +253,20 @@ window.VoidfireWeb = {
 
 // Pages projects can share an origin. Mount no shared /userfs database.
 // Commit one complete ConfigFile per transaction and fail closed on read errors.
+function validSettings(value) {
+    if (typeof value !== 'string' || value.length >= 16384) return false;
+    let section = '', count = 0;
+    for (const raw of value.split('\n')) {
+        const line = raw.trim();
+        if (!line) continue;
+        if (line === '[view]' || line === '[sound]') { section = line; continue; }
+        if (section === '[sound]' && /^muted=(true|false)$/.test(line) ||
+            section === '[view]' && (/^(low|shake|animation|guidance|panorama)=(true|false)$/.test(line) ||
+            /^size=\d{1,3}(\.\d+)?$/.test(line))) count++;
+        else return false;
+    }
+    return count > 0;
+}
 function restore() {
     return new Promise(resolve => {
         let done = false;
@@ -132,7 +296,7 @@ function restore() {
                         clearTimeout(timeout);
                         const value = read.result;
                         if (value !== undefined) {
-                            if (typeof value === 'string' && value.length < 16384) VoidfireWeb.preferences = value;
+                            if (validSettings(value)) VoidfireWeb.preferences = value;
                             else VoidfireWeb.protect();
                         }
                         resolve();
@@ -149,26 +313,34 @@ async function boot() {
         fail('需要 WebGL 2 和 WebAssembly，请使用支持硬件加速的浏览器');
         return;
     }
-    const programs = window.VoidfirePrograms ? VoidfirePrograms.load('@PROGRAMS_URL@') : Promise.resolve();
-    const engine = new Engine(config);
-    await Promise.all([
-        restore(),
-        Promise.race([programs, new Promise(resolve => setTimeout(resolve, 1000))])
-    ]);
-    await engine.startGame({
+    const programs = window.VoidfirePrograms && Promise.race([
+        VoidfirePrograms.load('@PROGRAMS_URL@'), new Promise(resolve => setTimeout(resolve, 1000))
+    ]).then(() => {
+        // Close the catalogue before engine startup, including on timeout.
+        if (!terminal) VoidfirePrograms.prime(canvas);
+    });
+    const pack = config.mainPack || config.executable + '.pck';
+    const engine = new Engine({...config, args: ['--main-pack', pack, ...config.args],
         canvas, persistentPaths: [],
         onProgress(current, total) {
-            if (total > 0) {
+            if (!terminal && total > 0) {
                 bar.value = current / total;
                 message.textContent = current < total ? '正在加载 ' + Math.floor(100 * bar.value) + '%' : '正在点亮夜市，首次加载需要一点时间…';
             }
         },
-        onExit() { fail('游戏已结束，请刷新页面重新开始'); }
+        onExit() { fail('游戏已结束', true); }
     });
+    // Start the large transfers immediately, including when IndexedDB stalls.
+    // Never start the simulation until reads and optional warm-up have settled.
+    await Promise.all([
+        engine.init(config.executable), engine.preloadFile(pack, pack), restore(),
+        programs
+    ]);
+    if (!terminal) await engine.start();
 }
 boot().catch(error => {
     console.error(error);
-    fail('加载失败，请检查网络并刷新页面');
+    fail('加载失败，请检查网络后重试', true);
 });
 </script>
 </body>

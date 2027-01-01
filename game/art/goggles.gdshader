@@ -18,9 +18,13 @@ void fragment() {
 	float glint = pow(max(0.0,1.0-length(ray.xy-vec2(0.321,0.573))*3.82),1.76);
 	float crescent = smoothstep(0.685,0.771,r) * (1.0-smoothstep(0.804,0.892,r)) * smoothstep(0.07,0.81,-uv.y);
 	float bevel = 1.0 - 0.85*smoothstep(0.757,0.953,r);
+	float amber = 1.0-smoothstep(0.052,0.119,abs(r-0.762));
+	float sky = smoothstep(0.68,0.84,ray.y+0.112*ray.x);
 	ALBEDO = resin * bevel;
 	METALLIC = 0.123;
 	ROUGHNESS = 0.217;
 	EMISSION = ((halo*1.586+0.817*crescent)*vec3(1.0,0.486,0.051)
-		+ vec3(1.0,0.861,0.653)*window*(glint*3.45+0.14*bar) + resin*0.43)*bevel;
+		+ vec3(1.0,0.861,0.653)*window*(glint*3.45+0.14*bar) + resin*0.43
+		+ amber*vec3(0.318,0.11,0.018)+vec3(0.134,0.228,0.284)*sky)*bevel;
+	if (OUTPUT_IS_SRGB) ALBEDO = pow(max(ALBEDO,vec3(0.0)),vec3(0.53));
 }

@@ -169,6 +169,7 @@ func _casting_line() -> void:
 	billet.box(Vector3.UP*0.161,Vector3(1.173,0.074,0.84),FIRE,Vector3.ZERO,0.86)
 	for side in [-1,1]:
 		billet.box(Vector3(0.23*side,0.206,0),Vector3(0.052,0.038,0.46),HONEY,Vector3(0,side*0.37,0),0.42)
+		billet.box(Vector3(0.63*side,0.084,0),Vector3(0.091,0.132,0.901),FLARE,Vector3.ZERO,0.84)
 	for side in [-1,1]:
 		var p := Vector3(13.0*side,-1.37,-0.83)
 		pit.box(p,Vector3(14.11,0.48,5.6),BLACK)
@@ -177,6 +178,12 @@ func _casting_line() -> void:
 		for edge in [-1,1]:
 			pit.box(p+Vector3(0,0.48,edge*1.18),Vector3(13.51,0.25,0.18),COPPER)
 			pit.box(p+Vector3(0,0.61,edge*1.17),Vector3(13.51,0.065,0.08),FIRE,Vector3.ZERO,1.34)
+			for k in 8:
+				var clamp_at := p+Vector3((k-3.5)*1.76,0.56,edge*1.25)
+				pit.box(clamp_at,Vector3(0.37,0.321,0.46),IRON)
+				pit.box(clamp_at+Vector3.UP*0.17,Vector3(0.27,0.056,0.33),BRASS)
+				pit.drum(clamp_at+Vector3.UP*0.21,0.081,0.053,BLACK,TOP)
+				pit.box(clamp_at+Vector3(0,0.021,-edge*0.24),Vector3(0.24,0.107,0.03),HONEY,Vector3.ZERO,0.93)
 		for i in 5:
 			stock.append(billet.spawn(self,"HotIngot",Vector3(p.x,-0.597,-0.58),false,2))
 	pit.spawn(self,"Feeders",Vector3.ZERO,false,2)

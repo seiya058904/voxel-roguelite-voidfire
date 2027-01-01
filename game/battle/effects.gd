@@ -5,6 +5,7 @@ const World := preload("world.gd")
 const Combustion := preload("res://art/combustion.gd")
 const Form := Combustion.Form
 const Gun := World.Build.Gun
+const Impact := World.Build.Impact
 const CROWNS := {Gun.ROCKET:Form.LOTUS,Gun.MORTAR:Form.FLUE,Gun.FUSE:Form.SQUIB,
 	Gun.CLUSTER:Form.CLUSTER,Gun.MINE:Form.MINE}
 const Ammunition := preload("res://art/munitions.gd")
@@ -61,6 +62,8 @@ class Particle:
 	var size: Vector3
 	var clr: Color
 	var rotation: float
+	var axis: Vector3
+	var spin: float
 	var life: float
 	var full: float
 	var gravity: float
@@ -76,6 +79,8 @@ class Pulse:
 	var full: float
 	var power: float
 	var rank: int
+	var surface: int
+	var ink: Color
 	var mount: World.Build.Mount
 	var trigger: int
 
@@ -86,6 +91,9 @@ const LIME := Color(0.37,1.0,0.063,0.85)
 var rigs: Dictionary
 var hero := Vector3.ZERO
 var shake := 0.0
+var touch_mode := false
+var cell_scale := 1.0
+var dart_scale := 1.0
 var low := false:
 	set(value):
 		low = value
@@ -108,6 +116,8 @@ var fire := Combustion.new()
 var batch := MultiMesh.new()
 var arrivals := MultiMesh.new()
 var missiles := MultiMesh.new()
+var darts := MultiMesh.new()
+var dart_count := 0
 var shells := MultiMesh.new()
 var cutters := MultiMesh.new()
 var discs := 0
@@ -141,6 +151,7 @@ func _ready() -> void:
 	entry.shader = preload("res://art/arrival.gdshader")
 	_pool(arrivals,_entry_shape(),entry,World.MAX_CROWD)
 	_pool(missiles,Ammunition.missile(),mat,MAX_IN_FLIGHT)
+	_pool(darts,_hostile_tip(),mat,2*World.MAX_CROWD)
 	_pool(shells,Ammunition.slag(),mat,MAX_IN_FLIGHT)
 	_pool(cutters,Ammunition.saw(),mat,MAX_PULSES)
 	_pool(pickups, _battery_mesh(), mat, MAX_CELLS)
@@ -187,11 +198,45 @@ func _entry_shape() -> ArrayMesh:
 	surface.index()
 	return surface.commit()
 
+func _hostile_shell() -> SurfaceTool:
+	# Local +X points in the projected direction of travel. Deep red lacquer,
+	# a black keyline and a forward-facing pearl remain legible against fire.
+	var body := Kit.new()
+	for layer in 3:
+		var k: float = [1.0,0.778,0.412][layer]
+		var paint: Color = [Color(0.046,0.002,0.018,0.0),RED,WHITE][layer]
+		var pin := Vector3(0.064 if layer==2 else 0.0,0,0.042*layer)
+		body.profile(pin,PackedVector2Array([
+			Vector2(-0.308,-0.125)*k,Vector2(-0.212,-0.303)*k,Vector2(0.027,-0.265)*k,
+			Vector2(0.354,0)*k,Vector2(0.027,0.265)*k,Vector2(-0.212,0.303)*k,
+			Vector2(-0.308,0.125)*k]),0.057,paint,Vector3.ZERO,0.006)
+	return body.surface
+
+func _hostile_tip() -> ArrayMesh:
+	# _shot_axes keeps local +Z aligned with the orthographic camera on
+	# every heading. Keep the exact front caps and all visible bevels.
+	var data := _hostile_shell().commit_to_arrays()
+	var normals: PackedVector3Array = data[Mesh.ARRAY_NORMAL]
+	var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = data[Mesh.ARRAY_COLOR]
+	var model := SurfaceTool.new()
+	model.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in points.size():
+		if normals[i].z<=0.0: continue
+		model.set_normal(normals[i])
+		model.set_color(colors[i])
+		model.add_vertex(points[i])
+	model.index()
+	return model.commit()
+
 func _battery_mesh() -> ArrayMesh:
 	var body := Kit.new()
-	body.block(Vector3.ZERO,Vector3(0.395,0.464,0.26),Color(0.005,1.0,0.32,0.61),0.069)
-	body.block(Vector3(0,0.247,0),Vector3(0.207,0.073,0.17),HONEY,0.017)
-	body.block(Vector3(0,0,0.132),Vector3(0.316,0.38,0.028),Color(0.002,0.129,0.066,0.10),0.042)
+	# A dark rim separates the cell from pale ice. Keep the gold terminal
+	# and bolt above the green sleeve in this single instanced mesh.
+	body.block(Vector3(0,0,-0.014),Vector3(0.46,0.526,0.20),INK,0.078)
+	body.block(Vector3.ZERO,Vector3(0.4,0.464,0.26),Color(0.005,1.0,0.39,0.61),0.068)
+	body.block(Vector3(0,0.259,0.068),Vector3(0.222,0.085,0.148),HONEY,0.017)
+	body.block(Vector3(0,0,0.132),Vector3(0.316,0.38,0.028),Color(0.001,0.072,0.065,0.065),0.042)
 	# Two convex faces meet to form a single stepped lightning strike.
 	var glow_gold := Color(1.0,0.89,0.24,0.96)
 	body.profile(Vector3(0,0,0.148),PackedVector2Array([
@@ -215,6 +260,8 @@ func reset() -> void:
 	batch.visible_instance_count = 0
 	arrivals.visible_instance_count = 0
 	missiles.visible_instance_count = 0
+	darts.visible_instance_count = 0
+	dart_count = 0
 	shells.visible_instance_count = 0
 	cutters.visible_instance_count = 0
 	pickups.visible_instance_count = 0
@@ -258,10 +305,9 @@ func latch(g: World.Build.Mount) -> void:
 	q.mount = g
 	q.trigger = g.ignition
 
-func _pulse(key: String, a: Vector3, b: Vector3, life: float, power: float, rank := 0) -> void:
+func _pulse(key: String, a: Vector3, b: Vector3, life: float, power: float, rank := 0) -> Pulse:
 	if pulses.size() >= MAX_PULSES:
-		if key == "impact":
-			return
+		if key == "impact": return null
 		_recycle(pulses.pop_front())
 	var q: Pulse = spare_pulses.pop_back() if not spare_pulses.is_empty() else Pulse.new()
 	q.kind = key
@@ -272,12 +318,16 @@ func _pulse(key: String, a: Vector3, b: Vector3, life: float, power: float, rank
 	q.rank = rank
 	q.life = life
 	q.full = life
+	if key=="impact":
+		q.ink = HONEY
+		q.surface = Impact.BRASS
 	if key=="spin":
 		# Each fixed step continues at the preceding endpoint. Keep every
 		# trail segment but only the leading segment carries the metal disc.
 		disc_heads.erase(a)
 		disc_heads[b] = q
 	pulses.append(q)
+	return q
 
 func _debris(p: Vector3, v: Vector3, size: float, c: Color, duration: float, gravity := 0.0, streak := false, casing := false, vapor := false) -> void:
 	if particles.size() >= (LOW_DEBRIS if low else FULL_DEBRIS):
@@ -287,6 +337,8 @@ func _debris(p: Vector3, v: Vector3, size: float, c: Color, duration: float, gra
 	part.v = v
 	part.clr = c
 	part.rotation = rng.randf_range(-PI,PI)
+	part.axis = Vector3(0.0,0.6,0.8)
+	part.spin = 7.0
 	part.life = duration
 	part.full = duration
 	part.size = Vector3.ONE*size
@@ -324,6 +376,8 @@ func emit(key: String, a: Vector3, b: Vector3, power: float, rank := 0, boss := 
 	if Regents.LIFE.has(key):
 		Regents.emit(self,key,a,b,power)
 		return
+	if key=="phase" and World.Encounter.is_boss(boss):
+		_pulse("unseal",a+Vector3.UP*World.HIT_Y[boss],b,0.284,power)
 	if key in ["arrival","phase"] and Regents.COURT.has(boss):
 		Regents.emit(self,Regents.COURT[boss][0],a,b,0.0 if key=="arrival" else power)
 		return
@@ -364,8 +418,18 @@ func emit(key: String, a: Vector3, b: Vector3, power: float, rank := 0, boss := 
 		"hit","critical":
 			var crit := key == "critical"
 			var force := 0.38 + 0.24 * smoothstep(4.0,33.0,power)
-			_sparks(a,b*0.48,7 if crit else 4,6.8 if crit else 5.7,HONEY)
-			_pulse("impact",a,b,0.233 if crit else 0.101,force*(1.48 if crit else 1.0),int(crit))
+			var surface := World.Build.impact(source)
+			var tint := HONEY
+			if surface==Impact.CINDER:
+				tint = FLAME.lerp(HONEY,0.29)
+			elif surface!=Impact.BRASS:
+				var tone: Color = World.Build.TONES[source]
+				tint = Color(tone.srgb_to_linear(),0.69)
+			_sparks(a,b*0.64,7 if crit else 4,6.8 if crit else 5.7,tint)
+			var hit := _pulse("impact",a,b,0.233 if crit else 0.131,force*(1.48 if crit else 1.0),int(crit))
+			if hit:
+				hit.surface = surface
+				hit.ink = tint
 		"break":
 			var is_boss := World.Encounter.is_elite(int(power))
 			var paint: Color = FRAGMENTS[int(power)]
@@ -853,18 +917,22 @@ func _special(q: Pulse, t: float) -> void:
 func _draw_pulse(q: Pulse) -> void:
 	var t := 1.0-q.life/q.full
 	match q.kind:
+		"unseal":
+			Regents.ward(self,q.a,t)
 		"impact":
 			# Put the spark on the visible hide, not inside the enemy's hull.
 			var at := q.a+face.z*(1.76 if q.a.y>1.4 else 0.588)-q.b*minf(0.59,q.a.y*0.32)
 			var radius := q.power*(1.0-t)*(0.39 if q.a.y>1.4 else (0.92 if q.rank else 0.773))
 			var frame := _shot_axes(q.b)
-			_light(at,frame,Vector2(6.22,4.39)*radius,HONEY,1.0-t,Profile.MUZZLE)
+			var tint := q.ink
+			_light(at,frame,Vector2(5.68,3.89)*radius,tint,1.0-t,Profile.MUZZLE)
+			fire.splinters(at,frame,q.power*(1.37 if q.a.y>1.4 else 1.67),t,q.surface,tint)
 			if q.rank:
 				fire.crack(at,frame,q.power*(0.78 if q.a.y>1.4 else 1.09),t)
 				var slash := (frame.x+frame.y*0.57)*radius
 				_line(at-slash,at+slash,0.096*(1.0-t),WHITE)
 				_line(at-frame.y*radius*0.69,at+frame.y*radius*0.69,0.079*(1.0-t),HONEY)
-			_pool_light(q.a,q.power*4.3,FLAME,0.28*(1.0-t))
+			_pool_light(q.a,q.power*4.3,tint,0.28*(1.0-t))
 		"round","rail","salvo":
 			_discharge(q,t)
 		"burst","slam":
@@ -899,13 +967,13 @@ func _cells(w: World) -> void:
 		var c := w.cells[i]
 		var phase := c.age*6.0
 		var rise := sin(phase)
-		var pos := c.p+Vector3.UP*(0.473+0.095*rise)
+		var pos := c.p+Vector3.UP*(0.473+0.095*rise+0.22*(cell_scale-1.0))
 		# Let the hit flash peak before the pickup unfolds in the same spot.
 		var size := (1.08 if c.amount>1 else 0.965)*(0.40+0.60*smoothstep(0.0,0.13,c.age))
-		var spin := Basis(Vector3.UP,sin(phase*0.48)*0.391)
+		var spin := Basis(Vector3.UP,sin(phase*0.48)*(0.208 if touch_mode else 0.391))
 		var orientation := face*spin*Basis(Vector3.RIGHT,0.312+rise*0.045)
-		pickups.set_instance_transform(i,Transform3D(orientation.scaled_local(Vector3.ONE*size),pos))
-		_light(pos,face,Vector2.ONE*size*1.28,JADE,0.286+rise*0.064,Profile.HALO)
+		pickups.set_instance_transform(i,Transform3D(orientation.scaled_local(Vector3.ONE*(size*cell_scale)),pos))
+		_light(pos,face,Vector2.ONE*size*1.28*lerpf(1.0,cell_scale,0.52),JADE,0.286+rise*0.064,Profile.HALO)
 	pickups.visible_instance_count = limit
 
 func _projectile(o: World.Orb) -> void:
@@ -932,8 +1000,17 @@ func _projectile(o: World.Orb) -> void:
 			var side := d.cross(Vector3.UP)
 			for sign_x in [-1,1]:
 				_line(o.p-d*0.12,o.p-d*0.81+side*sign_x*0.19,0.085,HONEY)
-		_cube(o.p,Vector3.ONE*size,RED,Basis(Vector3.UP,o.time*7))
-		_cube(o.p+face.z*0.182,Vector3.ONE*size*0.53,WHITE)
+		# The combat camera is orthographic. Lift the head along the view ray
+		# so even a wing or a six-gun volley cannot swallow an incoming shot.
+		# Its origin in screen space, shadow and all hit tests stay unchanged.
+		var head := o.p+face.z*8.0
+		if dart_count<darts.instance_count:
+			var scale := dart_scale*(1.16 if o.big else 1.0)
+			darts.set_instance_transform(dart_count,Transform3D(_shot_axes(d).scaled_local(Vector3.ONE*scale),head))
+			dart_count += 1
+		else:
+			_cube(head,Vector3.ONE*size,RED)
+			_cube(head+face.z*0.182,Vector3.ONE*size*0.53,WHITE)
 		_line(o.p-d*0.64,o.p,0.134,RED)
 		_light(o.p,face,Vector2.ONE*1.68,RED,0.81,Profile.HALO)
 		_pool_light(o.p,1.18,RED,0.62)
@@ -962,48 +1039,78 @@ func _particles(w: World, dt: float) -> void:
 				_debris(trail,Vector3.UP*0.72,0.826,Gunfire.SALT,0.33,0.0,false,false,true)
 				if not low:
 					_debris(trail,Vector3.DOWN*0.7,0.094,HONEY,0.19)
+	# Keep integration local and submit one transform per piece. A streak
+	# uses the same endpoints and basis as _line without two script calls per spark.
 	for i in range(particles.size()-1,-1,-1):
 		var p := particles[i]
-		p.life -= dt
-		if p.life <= 0:
+		var remaining := p.life-dt
+		p.life = remaining
+		if remaining <= 0:
 			spare_particles.append(p)
 			particles[i] = particles.back()
 			particles.pop_back()
 			continue
-		p.p += p.v*dt
-		p.v.y -= p.gravity*dt
-		if p.p.y<0.05:
-			p.p.y = 0.05
-			p.v = p.v * Vector3(0.69,-0.39,0.69)
-		var fade := sqrt(p.life/p.full)
+		var v := p.v
+		var at := p.p+v*dt
+		var gravity := p.gravity
+		at.y -= 0.5*gravity*dt*dt
+		v.y -= gravity*dt
+		if at.y<0.05 and dt>0:
+			at.y = 0.05
+			if v.y<0:
+				v *= Vector3(0.69,-0.39,0.69)
+				p.spin *= 0.49
+		p.p = at
+		p.v = v
+		var fade := sqrt(remaining/p.full)
+		var frame: Transform3D
 		if p.streak:
-			_line(p.p-p.v*(0.042*fade),p.p,p.size.x*fade,p.clr)
+			var source := at-v*(0.042*fade)
+			var line := at-source
+			if line.length_squared()<0.00001: continue
+			var span := line.length()
+			var width := p.size.x*fade
+			var turn := Basis(Quaternion(Vector3.BACK,line.normalized()))
+			frame = Transform3D(turn.scaled_local(Vector3(width,width,span)),source.lerp(at,0.5))
 		elif p.vapor:
-			var age := 1.0-p.life/p.full
+			var age := 1.0-remaining/p.full
 			var width := p.size.x*(0.637+0.662*age)
 			var tilt := face*Basis(Vector3.BACK,p.rotation*0.246)
-			brush.stamp(Mark.SLIP,p.p,tilt,width*0.573,width,p.clr,fade*0.814,age,p.rotation)
+			brush.stamp(Mark.SLIP,at,tilt,width*0.573,width,p.clr,fade*0.814,age,p.rotation)
+			continue
 		elif p.casing:
 			p.rotation += dt*14.0
-			var rot := Basis(Vector3.UP,p.rotation)*Basis(Vector3.RIGHT,sin(p.rotation*1.72)*minf(1.0,p.p.y*5))
-			var k := p.size.x*smoothstep(0.0,0.19,p.life)
-			_cube(p.p,Vector3(0.112,0.112,0.251)*k,p.clr,rot)
-			_cube(p.p+rot.z*0.11*k,Vector3(0.137,0.137,0.046)*k,HONEY,rot)
-			_cube(p.p-rot.z*0.129*k,Vector3(0.083,0.083,0.011)*k,INK,rot)
+			var rot := Basis(Vector3.UP,p.rotation)*Basis(Vector3.RIGHT,sin(p.rotation*1.72)*minf(1.0,at.y*5))
+			var k := p.size.x*smoothstep(0.0,0.19,remaining)
+			_cube(at,Vector3(0.112,0.112,0.251)*k,p.clr,rot)
+			_cube(at+rot.z*0.11*k,Vector3(0.137,0.137,0.046)*k,HONEY,rot)
+			_cube(at-rot.z*0.129*k,Vector3(0.083,0.083,0.011)*k,INK,rot)
+			continue
 		else:
-			p.rotation += dt*7
-			_cube(p.p,p.size*fade,p.clr,Basis(Vector3(0.0,0.6,0.8),p.rotation))
+			var angle := p.rotation+dt*p.spin
+			p.rotation = angle
+			frame = Transform3D(Basis(p.axis,angle).scaled_local(p.size*fade),at)
+		if count>=MAX_CUBES: continue
+		batch.set_instance_transform(count,frame)
+		batch.set_instance_color(count,p.clr)
+		count += 1
 
 func draw_frame(w: World, dt: float, marker := Vector3.INF) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		face = camera.global_basis
+		# Increase contrast at overview scale. Keep the physical contact
+		# marker and warnings in world units, independent of display size.
+		var wide := smoothstep(24.0,45.0,camera.size)
+		cell_scale = lerpf(1.15,1.35,smoothstep(17.0,24.6,camera.size))+0.51*wide if touch_mode else 1.0+0.19*wide
+		dart_scale = 1.0+wide*(0.3 if touch_mode else 0.11)
 	hero = w.player if marker==Vector3.INF else marker
 	brush.begin(face,hero)
 	fire.begin(hero)
 	soft.set_shader_parameter(&"hero_focus",hero+Vector3.UP*0.91)
 	clock += dt
 	count = 0
+	dart_count = 0
 	m_count = 0
 	s_count = 0
 	discs = 0
@@ -1035,6 +1142,8 @@ func draw_frame(w: World, dt: float, marker := Vector3.INF) -> void:
 	Device.held(self,w.arsenal.devices)
 	Boost.held(self,w)
 	Link.held(self,w)
+	if w.boss and World.Encounter.is_boss(w.boss.kind) and World.Encounter.damage_cap(w.boss)<=0.0:
+		Regents.ward(self,w.boss.center(),0.0)
 	var entering := 0
 	for e in w.enemies:
 		if e.kind>=World.Encounter.Kind.FOUNDRY:
@@ -1070,6 +1179,7 @@ func draw_frame(w: World, dt: float, marker := Vector3.INF) -> void:
 	brush.end()
 	fire.end()
 	missiles.visible_instance_count = m_count
+	darts.visible_instance_count = dart_count
 	shells.visible_instance_count = s_count
 	cutters.visible_instance_count = discs
 	batch.visible_instance_count = count

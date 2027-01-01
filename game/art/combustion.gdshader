@@ -28,7 +28,42 @@ void vertex() {
 	float ridges = 0.0;
 	float rim = 0.0;
 	opacity = 1.0;
-	if (form>5.5) {
+	if (form>6.5) {
+		// A chip has a flight, a thin folded back and a flash along its ridge.
+		// data.z follows Build.Impact. Change the silhouette with the material.
+		float flight = 1.0-pow(1.0-t,3.0);
+		float size = (0.29+0.22*tier+0.12*wobble)*(1.0-t*t);
+		float width = 0.70;
+		float sweep = 0.33*wobble*t;
+		vec2 axis = arm;
+		if (seed>0.5 && seed<1.5) {
+			width = 1.35; // broad ice facets
+			size *= 1.27;
+		} else if (seed>1.5 && seed<2.5) {
+			width = 0.44;
+			size *= 1.46;
+			sweep += floor(t*3.21)*0.127*wobble;
+		} else if (seed>2.5 && seed<3.5) {
+			width = 0.83;
+			axis.y += 0.51*flight;
+		} else if (seed>3.5 && seed<4.5) {
+			axis.y *= 0.52;
+			size *= 1.17;
+		} else if (seed>4.5) {
+			axis = vec2(arm.y,-arm.x);
+			width = 0.48;
+			size *= 1.54;
+		}
+		vec2 d = roll(sweep)*normalize(axis);
+		mat2 fan = mat2(d,vec2(-d.y,d.x));
+		p.y *= width;
+		p *= size*(0.54+0.46*flight);
+		p.x += 0.119+flight*(0.72+0.41*tier+0.21*wobble);
+		p.xy = fan*p.xy;
+		NORMAL.xy = fan*NORMAL.xy;
+		opacity = 0.994*(1.0-smoothstep(0.39,1.0,t));
+		ridges = VERTEX.z;
+	} else if (form>5.5) {
 		// Each gilt jade piece turns about its own fracture.
 		float throw_out = 1.0-pow(1.0-t,3.0);
 		vec2 d = roll(t*(0.41+0.19*wobble))*arm;
@@ -129,7 +164,11 @@ void fragment() {
 	float lit = 0.5+0.5*dot(NORMAL,vec3(-0.43,0.77,0.47));
 	vec3 ink;
 	float fade = opacity;
-	if (form>5.5) {
+	if (form>6.5) {
+		float crest = smoothstep(0.048,0.105,coal.y);
+		ink = COLOR.rgb*(0.41+1.55*lit+0.35*coal.w);
+		ink += vec3(1.68,1.48,1.2)*crest*(1.0-t);
+	} else if (form>5.5) {
 		ink = COLOR.rgb*(0.73+1.29*lit)+vec3(1.0,0.55,0.135)*0.99*(1.0-smoothstep(0.0,0.219,t));
 	} else if (form>0.5 && form<2.5 && coal.w<2.5) {
 		float crease = smoothstep(0.76,0.97,coal.y)+smoothstep(0.86,1.0,coal.z);

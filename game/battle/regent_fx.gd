@@ -195,6 +195,32 @@ static func draw(f,q,t: float) -> void:
 				f._light(at,f.face,Vector2.ONE*(1.913+t),GILT if hot else CELADON,0.947*u,f.Profile.FLASH)
 				if not hot: _flower(f,at,0.992*u,t,t)
 
+# The shield is closed only while the damage cap is zero. Its two plates
+# peel apart as soon as the next (still resistant) phase takes damage.
+static func ward(f,center: Vector3,t: float) -> void:
+	var face: Basis = f.face
+	var scale := 1.0-smoothstep(0.18,0.96,t)
+	if scale<0.01: return
+	var origin := center+face.z*4.67-face.y*0.74
+	# Keep the pilot and every hostile dart in front of this badge.
+	if (origin-f.hero-Vector3.UP*0.79).slide(face.z).length_squared()<2.25: return
+	var open := 1.0-pow(1.0-t,3)
+	var gleam := GILT.lerp(f.WHITE,0.3+0.17*sin(f.clock*6.4))
+	for sign_x: float in [-1.0,1.0]:
+		var axes := face*Basis(Vector3.BACK,-sign_x*0.87*open)
+		var side := axes.x*sign_x*scale
+		var up := axes.y*scale
+		var pos := origin+face.x*sign_x*1.25*open+face.y*(0.43*open-0.96*t*t)
+		f._cube(pos+side*0.232+up*0.105,Vector3(0.464,0.57,0.103)*scale,f.INK,axes)
+		f._cube(pos+side*0.158-up*0.259,Vector3(0.316,0.169,0.102)*scale,f.INK,axes)
+		f._cube(pos+side*0.077-up*0.397,Vector3(0.154,0.118,0.101)*scale,f.INK,axes)
+		var lip := pos+axes.z*0.094*scale
+		var corner := lip+side*0.474
+		f._line(lip+up*0.472,corner+up*0.346,0.091*scale,gleam)
+		f._line(corner+up*0.376,corner-up*0.181,0.086*scale,f.BRASS)
+		f._line(corner-up*0.141,lip-up*0.527,0.096*scale,GILT)
+		f._line(lip+side*0.232+up*0.091,lip-up*0.136,0.107*scale,gleam)
+
 static func held(f,w,e) -> void:
 	if e.kind==K.HOUND:
 		Eclipse.held(f,w,e)

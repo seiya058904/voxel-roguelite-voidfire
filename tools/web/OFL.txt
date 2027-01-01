@@ -1,4 +1,4 @@
-Noto Sans SC Bold 2.004
+VoidfireSC is a game-specific HarfBuzz subset of Noto Sans SC Bold 2.004.
 © 2014-2021 Adobe (http://www.adobe.com/).
 
 This Font Software is licensed under the SIL Open Font License,

@@ -110,10 +110,11 @@ void orca(inout vec3 p, inout vec3 n, inout float glow, int j, float t,
 		float spread = smoothstep(0.171*edge,0.863+0.131*edge,storm);
 		vec3 root = vec3(0.0,2.937,-1.336);
 		float ring = 0.031*wave+0.094*draw-0.116*spit+0.34*(1.0-spread);
-		hinge(p.xy,n.xy,root.xy,ray*ring);
+		float crack = smoothstep(0.037+0.191*edge,0.72+0.143*edge,fall);
+		hinge(p.xy,n.xy,root.xy,ray*(ring+0.369*crack));
 		hinge(p.yz,n.yz,root.yz,0.095*wave-0.363*draw+0.322*spit-0.611*fold);
 		p = root+(p-root)*max(0.001,spread*1.77375*(1.0-0.266*fold));
-		p += vec3(ray*1.43,(1.0-edge)*4.131,-2.66)*fall;
+		p += scatter(vec3(ray*1.43,2.24-3.21*edge,-2.66),crack,1.473);
 		glow += (1.0+wave)*0.47+0.281*edge;
 	}
 	float roll = 0.047*fluke+0.04*draw-0.127*spit+0.044*hit+0.792*fall;
@@ -175,8 +176,13 @@ void conductor(inout vec3 p, inout vec3 n, inout float glow, int j, float t,
 		float size = max(0.001,clockface*1.061*(1.0-0.327*fold));
 		hinge(p.yz,n.yz,vec2(0.0),-0.235+0.062*sin(2.48*t)-0.479*fold);
 		p = p*size+vec3(0.0,2.36+1.896*size+0.114*rest+0.624*draw,-1.96*size);
-		p.y += 4.19*fall;
-		p.z -= 2.42*fall;
+		float release = smoothstep(0.095,0.89,fall);
+		p += scatter(vec3(0.0,2.17,-2.42),release,1.62);
+		if (j>=813) {
+			float side = j==813 || j==815 ? 1.0 : -1.0;
+			float breakaway = smoothstep(0.163+0.072*side,0.781,fall);
+			p += scatter(vec3(3.9*side,-4.95,0.824),breakaway,0.718);
+		}
 		glow += 0.317*rest+0.682*snap;
 	} else {
 		if (j==781) {
@@ -211,7 +217,7 @@ void conductor(inout vec3 p, inout vec3 n, inout float glow, int j, float t,
 					p = (p-fist)*max(0.001,scale)+fist;
 					float wind = -wave*0.713-0.176*warning+0.169*beat+0.554*snap;
 					hinge(p.xy,n.xy,fist.xy,s*wind);
-					p += vec3(s*4.762,2.957,0.877)*fall;
+					p += scatter(vec3(s*4.762,-1.3,0.877),smoothstep(0.0,0.784,fall),2.04);
 					glow = 0.858+0.554*max(0.0,beat)+0.718*draw;
 				}
 				hinge(p.xz,n.xz,fist.xz,-point*0.712);

@@ -5,6 +5,7 @@ instance uniform bool slam = false;
 instance uniform vec4 status = vec4(0.0);
 instance uniform float fold = 0.0;
 instance uniform float drive = 0.0;
+instance uniform float corner = 0.0;
 varying float charge_light;
 varying float occlusion;
 varying float flash;
@@ -21,4 +22,10 @@ void hinge(inout vec2 v, inout vec2 n, vec2 pivot, float angle) {
 	mat2 spin = turn(angle);
 	v = spin*(v-pivot)+pivot;
 	n = spin*n;
+}
+
+// Delay detachment per rigid piece, then let its arc fall back towards the
+// ground. Sharing the same timing within a joint keeps its facets watertight.
+vec3 scatter(vec3 travel, float u, float height) {
+	return travel*u + vec3(0.0,4.0*height*u*(1.0-u),0.0);
 }

@@ -351,16 +351,19 @@ void vertex() {
 				float index = mod(float(joint-150),6.0);
 				float lag = 0.093*sin(4.4*t-0.51*index)-0.052*index*eclipse;
 				vec2 root = vec2(side*(2.542-0.171*index),2.709-0.114*index);
-				mat2 fan = turn(side*(lag+0.42*entry+0.18*prep-shed*(0.23+index*0.29)));
+				float peel = smoothstep(0.038*index,0.65+0.039*index,status.w);
+				mat2 fan = turn(side*(lag+0.42*entry+0.18*prep-peel*(0.23+index*0.29)));
 				p.xy = fan*(p.xy-root)+root;
 				n.xy = fan*n.xy;
-				p += vec3(side*(3.71+0.41*index),2.94-0.85*index,-0.69*index)*shed;
+				p += scatter(vec3(side*(3.71+0.41*index),1.22-0.85*index,-0.69*index),peel,1.5-0.12*index);
 				glow = 0.92+0.31*eclipse+0.43*max(0.0,sin(t*5.1-0.76*index));
 			} else if (lantern) {
 				vec2 hook = vec2(side*2.622,2.739);
 				mat2 swing = turn(side*(0.21*sin(t*5.4)-0.81*sweep));
 				p.xy = swing*(p.xy-hook)+hook;
 				n.xy = swing*n.xy;
+				float drop = smoothstep(0.184+side*0.052,0.878,status.w);
+				p += scatter(vec3(1.57*side,-3.62,1.356),drop,0.461);
 			}
 			mat2 wings = turn(side*sweep);
 			p.xy = wings*(p.xy-pivot)+pivot;
@@ -385,7 +388,7 @@ void vertex() {
 			float side = joint==139 ? -1.0 : 1.0;
 			p -= vec3(0.0,2.981,-0.975);
 			float arc = (0.18*sin(1.49*t)+0.31*prep)*(1.0-split)+0.059*side*split*beat;
-			mat2 halo = turn(arc+0.46*entry+side*shed*0.4);
+			mat2 halo = turn(arc+0.46*entry+side*shed*0.94);
 			float growth = (1.0+0.05*prep+0.12*surge+0.096*eclipse)*(1.0-0.32*fold);
 			if (joint==141) {
 				growth *= max(0.002,eclipse*(1.0-shed));
@@ -408,15 +411,20 @@ void vertex() {
 #endif
 	// Keep the feet planted even on a hard hit.
 	float compression = hit * 0.105 + 0.117 * reaction.z;
+	// A loaded mechanism uncoils, checks its travel and settles onto its feet.
+	compression += (rebound-0.54*kick)*(giant ? 0.029 : 0.043);
 	p.y *= 1.0 - compression;
 	p.x *= 1.0 + compression * 0.72;
+	n.y /= 1.0 - compression;
+	n.x /= 1.0 + compression * 0.72;
 	vec2 lean = reaction.xy * 0.252;
+	lean.x += corner;
 	lean.y -= 0.068 * hit * (1.0 - min(1.0,dot(reaction.xy,reaction.xy)));
 	p.xz += lean * max(0.0, p.y);
 	n.y -= dot(n.xz,lean);
 	VERTEX = p;
-	NORMAL = n;
-	occlusion = mix(0.68, 1.0, smoothstep(0.0, giant ? 1.43 : 0.44, p.y));
+	NORMAL = normalize(n);
+	occlusion = mix(0.68, 1.044, smoothstep(0.0, giant ? 2.27 : 0.876, p.y));
 	charge_light = glow*(1.0 + 1.24 * prep + 0.84 * kick + 0.18 * status.x);
 }
 

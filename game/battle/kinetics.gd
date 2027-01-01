@@ -93,7 +93,7 @@ func step(w,dt: float) -> void:
 		match g.kind:
 			Gun.TWIN:
 				var target = s.victim
-				if target.hp<=0 or not w.arsenal._in_range(w,g.pos,g.kind,target.p):
+				if w.arsenal.lock_lost(w,target) or not w.arsenal._in_range(w,g.pos,g.kind,target.p):
 					target = w.arsenal._target(w,g.pos,g.kind,g.cover)
 				if target:
 					s.victim = target

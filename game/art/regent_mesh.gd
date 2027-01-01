@@ -130,6 +130,11 @@ func _dragon_head() -> void:
 		wheel(Vector3(s*1.169,3.586,1.347),0.416,0.526,COPPER)
 		wheel(Vector3(s*1.195,3.588,1.649),0.342,0.174,COAL)
 		wheel(Vector3(s*1.195,3.588,1.768),0.216,0.104,GOLD)
+		var cam := Vector3(s*1.195,3.588,1.83)
+		_stud(cam,0.138,0.076,FURNACE,Vector3.ZERO,6)
+		tile(cam+Vector3.BACK*0.045,Vector3(0.178,0.062,0.052),SUN,Vector3(0,0,s*0.484))
+		for i in 3:
+			tile(Vector3(s*(0.626+i*0.171),4.27+i*0.055,1.813),Vector3(0.069,0.213,0.081),BRASS,ang)
 		_antler(s)
 		_mane(s)
 		_whisker(s)
@@ -193,8 +198,16 @@ func _hammer(s: int) -> void:
 		_inlay(center+Vector3.RIGHT*dir*0.939,Basis(Vector3.UP,PI*0.5*dir),1.727,FURNACE)
 	wheel(center+Vector3.UP*0.947,0.43,0.224,COPPER,TOP)
 	wheel(center+Vector3.UP*1.041,0.269,0.132,BEAK,TOP)
+	collar(center+Vector3.UP*1.028,0.471,0.331,0.179,COAL,TOP,6)
+	collar(center+Vector3.UP*1.121,0.487,0.323,0.079,GILT,TOP,6)
+	_stud(center+Vector3.UP*1.12,0.172,0.071,FURNACE,TOP,6)
 	wheel(center-Vector3.UP*0.944,0.372,0.242,BRASS,TOP)
 	block(center+Vector3.BACK*0.926,Vector3(1.231,1.118,0.161),BLACK,0.145)
+	for side in [-1,1]:
+		var lintel := center+Vector3(0,side*0.536,1.021)
+		tile(lintel,Vector3(1.144,0.128,0.096),COPPER)
+		for x in [-1,1]:
+			_stud(lintel+Vector3(x*0.491,0,0.047),0.074,0.069,GILT,Vector3.ZERO,6)
 	_joint(j,1.51)
 	for i in [-1,0,1]:
 		block(center+Vector3(i*0.302,0,1.014),Vector3(0.191,0.759,0.111),EMBER,0.036)
@@ -369,6 +382,10 @@ func _eye_feather(index: int) -> void:
 		_strand(rib-axis.y*h*0.271,top,rib+axis.y*h*0.313,0.061,GILT)
 		_leaf(rib+axis.x*s*0.423-axis.y*0.167,axis*Basis(Vector3.BACK,-s*0.449),
 			0.096,1.042,0.037,SEA)
+		for k in 3:
+			var barb := rib+axis*Vector3(s*(0.119+0.048*k),-0.598+0.237*k,0.033)
+			tile(barb,Vector3(0.296+0.061*k,0.061,0.049),GILT if k==0 else DEEP,
+				(axis*Basis(Vector3.BACK,s*0.516)).get_euler())
 	var spot := center+axis.z*0.344+axis.y*h*0.195
 	_leaf(spot,axis,0.989,1.591,0.154,BEAK)
 	_leaf(spot+axis.z*0.061,axis,0.873,1.432,0.124,DEEP)
@@ -377,6 +394,9 @@ func _eye_feather(index: int) -> void:
 	_leaf(spot+axis.z*0.189,axis,0.489,0.857,0.091,JADE)
 	_joint(j,2.026)
 	_leaf(spot+axis.z*0.24-axis.y*0.013,axis,0.279,0.497,0.056,GLAZE)
+	_joint(j)
+	_leaf(spot+axis.z*0.276-axis.y*0.016,axis,0.158,0.376,0.063,DEEP)
+	_stud(spot+axis*Vector3(-0.054,0.092,0.315),0.059,0.053,IVORY,axis.get_euler(),6)
 
 func _wing(s: int) -> void:
 	var j := 690 if s>0 else 697

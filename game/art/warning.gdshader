@@ -63,16 +63,27 @@ void fragment() {
 	float alpha = 0.0;
 	float heat = smoothstep(0.64,1.0,charge);
 	float lead = 0.0;
+	float notch = 0.0;
 	// Disk / support pulse, shot direction, beam corridor, charge lane.
 	if (form == 1 || form == 3 || form == 5) {
-		float arc = abs(fract(atan(p.y,p.x)*1.90986)-0.5);
+		float angle = atan(p.y,p.x+0.00001) * 0.159155;
+		float arc = abs(fract(angle*12.0)-0.5);
 		float tick = step(0.43,arc)*smoothstep(0.74,0.78,d);
 		float clock = 1.0-smoothstep(0.008,0.019+aa,abs(d-charge));
 		ring = max(outstroke,max(clock,tick));
-		float angle = atan(p.y,p.x) * 0.159155;
 		lead = step(fract(angle+0.25),charge) * outstroke;
 		stripe = step(0.70,fract((p.x+p.y)*5.0));
 		alpha = 0.14 + 0.14*charge + 0.07*stripe;
+		// Four notches draw inward on the final beat. Keep the full closed
+		// perimeter intact and keep the safe centre of an annulus untouched.
+		if (form!=3) {
+			float lane = form==5 ? (d-aperture)/max(0.001,1.0-aperture) : d;
+			float travel = 0.78-heat*0.29;
+			float tooth = abs(fract((angle+0.125)*4.0)-0.5);
+			float head = abs(lane-travel-1.31*tooth);
+			notch = (1.0-smoothstep(0.023,0.053+aa,head))*(1.0-smoothstep(0.066,0.094,tooth));
+			notch *= smoothstep(0.31,0.66,charge);
+		}
 		if (form == 5) {
 			// The transparent hole is a genuine safe region. Both borders
 			// have the same dark keyline, including at full charge.
@@ -99,6 +110,8 @@ void fragment() {
 		ring = fade*(1.0-smoothstep(0.11,0.29+aa,d)) * (0.39+0.57*heat);
 		alpha = max(lead*0.87,fade*(1.0-d) * (0.35+0.28*charge+0.58*pulse));
 		keyline = fade*smoothstep(0.48,0.81,d)*(1.0-lead)*0.51;
+		// Taper the heading into a bright barb matching the live projectile.
+		notch = fade*pulse*(0.61+0.39*heat)*(1.0-smoothstep(0.39,0.87,d));
 	} else if (form == 8) {
 		float ties = step(0.778,fract(route*repeats*1.18));
 		float arrow = abs(fract(route*repeats*0.467+0.253*d-charge*1.914)-0.5);
@@ -150,7 +163,8 @@ void fragment() {
 	vec3 tint = form == 3 ? vec3(0.51,0.14,0.97) : vec3(1.0,0.006,0.044);
 	keyline *= 1.0-max(ring,lead);
 	ALBEDO = mix(tint,vec3(1.0,0.61,0.19),max(ring*heat*0.73,lead*0.64));
+	ALBEDO = mix(ALBEDO,vec3(1.0,0.88,0.53),notch);
 	ALBEDO = mix(ALBEDO,vec3(0.095,0.003,0.022),keyline);
 	EMISSION = (tint*(0.43+0.23*heat+ring*1.06+stripe*0.26)+vec3(0.93,0.39,0.09)*lead)*(1.0-keyline);
-	ALPHA = min(1.0,max(max(alpha,ring*0.94),keyline*0.92));
+	ALPHA = min(1.0,max(max(alpha,ring*0.94),max(keyline*0.92,notch)));
 }

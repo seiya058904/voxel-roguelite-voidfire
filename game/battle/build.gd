@@ -10,7 +10,7 @@ enum Gun { WHEEL = 0, RAIL = 1, ROCKET = 2, FAN = 3, LASER = 4, ARC = 5, FROST =
 # Name, action, cost, damage per primary hit, cooldown, persistent stats key, icon.
 const WEAPONS := {
 	Gun.WHEEL: ["焰轮机炮", "连射动能弹，命中会推开小怪", 23, 4.0, 0.120, &"wheel", "gun0"],
-	Gun.RAIL: ["翠玉贯轨", "蓄能后贯穿整条射线上的敌人", 25, 28.0, 0.83, &"rail", "gun1"],
+	Gun.RAIL: ["翠玉贯轨", "蓄能后开火，贯穿沿线敌人", 25, 28.0, 0.83, &"rail", "gun1"],
 	Gun.ROCKET: ["爆竹飞弹", "追踪远处目标，炸开一片敌群", 27, 26.0, 1.18, &"rocket", "gun2"],
 	Gun.FAN: ["金翎铳", "扇形齐射，击退扇面内所有敌人", 23, 16.5, 0.54, &"fan", "gun3"],
 	Gun.LASER: ["曙光束", "持续照射同一目标，最高增伤 80%", 26, 3.0, 0.10, &"laser", "gun4"],
@@ -60,6 +60,9 @@ const TONES := {
 	Gun.LAMP: Color("cbfc34"), Gun.LOOM: Color("ff6adf"),
 }
 const EXPLOSIVES := [Gun.ROCKET, Gun.MORTAR, Gun.FUSE, Gun.CLUSTER, Gun.MINE]
+# The same impact family drives the shape of the chips and their sound.
+# These are presentation categories only. Damage is still credited per gun.
+enum Impact { BRASS, ICE, STORM, CINDER, GLASS, EDGE }
 const Upgrades := preload("upgrades.gd")
 const Chip := Upgrades.Id
 const MODS := Upgrades.MODS
@@ -83,6 +86,14 @@ const PARTNERS := {
 	Chip.KEEP: [Gun.FORT, Gun.MINE],
 	Chip.NEEDLE: [Gun.LOOM, Gun.HOOK, Gun.SHEAR],
 }
+# Dedicated links keep their own list. Previews also show the four general
+# upgrades that need one of these weapon families before they can work.
+static var MATCHES := PARTNERS.merged({
+	Chip.FUSION: EXPLOSIVES,
+	Chip.REIGNITE: EXPLOSIVES,
+	Chip.SHATTER: PARTNERS[Chip.SNOW],
+	Chip.WING: [Gun.ARC, Gun.THUNDER],
+})
 const MOD_INCREMENT := 6
 const BASE_SPEED := 7.8
 const CLOSE_RANGE := 4.5
@@ -187,6 +198,15 @@ func _init(value: int, start: int = 0) -> void:
 	rng.seed = value
 	modules.resize(MODS.size())
 	guns.append(Mount.new(start))
+
+static func impact(kind: int) -> Impact:
+	match kind:
+		Gun.FROST,Gun.SPIRE: return Impact.ICE
+		Gun.ARC,Gun.THUNDER,Gun.BANK,Gun.LAMP: return Impact.STORM
+		Gun.ROCKET,Gun.MORTAR,Gun.FUSE,Gun.CLUSTER,Gun.MINE,Gun.DRAGON,Gun.SOLAR,Gun.DAWN: return Impact.CINDER
+		Gun.RAIL,Gun.LASER,Gun.PRISM,Gun.GRAVITY,Gun.DEW,Gun.AEGIS,Gun.GATE,Gun.CLOCK: return Impact.GLASS
+		Gun.BLADE,Gun.SHEAR,Gun.HOOK,Gun.BOW,Gun.KITE,Gun.LOOM: return Impact.EDGE
+	return Impact.BRASS
 
 static func action_note(kind: int, rank: int) -> String:
 	match kind:
@@ -357,23 +377,23 @@ func has_weapon(kind: int, min_rank := 0) -> bool:
 	return false
 
 static func fits(mod: int,kind: int,rank: int) -> bool:
-	if mod==Chip.SNOW and kind==Gun.HOOK and rank==MAX_RANK:
+	if mod in [Chip.SNOW,Chip.SHATTER] and kind==Gun.HOOK and rank==MAX_RANK:
 		return true
-	return PARTNERS.has(mod) and kind in PARTNERS[mod]
+	return MATCHES.has(mod) and kind in MATCHES[mod]
 
 static func partner_names(mod: int) -> String:
-	if not PARTNERS.has(mod):
+	if not MATCHES.has(mod):
 		return ""
 	var list := PackedStringArray()
-	for kind in PARTNERS[mod]:
+	for kind in MATCHES[mod]:
 		list.append(WEAPONS[kind][0])
-	if mod==Chip.SNOW:
+	if mod in [Chip.SNOW,Chip.SHATTER]:
 		list.append("三阶回潮锚")
 		list.append("霜狮面")
 	return "适配  "+" · ".join(list)
 
 func partner(mod: int,except_slot := -1) -> int:
-	if PARTNERS.has(mod):
+	if MATCHES.has(mod):
 		for i in guns.size():
 			var g := guns[i]
 			if i!=except_slot and fits(mod,g.kind,g.rank):
@@ -383,7 +403,7 @@ func partner(mod: int,except_slot := -1) -> int:
 func severed_by_sale(slot: int) -> String:
 	var lost := PackedStringArray()
 	for id in modules.size():
-		if modules[id] and _weapon_requirement(id).is_empty() and not _weapon_requirement(id,slot).is_empty():
+		if modules[id] and weapon_requirement(id).is_empty() and not weapon_requirement(id,slot).is_empty():
 			lost.append(MODS[id][0])
 	return "、".join(lost)
 
@@ -397,10 +417,10 @@ func requirement(mod: int) -> String:
 		return "终战后不再进店"
 	if mod==Chip.ABACUS and last_supply:
 		return "终战收益无法消费"
-	return _weapon_requirement(mod)
+	return weapon_requirement(mod)
 
 # Sale previews and acquisition must agree even for already capped upgrades.
-func _weapon_requirement(mod: int,except_slot := -1) -> String:
+func weapon_requirement(mod: int,except_slot := -1) -> String:
 	if mod==Chip.THREAD:
 		var first := -1
 		for i in guns.size():
@@ -409,13 +429,11 @@ func _weapon_requirement(mod: int,except_slot := -1) -> String:
 			first = guns[i].kind
 		return "需装备两种不同武器"
 	if mod in [Chip.FUSION,Chip.REIGNITE]:
-		return "" if partner(Chip.COALS,except_slot)>=0 else "需装备爆破武器"
+		return "" if partner(mod,except_slot)>=0 else "需装备爆破武器"
 	if mod==Chip.SHATTER:
-		return "" if modules[Chip.LION] or partner(Chip.SNOW,except_slot)>=0 else "需装备冰冻武器"
+		return "" if modules[Chip.LION] or partner(mod,except_slot)>=0 else "需装备冰冻武器"
 	if mod==Chip.WING:
-		for i in guns.size():
-			if i!=except_slot and guns[i].kind in [Gun.ARC,Gun.THUNDER]: return ""
-		return "需装备雷电武器"
+		return "" if partner(mod,except_slot)>=0 else "需装备雷电武器"
 	if PARTNERS.has(mod) and partner(mod,except_slot)<0:
 		if mod==Chip.SNOW and modules[Chip.LION]: return ""
 		return "需装备适配武器"

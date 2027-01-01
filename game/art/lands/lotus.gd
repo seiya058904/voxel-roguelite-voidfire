@@ -13,6 +13,7 @@ const GREEN := Color("237561")
 var flower_prototype: Node3D
 @export var mushrooms: Array[Node3D] = []
 @export var drifters: Array[MultiMeshInstance3D] = []
+@export var wheels: Array[Node3D] = []
 @export_storage var fins: Array[Transform3D] = []
 @export_storage var falls := ShaderMaterial.new()
 @export_storage var caps := ShaderMaterial.new()
@@ -25,6 +26,7 @@ func _schedule() -> void:
 	for s in [-1,1]:
 		assembly.append(_terrace.bind(s))
 		assembly.append(_grove.bind(s))
+		assembly.append(_mill.bind(s))
 	assembly.append(_fungus.bind(Vector3(0,0.23,-half.y-5.6),2.26))
 
 func _grove(s: int) -> void:
@@ -42,6 +44,38 @@ func _grove(s: int) -> void:
 			_fungus(p,1.38)
 		else:
 			_lotus(p,1.33)
+
+func _mill(s: int) -> void:
+	# The wheel is carried by two bearings. The channel ends just outside the
+	# scoop radius. Neither its shadow nor the falling water marks a hazard.
+	var center := Vector3(17.28*s,1.81,-half.y-1.92)
+	var oak := Color("66382e")
+	var reed := Color("c99052")
+	var frame := Parts.new()
+	for side in [-1,1]:
+		frame.bar(Vector3(side*1.24,-2.04,0.57),Vector3(0,0,0.57),0.17,0.21,oak)
+		frame.bar(Vector3(side*1.24,-2.04,-0.57),Vector3(0,0,-0.57),0.17,0.21,oak)
+		frame.box(Vector3(side*0.49,2.18,-0.82),Vector3(0.14,0.33,2.29),reed)
+	frame.box(Vector3(0,2.07,-0.85),Vector3(0.97,0.131,2.18),oak)
+	frame.box(Vector3(0,2.16,-0.87),Vector3(0.86,0.067,2.22),MINT,Vector3.ZERO,0.39)
+	frame.drum(Vector3.ZERO,0.21,1.57,BRASS)
+	frame.spawn(self,"BambooSluice",center)
+	var rotor := Parts.new()
+	for s_z in [-1,1]:
+		rotor.ring(Vector3(0,0,s_z*0.362),1.47,0.137,0.162,reed,24)
+		rotor.ring(Vector3(0,0,s_z*0.439),1.46,0.024,0.051,BRASS,24)
+	rotor.drum(Vector3.ZERO,0.34,0.98,oak)
+	rotor.drum(Vector3(0,0,0.53),0.29,0.14,BRASS)
+	for i in 12:
+		var a := i*TAU/12
+		var axis := Vector3(-sin(a),cos(a),0)
+		var rot := Vector3(0,0,a)
+		rotor.box(axis*0.85,Vector3(0.123,1.37,0.27),reed,rot)
+		rotor.box(axis*1.63,Vector3(0.32,0.33,0.82),oak,rot)
+		rotor.box(axis*1.79,Vector3(0.347,0.046,0.83),JADE,rot)
+		rotor.drum(axis*1.49+Vector3.BACK*0.468,0.064,0.073,BRASS)
+	wheels.append(rotor.spawn(self,"Waterwheel",center,false))
+	_cascade(center+Vector3(0.56*s,1.83,0.49),0.63)
 
 func _ridges() -> void:
 	var cliffs := Parts.new()
@@ -268,6 +302,8 @@ func _stream() -> void:
 		drifters.append(batch)
 
 func _motion(t: float) -> void:
+	for i in wheels.size():
+		wheels[i].rotation.z = (1 if i==0 else -1)*(t*0.43+0.024*sin(t*2.6))
 	falls.set_shader_parameter(&"clock",t)
 	caps.set_shader_parameter(&"clock",t)
 	for i in blooms.size():

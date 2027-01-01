@@ -14,6 +14,7 @@ const SIGNAL := Color("f84836")
 @export var ships: Array[Node3D] = []
 @export var sails: Array[Node3D] = []
 @export var lamp_heat: Array[OmniLight3D] = []
+@export var lenses: Array[Node3D] = []
 
 func _schedule() -> void:
 	assembly.append(_summit)
@@ -22,6 +23,34 @@ func _schedule() -> void:
 	for side in [-1,1]:
 		assembly.append(_ice.bind(side))
 		assembly.append(_ship.bind(side))
+		assembly.append(_lighthouse.bind(side))
+
+func _lighthouse(side: int) -> void:
+	var foot := Vector3(19.73*side,0.11,-half.y-1.92)
+	var pier := Parts.new()
+	for i in 5:
+		pier.drum(Vector3.UP*(i*0.31),1.12-i*0.086,0.333,CLOUD if i%2 else BLUE,TOP)
+	for h in [1.37,1.56,3.03]:
+		pier.drum(Vector3.UP*h,0.92,0.154,BRASS if h<3.0 else IRON,TOP)
+	for i in 8:
+		var angle := TAU*i/8
+		var column := Vector3(0.762*sin(angle),2.29,0.762*cos(angle))
+		pier.box(column,Vector3(0.09,1.43,0.098),IRON,Vector3(0,angle,0))
+		for dy in [-0.58,0.58]:
+			pier.box(column+Vector3.UP*dy,Vector3(0.158,0.14,0.143),BRASS,Vector3(0,angle,0))
+	for i in 4:
+		pier.drum(Vector3.UP*(3.19+0.141*i),1.02-i*0.21,0.161,SNOW if i!=1 else CERAMIC,TOP)
+	pier.drum(Vector3.UP*3.87,0.099,0.53,COPPER,TOP)
+	pier.gem(Vector3.UP*4.16,Vector3(0.27,0.29,0.27),HEAT,TOP,1.3)
+	pier.spawn(self,"Breakwater",foot)
+	var lens := Parts.new()
+	for i in range(-3,4):
+		lens.drum(Vector3.UP*0.139*i,0.512-0.018*i*i,0.114,HONEY if i%2 else HEAT,TOP,1.34)
+	for s in [-1,1]:
+		lens.drum(Vector3(0,0,0.47*s),0.41,0.154,COPPER)
+		lens.drum(Vector3(0,0,0.564*s),0.339,0.068,HONEY,Vector3.ZERO,1.85)
+		lens.drum(Vector3(0,0,0.612*s),0.218,0.071,WHITE,Vector3.ZERO,1.63)
+	lenses.append(lens.spawn(self,"Fresnel",foot+Vector3.UP*2.29,false))
 
 func _summit() -> void:
 	# Stagger ridges to leave a low pass facing the polar dawn.
@@ -194,6 +223,8 @@ func _ship(s: int) -> void:
 		sails.append(sail.spawn(ship,"Sail",mast))
 
 func _motion(t: float) -> void:
+	for i in lenses.size():
+		lenses[i].rotation.y = 0.81*t+1.54*i
 	for i in dials.size():
 		var phase := t*(0.32-0.072*i)
 		dials[i].rotation.z = signf(1.21-i*1.91)*(floorf(phase)+smoothstep(0.65,1.0,fposmod(phase,1.0)))*TAU/(12+i*6)

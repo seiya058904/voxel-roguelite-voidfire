@@ -3,7 +3,7 @@
 param(
     [Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label,
     [ValidateRange(2,50)][int]$Rounds=16,
-    [string]$Binary='build/2.1.1/Voidfire.exe'
+    [string]$Binary='build/3.0.0/Voidfire.exe'
 )
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path

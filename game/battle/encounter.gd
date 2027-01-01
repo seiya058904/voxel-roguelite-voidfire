@@ -1,6 +1,7 @@
 extends RefCounted
 ## Immutable, ground-space attack geometry is shared by the renderer, escape
 ## advice and hit tests. Moving attacks advance along this locked geometry.
+const World := preload("world.gd")
 const Arc := preload("orbit_path.gd")
 const Regents := preload("regents.gd")
 const Wardens := preload("wardens.gd")
@@ -612,7 +613,7 @@ static func _strike(w,e) -> void:
 	_finish(w,e)
 
 
-static func _dash(w,e,dt: float) -> void:
+static func _dash(w: World,e: World.Enemy,dt: float) -> void:
 	if e.attack==Art.FREIGHT:
 		if Wardens.convoy(w,e,dt): _finish(w,e)
 		return
@@ -631,7 +632,7 @@ static func _dash(w,e,dt: float) -> void:
 		_finish(w,e)
 
 
-static func _movement(w,e,dist: float) -> Vector3:
+static func _movement(w: World,e: World.Enemy,dist: float) -> Vector3:
 	var dir: Vector3 = e.dir
 	var speed: float = SPEED[e.kind]*(1.0+minf(0.39,0.028*w.wave))
 	if e.haste>0.0: speed *= 1.35
@@ -671,7 +672,10 @@ static func _movement(w,e,dist: float) -> Vector3:
 	return dir*speed
 
 
-static func _walk(w,e,dt: float) -> void:
+const NO_WINDUP := [0,4,Kind.SKEWER,Kind.ROLL,Kind.FERRET]
+const CONTACT := [0,1,3,4,6,7,8,9,10,11,12,Kind.SKEWER,Kind.ROLL,Kind.SCARAB,Kind.FERRET]
+
+static func _walk(w: World,e: World.Enemy,dt: float) -> void:
 	if e.kind>=Kind.TOP:
 		District.steer(w,e,dt)
 	else:
@@ -682,7 +686,7 @@ static func _walk(w,e,dt: float) -> void:
 		delta *= 0.54
 	e.p = (e.p+(delta+e.impulse)*dt).clamp(-w.LIMIT,w.LIMIT)
 	e.impulse = e.impulse.move_toward(Vector3.ZERO,14.0*dt)
-	if e.cd<=0 and e.kind not in [0,4,Kind.SKEWER,Kind.ROLL,Kind.FERRET]:
+	if e.cd<=0 and e.kind not in NO_WINDUP:
 		var attack := _pattern(w,e)
 		if attack != Art.IDLE:
 			_windup(w,e,attack)
@@ -690,12 +694,12 @@ static func _walk(w,e,dt: float) -> void:
 	var reach: float = RADIUS[e.kind]+w.PLAYER_R
 	# Passing under the crow while its wings fold is a viable escape.
 	# Every source of damage from this boss must have a committed tell.
-	if (e.kind in [0,1,3,4,6,7,8,9,10,11,12,Kind.SKEWER,Kind.ROLL,Kind.SCARAB,Kind.FERRET]
+	if (e.kind in CONTACT
 			and (e.kind!=Kind.ROLL or e.age>=0.28) and e.p.distance_squared_to(w.player) < reach*reach):
 		w._hurt(2 if is_elite(e.kind) else 1,e.p,e.kind)
 
 
-static func ai(w,e,dt: float) -> void:
+static func ai(w: World,e: World.Enemy,dt: float) -> void:
 	e.age += dt
 	e.haste = maxf(0,e.haste-dt)
 	if e.kind==Kind.FERRET: Coast.unfurl(w,e,dt)

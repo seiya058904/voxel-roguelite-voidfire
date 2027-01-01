@@ -18,6 +18,9 @@ func test() -> void:
 		push_error("Supply the exported game with --main-pack")
 		quit(1)
 		return
+	var font := load("res://web/VoidfireSC.otf") as FontFile
+	verify(font!=null and font.has_char("虚".unicode_at(0)) and not font.allow_system_fallback,"Embedded Chinese glyphs")
+	verify(not ResourceLoader.exists("res://web/NotoSansSC-Bold.otf"),"Full development font in package")
 	for id in Stage.Build.WEAPONS:
 		var path := "res://baked/gun%d.scn"%id
 		var gun := Stage.Weapon.new(id)
@@ -37,6 +40,14 @@ func test() -> void:
 			var tex := Bakery.portrait(group,id)
 			verify(tex.get_size()==[Vector2(768,512),Vector2(256,256),Vector2(512,512)][group],"icon %d/%d"%[group,id])
 			icons += 1
+	var moon: Stage.Market.Moon = load("res://baked/land0.scn").instantiate()
+	verify(moon.lamps.size()==30 and moon.berths.fans.size()==8,"Moon lanterns and rotors")
+	verify(moon.gates.dials.size()==2 and moon.quay.train.size()>0 and moon.gates.moon!=null,"Moon rig")
+	verify(moon.get_node("PositionLights").material_override == moon.lights,"Moon shared lamps")
+	var initial := moon.lamps[0].rotation.z
+	moon.advance(1.23)
+	verify(moon.lamps[0].rotation.z!=initial and moon.quay.track.size()==2,"Moon animation")
+	moon.free()
 	var batches := 0
 	var instances := 0
 	for id in range(1,Stage.Market.LANDS.size()):
@@ -59,6 +70,6 @@ func test() -> void:
 			land.display(near)
 			land.advance(1.23)
 		land.free()
-	print("PACK resources=",Stage.Build.WEAPONS.size()+Stage.World.Encounter.NAMES.size()+Stage.Market.LANDS.size()-1,
+	print("PACK resources=",Stage.Build.WEAPONS.size()+Stage.World.Encounter.NAMES.size()+Stage.Market.LANDS.size(),
 		" icons=",icons," batches=",batches," instances=",instances," failed=",failed)
 	quit(int(failed))

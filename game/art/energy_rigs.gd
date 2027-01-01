@@ -82,6 +82,9 @@ static func _dragon(f: K,jaw: K,whisker: K,led: K) -> void:
 		band(f,eye+Vector3(s*0.029,0.074,-0.218),eye+Vector3(s*0.057,0.131,-0.043),0.132,0.103,GOLD)
 		band(f,eye+Vector3(0.053*s,0.131,-0.043),eye+Vector3(0.044*s,0.033,0.137),0.11,0.089,GOLD)
 		f.block(Vector3(0.139*s,0.298,0.741),Vector3(0.084,0.081,0.109),INK,0.026)
+		f.tile(Vector3(0.139*s,0.339,0.741),Vector3(0.046,0.069,0.023),
+			Color(K.ORANGE,0.42),Vector3(-PI/2,s*0.247,0))
+		f.collar(ear,0.107,0.063,0.104,BRASS,Vector3(-0.86,0,-s*0.174))
 		for i in 3:
 			f.block(Vector3(s*0.221,0.014,0.797-i*0.128),Vector3(0.069,0.193-i*0.023,0.071),CREAM,0.028,Vector3(-0.18,0,s*0.146))
 			jaw.block(Vector3(s*0.226,0.061,0.743-i*0.123),Vector3(0.067,0.139-i*0.017,0.067),K.WHITE,0.022)
@@ -100,6 +103,8 @@ static func _prism(f: K,glass: K,frame: K,led: K) -> void:
 		var other := Vector3.UP.rotated(Vector3.BACK,(i+1)*TAU/3)
 		var end := arm*0.598+Vector3.BACK*0.253
 		var start := other*0.598+Vector3.BACK*0.253
+		frame.collar(end+Vector3.BACK*0.052,0.106,0.066,0.069,BRASS,Vector3.ZERO,6)
+		frame.wheel(end+Vector3.BACK*0.074,0.062,0.042,VIOLET,Vector3.ZERO,6)
 		for j: float in [0.0,0.332]:
 			var shift := Vector3.FORWARD*j
 			band(frame,start+shift,end+shift,0.124,0.115,GOLD if j==0 else NIGHT)
@@ -128,6 +133,8 @@ static func _thunder(f: K,needle: K,contacts: K,led: K) -> void:
 	needle.wheel(Vector3(0,0,0.47),0.123,0.233,IRON)
 	needle.wheel(Vector3(0,0,0.641),0.073,0.271,GOLD)
 	needle.wheel(Vector3(0,0,0.581),0.104,0.059,GOLD)
+	for i in 3:
+		needle.collar(Vector3(0,0,0.423+i*0.047),0.136,0.115,0.031,VIOLET)
 	tip(needle,Vector3(0,0,0.744),0.083,0.352,0.074,CREAM)
 	for s: int in [-1,1]:
 		for i in 3:
@@ -152,6 +159,7 @@ static func _spire(f: K,spikes: K,shards: K,led: K) -> void:
 		var pin := Vector3(0.418*s,0,-0.211)
 		f.wheel(pin,0.274,0.126,K.PEARL,SIDE,6)
 		f.wheel(pin+Vector3.RIGHT*s*0.069,0.242,0.063,LAPIS,SIDE,6)
+		f.collar(pin+Vector3.RIGHT*s*0.108,0.236,0.212,0.045,FROST,SIDE,6)
 		for j in 6:
 			var dir := Vector3.UP.rotated(Vector3.RIGHT,j*TAU/6)
 			var root := pin+Vector3.RIGHT*s*0.114
@@ -191,6 +199,8 @@ static func _gong(f: K,bell: K,strikers: K,led: K) -> void:
 	for j in 12:
 		var rot := Basis(Vector3.BACK,TAU*j/12)
 		var dir := rot.y
+		if j%2==0:
+			bell.tile(dir*0.574+Vector3.BACK*0.796,Vector3(0.127,0.074,0.042),CYAN,rot.get_euler())
 		bell.block(dir*0.378+Vector3.BACK*0.204,Vector3(0.067,0.064,0.082),GOLD,0.016,rot.get_euler())
 		bell.block(dir*0.508+Vector3.BACK*0.529,Vector3(0.127,0.055,0.053),GOLD,0.014,rot.get_euler())
 	bell.wheel(Vector3(0,0,-0.033),0.279,0.103,IRON)
@@ -218,6 +228,7 @@ static func _dew(f: K,flower: K,led: K) -> void:
 		band(f,end,Vector3(0,-0.273,-0.173),0.091,0.125,LEAF)
 		f.wheel(Vector3(0,s*0.306,-0.129),0.278,0.094,GOLD,TOP,12)
 	f.wheel(Vector3(0,0.381,-0.131),0.193,0.15,JADE,TOP,10)
+	f.collar(Vector3(0,0.435,-0.131),0.204,0.134,0.047,GOLD,TOP,10)
 	f.wheel(Vector3(0,0,0.301),0.185,0.164,JADE)
 	f.wheel(Vector3(0,0,0.382),0.209,0.103,GOLD)
 	f.wheel(Vector3(0,0,0.496),0.158,0.214,LEAF)
@@ -250,6 +261,7 @@ static func _solar(f: K,declination: K,planets: K,led: K) -> void:
 	ring(planets,Vector3.ZERO,0.666,0.028,0.029,CREAM,TOP,20)
 	for s: int in [-1,1]:
 		declination.wheel(Vector3.RIGHT*0.541*s,0.097,0.164,BRASS,SIDE)
+		declination.collar(Vector3.RIGHT*0.612*s,0.103,0.061,0.059,LAPIS,SIDE)
 		var p := Vector3.RIGHT*0.659*s
 		gem(planets,p,0.178,K.ORANGE,TOP)
 		gem(led,p,0.164,GOLD,TOP)
@@ -273,6 +285,7 @@ static func _aegis(f: K,iris: K,wings: K,led: K) -> void:
 		iris.wheel(p,0.259,0.19,FEATHER,rot,6)
 		iris.wheel(p+Vector3.BACK*0.075,0.233,0.148,GOLD,rot,6)
 		iris.wheel(p+Vector3.BACK*0.149,0.189,0.073,CYAN,rot,6)
+		iris.collar(p+Vector3.BACK*0.18,0.187,0.139,0.037,NAVY,rot,6)
 		led.wheel(p+Vector3.BACK*0.189,0.114,0.031,FROST,rot,6)
 		band(f,dir*0.173+Vector3.FORWARD*0.168,p,0.142,0.173,IRON)
 	for s: int in [-1,1]:
@@ -327,7 +340,8 @@ static func pose(kind: int,a: Node3D,b: Node3D,light: Node3D,t: float,hit: float
 		Gun.DRAGON:
 			a.position = Vector3(0,-0.042,0.037)
 			a.rotation.x = 0.222+0.048*sin(t*6.95)+0.236*fill+0.305*hit
-			b.rotation.x = sin(t*4.1)*0.055+0.193*hit
+			b.rotation.x = sin(t*4.1)*0.055+0.193*hit-0.109*fill
+			b.rotation.z = sin(t*4.1-0.91)*0.074+0.093*hit
 			b.scale.x = 1.0+0.114*hit
 		Gun.PRISM:
 			a.rotation.z = 0.327*sin(t*1.73)+hit*0.127
@@ -353,7 +367,7 @@ static func pose(kind: int,a: Node3D,b: Node3D,light: Node3D,t: float,hit: float
 			light.transform = a.transform
 		Gun.DEW:
 			a.position.z = -0.126
-			a.set_instance_shader_parameter("stir",t*3.174+0.33*hit)
+			a.set_instance_shader_parameter("stir",t*3.174+0.82*hit-0.174*fill)
 			b.position = Vector3(0,0.417+0.024*fill+0.12*hit,-0.131)
 			b.rotation.y = t*0.692
 			b.rotation.z = 0.17*sin(t*3.21)+hit*0.124

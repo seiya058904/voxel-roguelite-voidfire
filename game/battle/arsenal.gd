@@ -1,7 +1,9 @@
 extends RefCounted
 ## One battery per run. World owns hostiles and applies every damage packet.
 ## Fire control keeps short target locks so six mounts don't rescan a crowd at 60 Hz.
+const World := preload("world.gd")
 const Build := preload("build.gd")
+const Encounter := preload("encounter.gd")
 const Gun := Build.Gun
 const FAN_REACH := 10.8
 const Kinetics := preload("kinetics.gd")
@@ -79,7 +81,7 @@ func step(w, dt: float) -> void:
 		g.cooldown = maxf(0,g.cooldown)-dt
 		refresh[i] -= dt
 		var e = sights[i]
-		if not e or e.hp <= 0 or not _in_range(w,g.pos,g.kind,e.p,g.rank) or (refresh[i] <= 0 and g.kind != Gun.LASER):
+		if lock_lost(w,e) or not _in_range(w,g.pos,g.kind,e.p,g.rank) or (refresh[i] <= 0 and g.kind != Gun.LASER):
 			e = _target(w,g.pos,g.kind,g.cover,g.rank)
 			sights[i] = e
 			refresh[i] = 0.12 + 0.008*i
@@ -105,6 +107,9 @@ func step(w, dt: float) -> void:
 			g.aim = desired
 			_shoot(w,gear,g,e)
 
+static func lock_lost(w,e) -> bool:
+	return not e or e.hp<=0 or (e==w.boss and Encounter.damage_cap(e)<=0.0)
+
 func _in_range(w, origin: Vector3, kind: int, p: Vector3, rank := 0) -> bool:
 	if kind==Gun.GONG:
 		return w.player.distance_squared_to(p)<=pow(Elements.WAVE_RADIUS+0.85*rank,2)+0.00002
@@ -122,15 +127,19 @@ static func _local_reach(kind: int, rank := 0) -> float:
 		Gun.SPIRE: return Elements.RIDGE
 	return 0.0
 
-func _target(w, origin: Vector3, kind: int, cover := false, rank := 0) -> RefCounted:
+func _target(w: World, origin: Vector3, kind: int, cover := false, rank := 0) -> RefCounted:
 	var candidate: RefCounted
 	var best := -INF
 	var player: Vector3 = w.player
 	var reach_sq: float = pow(Elements.WAVE_RADIUS+0.85*rank,2)+0.00002 if kind==Gun.GONG else w.REACH*w.REACH
 	var reach := _local_reach(kind,rank)
 	origin.y = 0
+	# A guardian can finish a committed attack while locked to a phase
+	# threshold. Use this window to clear its escort. Damage resistance on
+	# entry and after a phase change still allows targeting the guardian.
+	var protected = w.boss if w.boss and Encounter.damage_cap(w.boss)<=0.0 else null
 	for e in w.enemies:
-		if e.hp <= 0 or e.age < 0.16:
+		if e.hp <= 0 or e.age < 0.16 or e==protected:
 			continue
 		var d2 := player.distance_squared_to(e.p)
 		var near := origin.distance_squared_to(e.p)
@@ -163,9 +172,25 @@ func _target(w, origin: Vector3, kind: int, cover := false, rank := 0) -> RefCou
 		if weight > best:
 			best = weight
 			candidate = e
+	# Without an escort, holding every trigger also disables the player's
+	# shield, deflector and battery collection at the peak of a boss attack.
+	if not candidate and protected and protected.hp>0 and protected.age>=0.16:
+		if _in_range(w,origin,kind,protected.p,rank) and support_target(w,kind,protected):
+			return protected
 	return candidate
 
-func _shoot(w, gear: Build, g: Build.Mount, e) -> void:
+static func support_target(w,kind: int,v) -> bool:
+	if kind==Gun.AEGIS: return true
+	if kind==Gun.LAMP: return Devices.nearest_cell(w,v.center())>=0
+	if w.gear.modules[Build.Chip.FAN] and kind in Build.PARTNERS[Build.Chip.FAN]:
+		for orb in w.orbs:
+			if Couplings.can_deflect(w,orb): return true
+	if w.gear.modules[Build.Chip.TURBINE] and kind in Build.PARTNERS[Build.Chip.TURBINE]:
+		for cell in w.cells:
+			if cell.p.distance_squared_to(v.p)<=Couplings.INTAKE_SQ: return true
+	return false
+
+func _shoot(w: World, gear: Build, g: Build.Mount, e) -> void:
 	firing_rank = g.rank
 	var tip := g.muzzle_origin()
 	var force := Vector3(g.aim.x,0,g.aim.z).normalized()
@@ -250,7 +275,7 @@ func _shoot(w, gear: Build, g: Build.Mount, e) -> void:
 	links.fired(w,g,e,tip,force,power)
 	firing_rank = 0
 
-func _chain(w, a: Vector3, enemy, power: float, rank: int, jumps: int) -> void:
+func _chain(w: World, a: Vector3, enemy, power: float, rank: int, jumps: int) -> void:
 	var struck := {}
 	var retention: float = w.gear.arc_retention()
 	for i in jumps+1:
@@ -287,7 +312,7 @@ func _schedule(kind: int, p: Vector3, damage: float, radius: float, delay: float
 	field.echo = echo
 	pulses.append(field)
 
-func _explode(w, kind: int, p: Vector3, damage: float, radius: float, echo := false) -> void:
+func _explode(w: World, kind: int, p: Vector3, damage: float, radius: float, echo := false) -> void:
 	var at := Vector3(p.x,0,p.z)
 	var hits := 0
 	for e in w.enemies:
@@ -306,7 +331,7 @@ func _explode(w, kind: int, p: Vector3, damage: float, radius: float, echo := fa
 	if not echo and w.gear.modules[10]:
 		_schedule(kind,p,damage*0.4,radius,0.45,1,true)
 
-func _fields(w,dt: float) -> void:
+func _fields(w: World,dt: float) -> void:
 	for i in range(pulses.size()-1,-1,-1):
 		var field := pulses[i]
 		field.delay -= dt
@@ -329,7 +354,7 @@ func _fields(w,dt: float) -> void:
 		else:
 			field.delay += 0.2
 
-func _discs(w, dt: float) -> void:
+func _discs(w: World, dt: float) -> void:
 	for i in range(discs.size()-1,-1,-1):
 		var disc := discs[i]
 		var from := Vector3(disc.p.x,0,disc.p.z)
@@ -338,10 +363,15 @@ func _discs(w, dt: float) -> void:
 		w.fx.emit("spin",disc.p,to,disc.rank)
 		disc.p = to
 		to.y = 0
+		var stationary := from.is_equal_approx(to)
+		var center := from.lerp(to,0.5)
+		var span := from.distance_to(to)*0.5 + 0.481 + 0.06*disc.rank
 		for e in w.enemies:
-			if e.hp <= 0 or disc.hit.has(e):
+			# Reject only points beyond a bounding sphere around the swept disc.
+			var bound: float = span+World.RADIUS[e.kind]
+			if e.hp <= 0 or center.distance_squared_to(e.p)>bound*bound or disc.hit.has(e):
 				continue
-			var nearest := from if from.is_equal_approx(to) else Geometry3D.get_closest_point_to_segment(e.p,from,to)
+			var nearest := from if stationary else Geometry3D.get_closest_point_to_segment(e.p,from,to)
 			if e.p.distance_to(nearest) <= w.RADIUS[e.kind]+0.48+0.06*disc.rank:
 				disc.hit[e] = true
 				w._hit(e,disc.damage,from.direction_to(to),0.93,Gun.BLADE)
@@ -352,7 +382,7 @@ func _discs(w, dt: float) -> void:
 			else:
 				discs.remove_at(i)
 
-func _missiles(w, dt: float) -> void:
+func _missiles(w: World, dt: float) -> void:
 	for i in range(w.orbs.size()-1,-1,-1):
 		var o = w.orbs[i]
 		if o.hostile:

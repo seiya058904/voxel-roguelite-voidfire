@@ -48,17 +48,20 @@ func _theme() -> void:
 	for id in 3:
 		_picture(0,id)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var local_face: FontFile = load("res://web/VoidfireSC.otf")
 	if OS.has_feature("web"):
-		font = load("res://web/NotoSansSC-Bold.otf")
+		font = local_face
 		number = font
 	else:
 		var face := SystemFont.new()
 		face.font_names = PackedStringArray(["Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC","SimHei"])
 		face.font_weight = 760
+		face.fallbacks = [local_face]
 		font = face
 		var digits := SystemFont.new()
 		digits.font_names = PackedStringArray(["Bahnschrift","Arial Black","Segoe UI"])
 		digits.font_weight = 850
+		digits.fallbacks = [local_face]
 		number = digits
 	preload("type_cache.gd").prepare(self,font,number)
 	draw.connect(func(): _plate_slot = 0)
@@ -82,6 +85,35 @@ func _text(s: String, center: Vector2, px: int, color: Color = LIGHT, numeric :=
 		draw_string_outline(f,at,s,HORIZONTAL_ALIGNMENT_LEFT,-1,px,edge,INK)
 	draw_string(f,at,s,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
 
+# Shop offers and notes contain both full-width Han glyphs and narrow
+# digits. Keep a fixed column width in both the system and the Web font.
+func _fit_text(s: String, center: Vector2, width: float, px: int, color := LIGHT, edge := 0) -> void:
+	var measured := font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+	if measured>width:
+		px = floori(px*(width-2)/measured)
+	_text(s,center,px,color,false,false,edge)
+
+func _two_lines(s: String, center: Vector2, width: float, px: int, color := LIGHT) -> void:
+	if font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x<=width:
+		_text(s,center,px,color)
+		return
+	var split := -1
+	for separator in ["，"," · ","、"," "]:
+		var at := s.find(separator)
+		while at>=0:
+			if absi(at-s.length()/2)<absi(split-s.length()/2):
+				split = at
+			at = s.find(separator,at+1)
+		if split>=s.length()/3 and split<=s.length()*2/3:
+			break
+	if split<s.length()/4 or split>s.length()*3/4:
+		split = s.length()/2
+		while split<s.length() and s[split] in "0123456789.%":
+			split += 1
+	var first := s.left(split).strip_edges()
+	var second := s.substr(split).strip_edges().trim_prefix("，").trim_prefix("、").trim_prefix("·").strip_edges()
+	_fit_text(first,center-Vector2(0,px*0.59),width,px,color)
+	_fit_text(second,center+Vector2(0,px*0.59),width,px,color)
 
 func _glow(at: Vector2, size: Vector2, c: Color) -> void:
 	draw_texture_rect(gleam,Rect2(at-size/2,size),false,c)

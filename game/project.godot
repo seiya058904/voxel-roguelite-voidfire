@@ -5,8 +5,8 @@ config_version=5
 
 config/name="Voxel Roguelite: Voidfire"
 config/name_localized={"zh": "体素肉鸽：虚空火力"}
-config/version="2.1.1"
-config/version.web="2.1.1-web.2"
+config/version="3.0.0"
+config/version.web="3.0.0"
 config/icon="res://ui/panda.png"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Voidfire"

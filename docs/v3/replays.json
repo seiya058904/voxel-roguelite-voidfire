@@ -1,0 +1,492 @@
+{
+  "web-campaign": {
+    "report": {
+      "average_fps": 71.0148572331571,
+      "boss_phases": [
+        0,
+        1,
+        2
+      ],
+      "charge_seen": true,
+      "choices": 14,
+      "crowd_floor": 0,
+      "cycles": 1,
+      "elapsed": 491.354166666549,
+      "frames": 7370,
+      "gpu": "WebKit WebGL",
+      "guns": 6,
+      "hp": 12,
+      "kills": 4966,
+      "level": 15,
+      "low_1pct_fps": 5.21211182092874,
+      "memory_static_peak_mib": 0,
+      "min_crowd": 0,
+      "mode": "fast",
+      "over_16_67ms": 787,
+      "p100_ms": 2071.7,
+      "p50_ms": 11.2,
+      "p95_ms": 20.4,
+      "p99_ms": 88.7,
+      "peak_batch": 1226,
+      "peak_crowd": 91,
+      "peak_orbs": 36,
+      "phase": "CLEARED",
+      "seed": 41037,
+      "shops": 14,
+      "steps": 31650,
+      "stomp_seen": true,
+      "video_peak_mib": 199.045826911926,
+      "wall_ms": 118750,
+      "wave": 15
+    },
+    "browserFrames": 7959,
+    "titleMs": 6002.799999982119,
+    "gl": "ANGLE (AMD, AMD Radeon RX 7900 XT (0x0000744C) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "programs": {
+      "active": false,
+      "submitted": 277,
+      "matched": 255,
+      "missed": 15,
+      "fallbackCompiles": 0,
+      "loadFailed": false,
+      "retired": 22
+    },
+    "version": "d067557953094371b6ae83fa00da6f4894344986-dirty",
+    "settings": [
+      true,
+      false
+    ],
+    "errors": [],
+    "browser": "159.0.8154.113",
+    "size": {
+      "width": 844,
+      "height": 390
+    },
+    "args": [
+      "--",
+      "--replay",
+      "--fast"
+    ]
+  },
+  "web-extra": {
+    "report": {
+      "average_fps": 78.0413064600513,
+      "boss_phases": [
+        0,
+        1,
+        2
+      ],
+      "charge_seen": true,
+      "choices": 14,
+      "crowd_floor": 0,
+      "cycles": 1,
+      "elapsed": 491.354166666549,
+      "frames": 7518,
+      "gpu": "WebKit WebGL",
+      "guns": 6,
+      "hp": 12,
+      "kills": 4966,
+      "level": 15,
+      "low_1pct_fps": 16.6058513776302,
+      "memory_static_peak_mib": 0,
+      "min_crowd": 0,
+      "mode": "fast",
+      "over_16_67ms": 480,
+      "p100_ms": 2000.3,
+      "p50_ms": 12,
+      "p95_ms": 17.2,
+      "p99_ms": 21.5,
+      "peak_batch": 841,
+      "peak_crowd": 91,
+      "peak_orbs": 36,
+      "phase": "CLEARED",
+      "seed": 41037,
+      "shops": 14,
+      "steps": 31650,
+      "stomp_seen": true,
+      "video_peak_mib": 198.504162788391,
+      "wall_ms": 110831,
+      "wave": 15
+    },
+    "browserFrames": 8104,
+    "titleMs": 6490.199999988079,
+    "gl": "ANGLE (AMD, AMD Radeon RX 7900 XT (0x0000744C) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "programs": {
+      "active": true,
+      "submitted": 307,
+      "matched": 283,
+      "missed": 26,
+      "fallbackCompiles": 8,
+      "loadFailed": false,
+      "retired": 24
+    },
+    "version": "d067557953094371b6ae83fa00da6f4894344986-dirty",
+    "settings": [
+      true,
+      false
+    ],
+    "errors": [],
+    "browser": "159.0.8154.113",
+    "size": {
+      "width": 844,
+      "height": 390
+    },
+    "args": [
+      "--",
+      "--replay",
+      "--fast"
+    ]
+  },
+  "extra-crowd": {
+    "report": {
+      "average_fps": 84.1808333125102,
+      "boss_phases": [],
+      "charge_seen": true,
+      "choices": 0,
+      "crowd_floor": 120,
+      "cycles": 0,
+      "elapsed": 36.0541666666659,
+      "frames": 3032,
+      "gpu": "WebKit WebGL",
+      "guns": 6,
+      "hp": 983,
+      "kills": 1555,
+      "level": 1,
+      "low_1pct_fps": 36.5609152022644,
+      "memory_static_peak_mib": 0,
+      "min_crowd": 95,
+      "mode": "pressure",
+      "over_16_67ms": 305,
+      "p100_ms": 59.4,
+      "p50_ms": 11,
+      "p95_ms": 18.4,
+      "p99_ms": 22.4,
+      "peak_batch": 1207,
+      "peak_crowd": 124,
+      "peak_orbs": 80,
+      "phase": "FIGHT",
+      "seed": 41037,
+      "shops": 0,
+      "steps": 2318,
+      "stomp_seen": false,
+      "video_peak_mib": 184.735854148865,
+      "wall_ms": 40439,
+      "wave": 3
+    },
+    "browserFrames": 3199,
+    "titleMs": 6224.4000000059605,
+    "gl": "ANGLE (AMD, AMD Radeon RX 7900 XT (0x0000744C) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "programs": {
+      "active": true,
+      "submitted": 307,
+      "matched": 275,
+      "missed": 4,
+      "fallbackCompiles": 0,
+      "loadFailed": false,
+      "retired": 2
+    },
+    "version": "d067557953094371b6ae83fa00da6f4894344986-dirty",
+    "settings": [
+      false,
+      false
+    ],
+    "errors": [],
+    "browser": "159.0.8154.113",
+    "size": {
+      "width": 1280,
+      "height": 720
+    },
+    "args": [
+      "--",
+      "--replay",
+      "--crowd=120"
+    ],
+    "skip_encounters": false
+  },
+  "diagnose": {
+    "report": {
+      "average_fps": 83.8801135748603,
+      "boss_phases": [
+        0,
+        1,
+        2
+      ],
+      "charge_seen": true,
+      "choices": 14,
+      "crowd_floor": 0,
+      "cycles": 1,
+      "elapsed": 491.354166666549,
+      "frames": 8059,
+      "gpu": "WebKit WebGL",
+      "guns": 6,
+      "hp": 12,
+      "kills": 4966,
+      "level": 15,
+      "low_1pct_fps": 18.8578213396038,
+      "memory_static_peak_mib": 0,
+      "min_crowd": 0,
+      "mode": "fast",
+      "over_16_67ms": 322,
+      "p100_ms": 1634.7,
+      "p50_ms": 11.3,
+      "p95_ms": 16.2,
+      "p99_ms": 20.8,
+      "peak_batch": 936,
+      "peak_crowd": 92,
+      "peak_orbs": 36,
+      "phase": "CLEARED",
+      "seed": 41037,
+      "shops": 14,
+      "steps": 31644,
+      "stomp_seen": true,
+      "video_peak_mib": 199.045826911926,
+      "wall_ms": 109965,
+      "wave": 15
+    },
+    "browserFrames": 8705,
+    "titleMs": 6617,
+    "gl": "ANGLE (AMD, AMD Radeon RX 7900 XT (0x0000744C) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "programs": {
+      "active": true,
+      "submitted": 307,
+      "matched": 284,
+      "missed": 25,
+      "fallbackCompiles": 8,
+      "loadFailed": false,
+      "retired": 23
+    },
+    "version": "d067557953094371b6ae83fa00da6f4894344986-dirty",
+    "settings": [
+      true,
+      false
+    ],
+    "errors": [],
+    "browser": "159.0.8154.113",
+    "size": {
+      "width": 844,
+      "height": 390
+    },
+    "args": [
+      "--",
+      "--replay",
+      "--fast"
+    ],
+    "skip_encounters": false,
+    "stalls": [
+      [
+        202,
+        "gap",
+        418,
+        0,
+        0,
+        0
+      ],
+      [
+        638,
+        "gap",
+        224,
+        0,
+        0,
+        248
+      ],
+      [
+        895,
+        "gap",
+        119,
+        0,
+        0,
+        248
+      ],
+      [
+        1015,
+        "gap",
+        3334,
+        0,
+        0,
+        248
+      ],
+      [
+        4589,
+        "gap",
+        2028,
+        159,
+        0,
+        248
+      ],
+      [
+        6627,
+        "getProgramParameter",
+        583
+      ],
+      [
+        7216,
+        "getProgramParameter",
+        606
+      ],
+      [
+        7826,
+        "getProgramParameter",
+        25
+      ],
+      [
+        7854,
+        "getProgramParameter",
+        27
+      ],
+      [
+        6617,
+        "gap",
+        1288,
+        159,
+        4,
+        249
+      ],
+      [
+        7928,
+        "gap",
+        258,
+        213,
+        4,
+        251
+      ],
+      [
+        8511,
+        "getProgramParameter",
+        118
+      ],
+      [
+        8641,
+        "getProgramParameter",
+        28
+      ],
+      [
+        8676,
+        "getProgramParameter",
+        25
+      ],
+      [
+        8710,
+        "getProgramParameter",
+        380
+      ],
+      [
+        9120,
+        "getProgramParameter",
+        48
+      ],
+      [
+        9174,
+        "getProgramParameter",
+        25
+      ],
+      [
+        9237,
+        "getProgramParameter",
+        35
+      ],
+      [
+        9280,
+        "getProgramParameter",
+        72
+      ],
+      [
+        9362,
+        "getProgramParameter",
+        80
+      ],
+      [
+        9457,
+        "getProgramParameter",
+        652
+      ],
+      [
+        8487,
+        "gap",
+        1636,
+        246,
+        16,
+        263
+      ],
+      [
+        15167,
+        "gap",
+        119,
+        248,
+        16,
+        277
+      ],
+      [
+        30736,
+        "gap",
+        134,
+        260,
+        25,
+        307
+      ],
+      [
+        36450,
+        "gap",
+        117,
+        261,
+        25,
+        307
+      ],
+      [
+        49819,
+        "gap",
+        126,
+        269,
+        25,
+        307
+      ],
+      [
+        55877,
+        "gap",
+        122,
+        269,
+        25,
+        307
+      ],
+      [
+        69528,
+        "gap",
+        136,
+        269,
+        25,
+        307
+      ],
+      [
+        80654,
+        "gap",
+        134,
+        269,
+        25,
+        307
+      ],
+      [
+        89457,
+        "gap",
+        134,
+        277,
+        25,
+        307
+      ],
+      [
+        101114,
+        "gap",
+        152,
+        277,
+        25,
+        307
+      ],
+      [
+        112510,
+        "gap",
+        185,
+        277,
+        25,
+        307
+      ]
+    ]
+  }
+}

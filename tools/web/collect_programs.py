@@ -8,10 +8,8 @@ gzipped catalogue for optional KHR_parallel_shader_compile pre-linking.
 import argparse
 import gzip
 import json
-import shutil
-import tempfile
+import os
 import threading
-import time
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -35,6 +33,9 @@ RECORDER_JS = r"""
     const gl = origGetContext.call(this, type, options);
     if (gl && type === 'webgl2' && !gl.__vfCaptureWrapped) {
       gl.__vfCaptureWrapped = true;
+      if (this.id === 'canvas') {
+        this.addEventListener('webglcontextlost', () => console.error('GRAPHICS DEVICE LOST'));
+      }
       const sSrc = new WeakMap();
       const sType = new WeakMap();
       const pShaders = new WeakMap();
@@ -136,7 +137,13 @@ def main():
     ap.add_argument("--out", default=str(root / "tools/web/first_battle_programs.json.gz"))
     ap.add_argument("--all-starters", action="store_true",
                     help="Also exercise starting guns 2 & 3 on title + first wave")
+    ap.add_argument("--extend-crowd", action="store_true",
+                    help="Append six-gun pressure variants to an existing, fresh starter catalogue")
+    ap.add_argument("--campaign-out", type=Path,
+                    help="Write only additional campaign shader pairs missing from --out")
     args = ap.parse_args()
+    if sum((bool(args.campaign_out),args.extend_crowd,args.all_starters))>1:
+        ap.error("Collect starters, pressure and campaign in separate passes")
 
     site_dir = Path(args.site).resolve()
     out_path = Path(args.out).resolve()
@@ -145,56 +152,96 @@ def main():
     url = f"http://127.0.0.1:{server.server_address[1]}/index.html"
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
-    profile_dir = tempfile.mkdtemp(prefix="vf-collect-")
+    errors = []
+    raw_pairs = []
+    skipped_tf = 0
+    initial = 0
+    if args.extend_crowd or args.campaign_out:
+        lines, shaders, programs = json.loads(gzip.decompress(out_path.read_bytes()))
+        texts = ["\n".join(lines[i] for i in item[1]) for item in shaders]
+        raw_pairs = [(texts[v],texts[f],"starters") for v,f in programs]
+        if args.campaign_out:
+            if out_path == args.campaign_out.resolve():
+                ap.error("Use a separate campaign catalogue file")
+            out_path = args.campaign_out.resolve()
+            initial = len(raw_pairs)
     try:
         with sync_playwright() as p:
-            ctx = p.chromium.launch_persistent_context(
-                profile_dir,
-                channel="chrome",
-                headless=False,
-                viewport={"width": 1280, "height": 720},
-                args=["--disable-background-timer-throttling", "--disable-renderer-backgrounding"],
-            )
-            page = ctx.pages[0] if ctx.pages else ctx.new_page()
-            errors = []
-            page.on("pageerror", lambda e: errors.append(str(e)))
-            page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-            page.add_init_script(RECORDER_JS)
-
-            page.goto(url, wait_until="domcontentloaded", timeout=60000)
-            page.wait_for_function("() => document.getElementById('loading').hidden === true", timeout=90000)
-            time.sleep(0.6)
-
-            if args.all_starters:
-                # Cycle starting guns 2 & 3 on the title screen, then return to gun 1
-                page.evaluate("() => { window.__VF_CAPTURE.phase = 'starters_menu'; }")
-                for key in ("Digit2", "Digit3", "Digit1"):
-                    page.keyboard.press(key)
-                    time.sleep(0.4)
-
-            # Enter first battle with default starting gun
-            page.evaluate("() => { window.__VF_CAPTURE.phase = 'start_battle'; }")
-            page.keyboard.press("Enter")
-            time.sleep(0.2)
-            page.wait_for_function("() => document.getElementById('loading').hidden === true", timeout=90000)
-
-            page.evaluate("() => { window.__VF_CAPTURE.phase = 'combat'; }")
-            # Active first-battle combat window: spawns, firing, hits, omni light, pickups, warnings
-            for key in ("KeyD", "KeyS", "KeyA", "KeyW", "KeyD", "KeyW"):
-                page.keyboard.down(key)
-                time.sleep(1.0)
-                page.keyboard.up(key)
-
-            data = page.evaluate("() => window.__VF_CAPTURE")
-            ctx.close()
+            browser = p.chromium.launch(channel="chrome", headless=os.getenv("VOIDFIRE_VISIBLE") != "1")
+            for gun in ([0] if args.extend_crowd or args.campaign_out else range(1, 4 if args.all_starters else 2)):
+                if args.campaign_out:
+                    page = browser.new_page(viewport={"width":844,"height":390},has_touch=True,
+                                            is_mobile=True,device_scale_factor=2)
+                else:
+                    page = browser.new_page(viewport={"width": 1280, "height": 720})
+                completed = []
+                def record(msg):
+                    if msg.text.startswith("REPLAY "):
+                        completed.append(json.loads(msg.text[7:]))
+                def report(msg):
+                    errors.append(msg)
+                    if 'DEVICE LOST' in msg or 'context lost' in msg.lower():
+                        page.context.close()
+                        raise RuntimeError("Device lost. Stop collecting.")
+                page.on("pageerror", lambda e: report(str(e)))
+                page.on("console", lambda m: report(m.text) if m.type == "error" else None)
+                if args.campaign_out:
+                    page.on("console",record)
+                page.add_init_script(RECORDER_JS)
+                if gun == 0:
+                    body = (site_dir / "index.html").read_text(encoding="utf-8")
+                    flag = "--fast" if args.campaign_out else "--crowd=120"
+                    body = body.replace("const engine = new Engine(",
+                                        f"config.args=['--','--replay','{flag}']; const engine = new Engine(")
+                    page.route(url,lambda r:r.fulfill(status=200,body=body,content_type="text/html; charset=UTF-8"))
+                page.goto(url, wait_until="domcontentloaded", timeout=60000)
+                loaded = "() => document.getElementById('loading').hidden === true"
+                page.wait_for_function(loaded, timeout=90000)
+                page.wait_for_timeout(600)
+                if gun == 0:
+                    if args.campaign_out:
+                        page.evaluate("window.__VF_CAPTURE.phase = 'campaign'")
+                        page.touchscreen.tap(413,180)
+                    else:
+                        page.evaluate("window.__VF_CAPTURE.phase = 'crowd'")
+                        page.keyboard.press("Shift")
+                    page.wait_for_function("document.getElementById('status').textContent.includes('已结束')",
+                                           timeout=450000 if args.campaign_out else 180000)
+                    data = page.evaluate("window.__VF_CAPTURE")
+                    page.context.close()
+                    if errors:
+                        raise RuntimeError(errors)
+                    if args.campaign_out and (not completed or completed[0]["phase"]!="CLEARED" or
+                                              completed[0]["boss_phases"]!=[0,1,2]):
+                        raise RuntimeError("Incomplete campaign")
+                    raw_pairs.extend(data["pairs"])
+                    skipped_tf += data["skippedTf"]
+                    continue
+                if gun > 1:
+                    page.evaluate("window.__VF_CAPTURE.phase = 'starters_menu'")
+                    page.keyboard.press("Digit"+str(gun))
+                    page.wait_for_timeout(400)
+                page.evaluate("window.__VF_CAPTURE.phase = 'start_battle'")
+                page.keyboard.press("Enter")
+                page.wait_for_timeout(200)
+                page.wait_for_function(loaded, timeout=90000)
+                page.evaluate("window.__VF_CAPTURE.phase = 'combat'")
+                for key in ("KeyD", "KeyS", "KeyA", "KeyW", "KeyD", "KeyW"):
+                    page.keyboard.down(key)
+                    page.wait_for_timeout(1000)
+                    page.keyboard.up(key)
+                data = page.evaluate("window.__VF_CAPTURE")
+                page.context.close()
+                if errors:
+                    raise RuntimeError(f"Capture encountered browser errors: {errors}")
+                raw_pairs.extend(data["pairs"])
+                skipped_tf += data["skippedTf"]
+                print("Starter",gun,len(data["pairs"]),"links",flush=True)
+            browser.close()
     finally:
         server.shutdown()
-        shutil.rmtree(profile_dir, ignore_errors=True)
+        server.server_close()
 
-    if errors:
-        raise RuntimeError(f"Capture encountered browser errors: {errors}")
-
-    raw_pairs = data["pairs"]
     phase_counts = {}
     unique_pairs = []
     seen = set()
@@ -211,7 +258,9 @@ def main():
     if area_shaders == 0 or disabled_area != area_shaders:
         raise RuntimeError(f"DISABLE_LIGHT_AREA mismatch: area={area_shaders}, disabled={disabled_area}")
 
-    catalogue = encode_catalogue(unique_pairs)
+    catalogue = encode_catalogue(unique_pairs[initial:])
+    if not catalogue[2] or len(catalogue[0])>=16000 or len(catalogue[1])>640 or len(catalogue[2])>320:
+        raise RuntimeError("Catalogue exceeds runtime limits")
     payload = json.dumps(catalogue, separators=(",", ":"), ensure_ascii=True).encode("utf8")
     compressed = gzip.compress(payload, compresslevel=9, mtime=0)
     assert gzip.decompress(compressed) == payload
@@ -219,7 +268,7 @@ def main():
     out_path.write_bytes(compressed)
     print(
         f"Captured {len(raw_pairs)} linked programs ({len(unique_pairs)} unique, "
-        f"skipped TF={data['skippedTf']}, areaDisabled={disabled_area}/{area_shaders})"
+        f"skipped TF={skipped_tf}, areaDisabled={disabled_area}/{area_shaders})"
     )
     print(f"Phases: {phase_counts}")
     print(f"Catalogue: {len(catalogue[0])} unique lines, {len(catalogue[1])} unique shaders, "

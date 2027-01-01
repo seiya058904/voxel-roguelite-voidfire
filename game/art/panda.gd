@@ -38,6 +38,8 @@ var pant: MeshInstance3D
 var sole_profile := PackedVector2Array()
 var kick := Vector2.ZERO
 var kick_velocity := Vector2.ZERO
+var trailing := Vector2.ZERO
+var _trailing_velocity := Vector2.ZERO
 var drive := 0.0
 var bank := 0.0
 var shift := 0.0
@@ -75,6 +77,23 @@ func _tailoring() -> void:
 			var puff := Vector3(s*(0.007+k*0.083),-0.174+k%2*0.042,-0.507-0.004*k)
 			seam.wheel(puff,0.065,0.023,Color("ffdebc"))
 			seam.wheel(puff+Vector3(0.018*s,-0.016,-0.012),0.027,0.014,GARNET)
+		# The red tool pouch and enamel luck tile follow opposite coat flaps.
+		var clasp := Vector3(0.248*s,-0.064,0.245)
+		seam.block(clasp,Vector3(0.127,0.174,0.214),BRASS,0.027)
+		seam.block(clasp+Vector3.RIGHT*s*0.054,Vector3(0.077,0.101,0.127),COAL,0.02)
+		if s<0:
+			panel.block(Vector3(-0.301,-0.202,0.114),Vector3(0.212,0.286,0.416),GARNET,0.044)
+			seam.block(Vector3(-0.352,-0.158,0.114),Vector3(0.154,0.148,0.435),SCARLET,0.025)
+			seam.block(Vector3(-0.433,-0.175,0.114),Vector3(0.05,0.127,0.122),HONEY,0.012)
+		else:
+			seam.block(Vector3(0.318,-0.117,0.34),Vector3(0.044,0.167,0.041),HONEY,0.009)
+			var at := Vector3(0.331,-0.228,0.363)
+			var frame := Basis.from_euler(Vector3(0.04,0.51,0.26))
+			seam.block(at,Vector3(0.247,0.238,0.09),HONEY,0.024,frame.get_euler())
+			seam.block(at+frame.z*0.046,Vector3(0.204,0.194,0.027),SNOW,0.017,frame.get_euler())
+			for x in [-1,1]:
+				for y in [-1,1]:
+					seam.wheel(at+frame*Vector3(0.046*x,0.043*y,0.06),0.033,0.015,SCARLET,frame.get_euler(),6)
 		panel.finish(joint,"Fold")
 		seam.finish(joint,"Brocade")
 
@@ -140,6 +159,7 @@ func _face() -> void:
 		irises.block(Vector3(s * 0.337, 0.009, 0), Vector3(0.21, 0.257, 0.027), JADE, 0.021)
 		pupils.block(Vector3(s * 0.319, -0.009, 0.016), Vector3(0.108, 0.168, 0.024), SHADOW, 0.019)
 		pupils.block(Vector3(s * 0.349, 0.051, 0.033), Vector3(0.065, 0.062, 0.013), SNOW, 0.002)
+		pupils.block(Vector3(s * 0.296, -0.054, 0.032), Vector3(0.027, 0.03, 0.008), Color("37bbab"), 0.005)
 	# Muzzle, nose and open grin are real depth layers, readable from the side.
 	fur.block(Vector3(0, 0.24, 0.602), Vector3(0.576, 0.439, 0.179), SNOW, 0.09)
 	mask.profile(Vector3(0, 0, 0.732), PackedVector2Array([
@@ -206,6 +226,13 @@ func _earpiece() -> void:
 		if i%2==0:
 			shell.wheel(spoke+Vector3.RIGHT*0.053,0.019,0.016,COAL,SIDE,6)
 	shell.wheel(at+Vector3.RIGHT*0.181,0.159,0.031,BRASS,SIDE,10)
+	for i in 5:
+		var angle := TAU*(i+0.5)/5.0
+		var led := at+Vector3(0.204,0.179*cos(angle),0.179*sin(angle))
+		shell.block(led,Vector3(0.041,0.049,0.079),HONEY,0.01,Vector3(angle,0,0))
+	# Short cloth-covered cable from the headset into the raised strap.
+	shell.block(Vector3(0.794,0.722,-0.463),Vector3(0.119,0.097,0.267),SOOT,0.024,Vector3(0.19,0,0))
+	shell.block(Vector3(0.792,0.731,-0.525),Vector3(0.145,0.127,0.054),BRASS,0.019)
 	antenna = K.pivot(headset,"Aerial",Vector3(0.874,0.857,-0.32))
 	var pole := K.new()
 	pole.block(Vector3(0,0.086,0),Vector3(0.143,0.253,0.131),SCARLET)
@@ -267,6 +294,14 @@ func _arm(side: int) -> void:
 	sleeve.wheel(Vector3(side*0.201,-0.108,0),0.183,0.15,GARNET,SIDE)
 	sleeve.wheel(Vector3(side*0.275,-0.108,0),0.142,0.043,HONEY,SIDE)
 	sleeve.wheel(Vector3(side*0.301,-0.108,0),0.079,0.031,SHADOW,SIDE,6)
+	# An armoured shoulder rolls over the red sleeve; the gold piping
+	# follows its leading edge instead of floating with the glove.
+	sleeve.block(Vector3(0,0.078,0.033),Vector3(0.531,0.184,0.55),GARNET,0.073)
+	sleeve.block(Vector3(0,0.093,0.053),Vector3(0.5,0.179,0.559),SCARLET,0.061)
+	sleeve.block(Vector3(0,0.035,0.316),Vector3(0.425,0.047,0.046),BRASS,0.011)
+	sleeve.block(Vector3(0.131*side,0.102,0.337),Vector3(0.061,0.122,0.029),HONEY,0.009)
+	for i in 2:
+		sleeve.block(Vector3(-0.086*side,0.188,0.16-i*0.165),Vector3(0.171,0.038,0.069),GARNET,0.009)
 	var arm := sleeve.finish(torso, "Shoulder%d" % side, Vector3(side * 0.753, 0.588, 0))
 	arms.append(arm)
 	var hand := K.new()
@@ -309,6 +344,11 @@ func _leg(side: int) -> void:
 	var shin := K.new()
 	shin.wheel(Vector3.ZERO, 0.198, 0.421, SHADOW, SIDE)
 	shin.block(Vector3(0, -0.21, 0), Vector3(0.472, 0.409, 0.464), COAL)
+	shin.block(Vector3(0,-0.016,0.177),Vector3(0.458,0.263,0.201),SOOT,0.051)
+	shin.block(Vector3(0,-0.048,0.269),Vector3(0.427,0.128,0.078),COAL,0.039)
+	shin.block(Vector3(0,-0.081,0.31),Vector3(0.219,0.027,0.029),BRASS,0.007)
+	shin.wheel(Vector3(side*0.228,-0.053,0.066),0.116,0.06,BRASS,SIDE)
+	shin.wheel(Vector3(side*0.252,-0.053,0.066),0.078,0.052,SHADOW,SIDE,6)
 	shin.block(Vector3(0, -0.252, 0), Vector3(0.527, 0.229, 0.516), SCARLET)
 	shin.block(Vector3(0, -0.341, 0), Vector3(0.548, 0.081, 0.548), HONEY, 0.012)
 	shins.append(shin.finish(hip, "Knee", Vector3(0, -THIGH, 0)))
@@ -407,6 +447,8 @@ func reset_motion() -> void:
 	handles.clear()
 	kick = Vector2.ZERO
 	kick_velocity = Vector2.ZERO
+	trailing = Vector2.ZERO
+	_trailing_velocity = Vector2.ZERO
 	drive = 0.0
 	bank = 0.0
 	shift = 0.0
@@ -442,6 +484,15 @@ func move_body(dt: float,run: float,turn: float,throttle: float,look: float,brak
 	bank = lerpf(bank,turn,1.0-exp(-dt*17.0))
 	shift = lerpf(shift,throttle,1.0-exp(-dt*21.0))
 	gaze = lerpf(gaze,look,1.0-exp(-dt*12.0))
+	# The aerial, ear tips and belt settle after the torso. Closed-form
+	# underdamped response keeps the overshoot bounded across long frames.
+	var target := Vector2(bank*0.184+lean*0.213+kick.x,skid*0.24-push*0.146+kick.y)
+	var offset := trailing-target
+	var sine := sin(15.0*dt)/15.0
+	var cosine := cos(15.0*dt)
+	var envelope := exp(-9.0*dt)
+	trailing = target+envelope*((cosine+9.0*sine)*offset+sine*_trailing_velocity)
+	_trailing_velocity = envelope*((cosine-9.0*sine)*_trailing_velocity-306.0*sine*offset)
 
 func _expression(time: float, run: float, impact: float) -> void:
 	mood.visible = impact>0.51
@@ -458,14 +509,16 @@ func _expression(time: float, run: float, impact: float) -> void:
 	glance.position.x = 0.019*(1.0-run)*glance_at + 0.038*clampf(gaze,-0.6,0.6)
 	glance.position.y = 0.011*cos(time*1.34)*(1.0-run)
 	antenna.rotation = Vector3(-0.37-run*0.52+0.054*beat+kick.y,-0.084, -0.17+bank*0.23+0.027*flick)
+	antenna.rotation.x += trailing.y
+	antenna.rotation.z += trailing.x
 	for i in 2:
 		var s := 1-2*i
-		ears[i].rotation.z = -s*(0.089+0.027*beat+0.43*impact+0.038*run)+0.073*flick
-		ears[i].rotation.x = -0.19*run+0.045*sin(time*8.0-0.55*i)-kick.y
+		ears[i].rotation.z = -s*(0.089+0.027*beat+0.43*impact+0.038*run)+0.073*flick+0.47*trailing.x
+		ears[i].rotation.x = -0.19*run+0.045*sin(time*8.0-0.55*i)-kick.y+0.67*trailing.y
 		brows[i].rotation.z = s*(-0.18+run*0.118+impact*0.21)
 		brows[i].position.y = 0.813+0.024*beat+0.063*twitch*float(i)-0.024*run
 		hems[i].rotation = Vector3(0.076+0.23*run+0.117*run*sin(time*10.556+s*1.34)-kick.y*0.5,
-			0.043*s*run+bank*0.141, -s*(0.16+0.14*run+0.037*beat)+bank*0.108)
+			0.043*s*run+bank*0.141+0.416*trailing.x, -s*(0.16+0.14*run+0.037*beat)+bank*0.108-0.395*trailing.x)
 
 func _stance(spread: float, offset: float, y: float, step: float) -> void:
 	# Solve the out-of-plane angle first, then reuse the two-link leg solver.
@@ -535,8 +588,11 @@ func _reach(i: int, target: Vector3, bias: Vector3, b: float, weight: float) -> 
 	arm.basis = arm.basis.slerp(shoulder,weight)
 	cuff.basis = cuff.basis.slerp(shoulder.inverse()*glove,weight)
 
-func finish_pose(time: float, win: bool) -> float:
-	pose(time,0.0)
+func finish_pose(time: float, win: bool, clock := -1.0) -> float:
+	# The victory jump has its own cue, but the scarf, expression and
+	# aerial can continue on the clock of the last combat pose.
+	var continuous := clock if win and clock>=0.0 else time
+	pose(continuous,0.0)
 	if not win:
 		_sit(time)
 		return 0.0
@@ -574,7 +630,7 @@ func finish_pose(time: float, win: bool) -> float:
 		_contacts()
 	for pad in pads:
 		pad.position.y -= lift*0.71/0.682
-	trim.animate(time,0.0,kick,0.0,0.0,lift)
+	trim.animate(continuous,0.0,kick,0.0,0.0,lift)
 	return lift*0.71
 
 func _foot_profile() -> void:

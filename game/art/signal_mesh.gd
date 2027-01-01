@@ -79,6 +79,10 @@ func _whale() -> void:
 		var brow := Vector3(0,0.563*s,0.279*s)
 		_box(s*1.107,2.141,3.114,1.182,0.606,0.456,BLACK,0.129,brow)
 		_box(s*1.136,2.404,3.179,1.209,0.154,0.394,MARINE,0.077,brow)
+		var ridge := Vector3(s*1.136,2.413,3.179)
+		for i in 3:
+			tile(ridge+Basis.from_euler(brow)*Vector3(s*(0.132*i-0.181),0.023,0.214),
+				Vector3(0.089,0.112,0.064),GILT,brow)
 		_joint(720,2.349)
 		_box(s*1.205,2.112,3.328,0.939,0.267,0.158,WAX,0.064,brow)
 		_joint(720,3.611)
@@ -223,6 +227,11 @@ func _crown_ray(index: int) -> void:
 	_joint(750+index)
 	_bar(center+axis.y*0.4264,p,0.1376,BEAK)
 	wheel(p,0.1792,0.2048,BRASS)
+	# The crystal grows out of a flared brass calyx.
+	for s in [-1,1]:
+		var leaf := axis*Basis(Vector3.BACK,-s*0.457)
+		tile(p+axis*Vector3(s*0.14,0.124,0.077),Vector3(0.123,0.488,0.116),BEAK,leaf.get_euler())
+	_stud(p+Vector3.BACK*0.133,0.104,0.082,DEEP,Vector3.ZERO,6)
 	_joint(750+index,0.344)
 	_ice_crystal(p,axis,0.2944,1.2792)
 
@@ -362,6 +371,7 @@ func _lapine() -> void:
 		var tilt := Vector3(0,0.718*s,0)
 		wheel(cheek,0.131,0.163,RAIL_RED,tilt,8)
 		wheel(cheek+Vector3(s*0.047,0.019,0.081),0.064,0.081,SNOW,tilt,8)
+		_strut(Vector3(s*0.143,2.866,1.35),Vector3(s*0.422,2.829,1.306),0.047,GOLD)
 		_box(1.21*s,2.666,1.171,0.45,0.067,0.064,WAX,0.024,tilt)
 		_joint(803 if s>0 else 804)
 		var axis := Basis.from_euler(Vector3(-0.108,s*0.236,-0.317*s))
@@ -421,6 +431,11 @@ func _dial() -> void:
 	wheel(dial,2.573,0.623,BRASS,Vector3.ZERO,24)
 	wheel(dial,2.443,0.71,OVERCOAT,Vector3.ZERO,24)
 	_hoop(dial+Vector3.BACK*0.345,2.411,0.106,GILT,Basis.IDENTITY,24)
+	for i in 60:
+		if i%5==0: continue
+		var arm := Basis(Vector3.BACK,i*TAU/60.0)
+		tile(dial+arm.y*2.224+Vector3.BACK*0.365,Vector3(0.054,0.176,0.057),IVORY,arm.get_euler())
+	collar(dial+Vector3.BACK*0.363,1.619,1.559,0.059,BRASS,Vector3.ZERO,24)
 	for i in 12:
 		var frame := Basis(Vector3.BACK,i*TAU/12.0)
 		var major := i%3==0

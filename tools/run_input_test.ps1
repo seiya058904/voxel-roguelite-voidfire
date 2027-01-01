@@ -6,6 +6,7 @@ param(
     [string] $Resolution = '1280x720',
     [ValidateRange(10,60)]
     [int] $Fps = 10,
+    [string] $OutputDir,
     [string] $Godot = $env:GODOT_BIN
 )
 $ErrorActionPreference = 'Stop'
@@ -17,7 +18,7 @@ if (-not $Godot) {
 $game = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\game')).Path
 $mode = if ($Rendered) { "window-$Resolution" } else { 'headless' }
 if ($Resolution -notmatch '^\d{3,5}x\d{3,5}$') { throw 'Use WIDTHxHEIGHT for the window size.' }
-$outputDir = Join-Path (Split-Path -Parent $PSScriptRoot) "output/input-d/$mode-$Fps"
+if (!$OutputDir) { $OutputDir = Join-Path (Split-Path -Parent $PSScriptRoot) "output/input-d/$mode-$Fps" }
 $sandbox = Join-Path $outputDir 'input_sandbox'
 $target = 'Voidfire-InputReview-D'
 $project = Get-Content -LiteralPath (Join-Path $game 'project.godot') -Encoding UTF8 -Raw
@@ -25,7 +26,7 @@ $project = $project.Replace('config/custom_user_dir_name="Voidfire"', ('config/c
 if (-not $project.Contains(('config/custom_user_dir_name="' + $target + '"'))) { throw 'Input test needs an isolated user:// directory' }
 [void][System.IO.Directory]::CreateDirectory($sandbox)
 [System.IO.File]::WriteAllText((Join-Path $sandbox 'project.godot'), $project)
-foreach ($part in 'main.tscn', 'main.gd', 'replay.gd', 'art', 'audio', 'battle', 'ui') {
+foreach ($part in 'main.tscn', 'main.gd', 'replay.gd', 'art', 'audio', 'battle', 'ui', 'web/VoidfireSC.otf', 'web/VoidfireSC.otf.import') {
     $files = Get-ChildItem -LiteralPath (Join-Path $game $part) -File -Recurse
     foreach ($file in $files) {
         $relative = $file.FullName.Substring($game.Length + 1)

@@ -25,6 +25,10 @@ const VoidfirePrograms = (() => {
     loadFailed: false,
   };
   let catalogue = null;
+  let closed = false;
+  let combat = null;
+  // The first 248 entries cover all three first-wave loadouts.
+  const starters = 248;
   let context = null;
 
   function normalize(source) {
@@ -65,7 +69,7 @@ const VoidfirePrograms = (() => {
     return true;
   }
 
-  async function load(url) {
+  async function download(url) {
     if (!url || typeof DecompressionStream !== 'function') return;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 6000);
@@ -78,13 +82,18 @@ const VoidfirePrograms = (() => {
       const data = await new Response(
         response.body.pipeThrough(new DecompressionStream('gzip'))
       ).json();
-      if (validCatalogue(data)) catalogue = data;
-      else stats.loadFailed = true;
+      if (validCatalogue(data)) return data;
+      stats.loadFailed = true;
     } catch {
       stats.loadFailed = true;
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  async function load(url) {
+    const data = await download(url);
+    if (!closed && data) catalogue = data;
   }
 
   function reset() {
@@ -94,6 +103,7 @@ const VoidfirePrograms = (() => {
     vertUses.clear();
     fragUses.clear();
     context = null;
+    combat = null;
     stats.active = false;
   }
 
@@ -103,11 +113,40 @@ const VoidfirePrograms = (() => {
     return out.join('\n');
   }
 
+  // Mirror the pinned 4.8 WebGL 2 attributes on the *same* canvas.
+  // Submit while the pack, filesystem and Wasm are still being prepared.
+  function prime(canvas) {
+    closed = true;
+    if (!catalogue) return;
+    const gl = canvas.getContext('webgl2', {
+      alpha: false, depth: true, stencil: false, antialias: false,
+      premultipliedAlpha: true, preserveDrawingBuffer: true,
+      powerPreference: 'default', failIfMajorPerformanceCaveat: false, desynchronized: false,
+    });
+    submit(gl);
+  }
+
+  function afterTitle() {
+    if (!combat || !context || context.isContextLost()) return;
+    // Spread the optional tail over real frames. A single large submission
+    // can block the next status query when Enter follows the title promptly.
+    const [lines, shaders, entries] = combat;
+    catalogue = [lines, shaders, entries.splice(0, 1)];
+    if (!entries.length) combat = null;
+    submit(context);
+    if (combat) requestAnimationFrame(afterTitle);
+  }
+
   function submit(gl) {
     if (!catalogue) return;
     const [lines, shaders, entries] = catalogue;
     catalogue = null;
     if (!gl || gl.isContextLost() || !gl.getExtension('KHR_parallel_shader_compile')) return;
+    // The catalogue is ordered by first use. Leave the tail for the title
+    // frame so the compiler can finish the menu before the heavy battle set.
+    // Exact source matching remains authoritative on other browsers.
+    if (!context && entries.length > starters) combat = [lines, shaders, entries.splice(starters)];
+    const required = new Set(entries.flat());
     context = gl;
     stats.active = true;
     const texts = new Array(shaders.length);
@@ -115,15 +154,21 @@ const VoidfirePrograms = (() => {
     let program = null;
     try {
       for (let i = 0; i < shaders.length; i++) {
+        if (!required.has(i)) continue;
         const stage = shaders[i][0];
         const text = buildSource(lines, shaders[i][1]);
+        const pool = stage === 0 ? preVert : preFrag;
+        texts[i] = text;
+        if (pool.has(text)) {
+          objs[i] = pool.get(text);
+          continue;
+        }
         const shader = gl.createShader(stage === 0 ? gl.VERTEX_SHADER : gl.FRAGMENT_SHADER);
         if (!shader) throw new Error('Shader allocation failed');
         gl.shaderSource(shader, text);
         gl.compileShader(shader);
-        texts[i] = text;
         objs[i] = shader;
-        (stage === 0 ? preVert : preFrag).set(text, shader);
+        pool.set(text, shader);
       }
       for (const entry of entries) {
         const vsIdx = entry[0];
@@ -165,9 +210,47 @@ const VoidfirePrograms = (() => {
       reset();
       return;
     }
+    gl.flush();
     if (gl.canvas) {
       gl.canvas.addEventListener('webglcontextlost', reset, { once: true });
     }
+  }
+
+  // Once the opening wave has rendered, release prelinked variants for
+  // unused starting gear. The engine owns every consumed program.
+  function retire() {
+    closed = true;
+    catalogue = null;
+    if (!context || context.isContextLost()) return;
+    for (const variants of ready.values()) {
+      for (const bucket of variants.values()) {
+        for (const unused of bucket) context.deleteProgram(unused);
+      }
+    }
+    for (const pool of [preVert, preFrag]) {
+      for (const shader of pool.values()) context.deleteShader(shader);
+    }
+    stats.retired = stats.submitted - stats.matched;
+    reset();
+  }
+
+  // Discard unused starter programs first. Later encounters are a separate
+  // download, so a slow connection never delays the title or battle entry.
+  async function encounters(url) {
+    const gl = context;
+    retire();
+    if (!gl || gl.isContextLost() || !url) return;
+    const data = await download(url);
+    if (!data || gl.isContextLost()) return;
+    const [lines, shaders, entries] = data;
+    function step() {
+      if (gl.isContextLost() || !entries.length) return;
+      catalogue = [lines, shaders, entries.splice(0, 1)];
+      submit(gl);
+      if (context && entries.length) setTimeout(() => requestAnimationFrame(step), 65);
+    }
+    requestAnimationFrame(step);
+    setTimeout(() => { entries.length = 0; retire(); }, 600000);
   }
 
   function createShader(gl, type) {
@@ -199,8 +282,8 @@ const VoidfirePrograms = (() => {
   }
 
   function shaderParam(gl, shader, pname) {
-    if (gl === context && deferred.has(shader)) {
-      if (!gl.isContextLost() && pname === gl.COMPILE_STATUS) {
+    if (deferred.has(shader)) {
+      if (gl === context && !gl.isContextLost() && pname === gl.COMPILE_STATUS) {
         const text = sources.get(shader);
         const pool = isVertex.get(shader) ? preVert : preFrag;
         const pre = text !== undefined ? pool.get(text) : null;
@@ -273,6 +356,8 @@ const VoidfirePrograms = (() => {
           }
           sources.delete(vs.shader);
           sources.delete(fs.shader);
+          deferred.delete(vs.shader);
+          deferred.delete(fs.shader);
           releaseShader(gl, vs.text, true);
           releaseShader(gl, fs.text, false);
           // Preserve Emscripten handle bookkeeping; Godot still checks real
@@ -294,6 +379,9 @@ const VoidfirePrograms = (() => {
   return {
     load,
     submit,
+    prime,
+    afterTitle,
+    encounters,
     createShader,
     shaderSource,
     compile,

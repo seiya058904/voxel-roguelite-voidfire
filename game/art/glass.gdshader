@@ -20,6 +20,8 @@ void fragment() {
 	float pane = abs(mod(p.x+1.50,3.0)-1.50);
 	float rivet = band(pane,0.013,0.019)*smoothstep(3.9,5.0,abs(p.x));
 	float spec = smoothstep(0.42,0.98,cos(p.x*2.36+p.y*1.38+0.29*r+0.65*sin(p.y*0.41))*0.5+0.5);
+	float drift = sin(p.x*1.63+clock*0.72+2.2*r)+sin(p.y*3.4-clock*0.53+n);
+	float glint = band(drift-0.45,0.042,0.073)*(0.37+0.63*spec);
 	vec3 tint = vec3(0.006,0.044,0.081)+vec3(0.005,0.122,0.164)*edge;
 	tint += vec3(0.013,0.049,0.051)*caustic * (0.33+edge+spec);
 	tint += vec3(0.041,0.079,0.099)*pow(spec,3.0)*(0.16+0.42*n);
@@ -36,6 +38,10 @@ void fragment() {
 		tint = vec3(0.021,0.007,0.056)+vec3(0.089,0.023,0.127)*(edge+spec*0.41);
 		rivet = 0.0;
 	}
+	if (district==0 || district==2) {
+		tint += vec3(0.063,0.32,0.39)*(glint+0.19*caustic)*smoothstep(0.0,0.42,-cut);
+	}
 	ALBEDO = mix(tint, vec3(0.057,0.014,0.079),eclipse.x*0.72);
+	if (OUTPUT_IS_SRGB) ALBEDO = pow(ALBEDO,vec3(0.48));
 	ALPHA = 0.31 + edge*0.13 + rivet*0.21;
 }

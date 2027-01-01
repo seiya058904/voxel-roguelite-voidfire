@@ -79,6 +79,10 @@ static func fracture(f,kind: int,at: Vector3,kick: Vector3,paint: Color,elite: b
 			_:
 				p.size = Vector3(0.218,0.135,0.226)*radius
 				p.v = drift+(side if pair else line)*s*2.56+Vector3.UP*2.89
+		# Opposing plates peel away from the strike. Heavy castings tumble
+		# less than fabric or porcelain and lose spin on the first bounce.
+		p.axis = ((line if pair else side)+Vector3.UP*(0.23+0.11*i)).normalized()
+		p.spin = s*(11.3 if pair else 14.1)*sqrt(19.0/p.gravity)/radius
 
 static func emit(f,key: String,a: Vector3,b: Vector3,power: float) -> void:
 	f._pulse(key,a,b,LIFE[key],power)

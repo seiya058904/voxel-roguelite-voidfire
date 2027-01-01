@@ -68,7 +68,7 @@ func _init(game, args: PackedStringArray) -> void:
 		tag = "movie"
 
 func snap(key: String) -> void:
-	if shots.has(key) or recording or stress or film or cycles>1 or DisplayServer.get_name()=="headless":
+	if shots.has(key) or recording or stress or film or cycles>1 or OS.has_feature("web") or DisplayServer.get_name()=="headless":
 		return
 	shots[key] = true
 	await RenderingServer.frame_post_draw

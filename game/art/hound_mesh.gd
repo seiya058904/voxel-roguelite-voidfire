@@ -46,6 +46,12 @@ func _snarling() -> void:
 	_box(0,3.293,2.482,2.117,1.404,0.467,COAT,0.549)
 	_box(0,3.647,1.792,1.991,1.094,0.936,SATIN,0.487)
 	_box(0,3.635,2.137,1.527,0.973,0.833,COAT,0.392)
+	# A crescent-shaped inlay frames the same eclipse as the ground seal.
+	var mark := Vector3(0,3.777,2.599)
+	_stud(mark,0.271,0.218,BLACK)
+	_stud(mark+Vector3.BACK*0.116,0.211,0.065,BEAK)
+	_stud(mark+Vector3(0,0.055,0.159),0.172,0.058,COAT)
+	tile(mark+Vector3(0,0.057,0.193),Vector3(0.093,0.093,0.052),GILT,Vector3(0,0,PI/4))
 	_box(0,2.858,2.59,0.972,0.834,0.793,CREAM,0.216)
 	_box(0,2.682,2.893,1.205,0.631,0.621,BONE,0.277)
 	_box(0,2.848,3.216,0.497,0.285,0.276,BLACK,0.079)
@@ -108,6 +114,9 @@ func _cravat() -> void:
 		_hoop(curl+Vector3.BACK*0.066,0.179,0.079,GILT,Basis.IDENTITY,8)
 		wheel(curl+Vector3.BACK*0.071,0.079,0.085,GOLD)
 		_bar(Vector3(0,1.669,1.917),curl,0.079,SUN)
+		for j in 3:
+			tile(Vector3(s*(0.674+0.137*j),1.989+0.089*j,1.851-j*0.112),Vector3(0.092,0.239,0.145),
+				BEAK if j==0 else COPPER,Vector3(-0.396,s*0.563,-s*0.348))
 		_joint(846 if s<0 else 847)
 		_bar(curl+Vector3(0,0,-0.019),Vector3(0.203*s,1.459,1.892),0.047,BRASS)
 		_knot(Vector3(0.203*s,1.467,1.892),1.216)
@@ -176,6 +185,10 @@ func _leg(i: int) -> void:
 	wheel(elbow+Vector3.RIGHT*s*0.445,0.331,0.247,TARNISH,SIDE)
 	wheel(elbow+Vector3.RIGHT*s*0.551,0.225,0.131,GILT,SIDE)
 	wheel(elbow+Vector3.RIGHT*s*0.625,0.129,0.052,COAT,SIDE)
+	tile(elbow+Vector3.RIGHT*s*0.659,Vector3(0.134,0.134,0.056),BEAK,Vector3(0,s*PI/2,PI/4))
+	for k in 3:
+		var pin := Vector3(s*0.563,cos(k*TAU/3)*0.259,sin(k*TAU/3)*0.259)
+		_stud(elbow+pin,0.064,0.069,COPPER,Vector3(0,s*PI/2,0),6)
 	var dst := elbow.direction_to(wrist)
 	var frame := Basis(Quaternion(Vector3.BACK,dst))
 	var belt := elbow.lerp(wrist,0.587)

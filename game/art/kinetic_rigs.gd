@@ -51,6 +51,8 @@ static func _twin(f: K,left: K,right: K,led: K) -> void:
 		b.wheel(Vector3(x,0,0.237),0.107,0.578,BRASS)
 		b.wheel(Vector3(x,0,0.287),0.131,0.092,GOLD)
 		b.wheel(Vector3(x,0,0.557),0.184,0.463,IRON)
+		b.collar(Vector3(x,0,0.362),0.195,0.157,0.061,BRASS)
+		b.collar(Vector3(x,0,0.735),0.191,0.167,0.044,AMBER)
 		for j in 2:
 			for i in 8:
 				var rot := Vector3(0,0,i*PI*0.25)
@@ -84,6 +86,10 @@ static func _bow(f: K,string: K,bolt: K,led: K) -> void:
 			last = to
 		f.wheel(last,0.099,0.244,IRON,TOP)
 		f.wheel(last+Vector3.UP*0.126,0.068,0.061,GOLD,TOP)
+		f.tile(last+Vector3.UP*0.159,Vector3(0.097,0.023,0.016),IRON,Vector3(-PI/2,s*0.617,0))
+		for j in 3:
+			f.tile(Vector3(s*0.109,0.151,0.246-j*0.138),Vector3(0.061,0.084,0.043),
+				BRASS,Vector3(-PI/2,s*0.31,0))
 		# The front eyelets share z with the drawstring pivot.
 		band(string,Vector3(last.x,0.164,0),Vector3(0,0.236,-0.305),0.022,0.023,CREAM)
 		for i in 2:
@@ -103,6 +109,9 @@ static func _bank(f: K,gate: K,led: K) -> void:
 		f.block(center+Vector3(0,0.131,0.046),Vector3(0.167,0.073,0.787),GOLD,0.025)
 		f.block(center+Vector3(0,0.0,0.465),Vector3(0.177,0.312,0.132),BRASS,0.037)
 		f.block(center+Vector3(0,0.068,0.483),Vector3(0.185,0.129,0.142),GOLD,0.021)
+		for j in 3:
+			f.tile(center+Vector3(0,0.176,0.132+j*0.107),Vector3(0.119,0.076,0.028),
+				Color(K.CYAN,0.42) if j==2 else TEAL,Vector3(-PI/2,s*0.192,0))
 		band(gate,Vector3(0.25*s,0.235,-0.21),Vector3(0.309*s,0.083,0.287),0.092,0.091,CREAM)
 		for i in 3:
 			led.block(center+Vector3(s*0.079,0.012,-0.235+0.095*i),Vector3(0.024,0.118,0.048),K.CYAN,0.011)
@@ -125,7 +134,12 @@ static func _ram(f: K,head: K,piston: K,led: K) -> void:
 	head.wheel(Vector3(0,0,0.527),0.15,0.607,CREAM)
 	head.block(Vector3(0,0,0.704),Vector3(0.899,0.763,0.259),IRON,0.052,Vector3.ZERO,0.024)
 	head.block(Vector3(0,0,0.816),Vector3(0.847,0.729,0.059),K.STEEL,0.042)
+	# Recessed strike face with a pair of opposed chevrons.
+	head.tile(Vector3(0,0,0.852),Vector3(0.646,0.342,0.023),INK)
 	for s: int in [-1,1]:
+		for edge in [-1,1]:
+			head.tile(Vector3(0.183*s,0.061*edge,0.868),Vector3(0.084,0.178,0.024),
+				AMBER,Vector3(0,0,0.627*s*edge))
 		f.block(Vector3(0.275*s,-0.038,0.147),Vector3(0.084,0.192,0.512),BRASS,0.024)
 		head.block(Vector3(0.277*s,-0.038,0.453),Vector3(0.071,0.117,0.547),GOLD,0.022)
 		led.block(Vector3(0.322*s,0.105,-0.3),Vector3(0.027,0.067,0.308),K.ORANGE,0.01)
@@ -154,6 +168,8 @@ static func _fuse(f: K,pack: K,wick: K,led: K) -> void:
 		pack.wheel(offset+Vector3.BACK*0.392,0.126,0.672,HOT)
 		pack.wheel(offset+Vector3.BACK*0.292,0.13,0.053,GOLD)
 		pack.wheel(offset+Vector3.BACK*0.583,0.133,0.044,RED)
+		pack.tile(offset*1.593+Vector3.BACK*0.442,Vector3(0.084,0.027,0.207),CREAM,
+			Vector3(0,0,i*TAU/5))
 		socket(pack,offset+Vector3.BACK*0.781,0.131,GOLD)
 	ring(pack,Vector3.BACK*0.393,0.328,0.041,0.062,CREAM)
 	pack.wheel(Vector3.BACK*0.302,0.092,0.83,BRASS)
@@ -176,6 +192,7 @@ static func _cluster(f: K,rotor: K,vanes: K,led: K) -> void:
 	for i in 4:
 		var at := Vector3.UP.rotated(Vector3.BACK,i*PI/2.0)*0.189
 		rotor.wheel(at+Vector3.BACK*0.461,0.151,0.562,IRON)
+		rotor.collar(at+Vector3.BACK*0.571,0.164,0.139,0.067,BRASS,Vector3.ZERO,6)
 		socket(rotor,at+Vector3.BACK*0.764,0.161,GOLD)
 	for i in 3:
 		var angle := (i-1)*0.628
@@ -197,6 +214,8 @@ static func _hook(f: K,anchor: K,reel: K,led: K) -> void:
 		var point := Vector3(0.424*s,0,0.717)
 		band(anchor,Vector3(0,0,0.942),elbow,0.091,0.118,K.PEARL)
 		band(anchor,elbow,point,0.097,0.112,K.PEARL)
+		anchor.collar(elbow,0.089,0.051,0.141,BRASS,TOP)
+		anchor.wheel(elbow+Vector3.UP*0.068,0.036,0.038,NAVY,TOP,6)
 		tip(anchor,point,0.111,0.191,0.115,K.WHITE,Vector3(0,s*2.931,0))
 	anchor.wheel(Vector3(0,0,0.674),0.081,0.697,GOLD)
 	anchor.wheel(Vector3(0,0,0.791),0.099,0.147,IRON)
@@ -220,6 +239,8 @@ static func _shear(f: K,left: K,right: K,led: K) -> void:
 		band(blade,arm,hinge,0.224,0.173,LIME)
 		band(blade,arm+Vector3.UP*0.083,hinge+Vector3.UP*0.091,0.107,0.043,CREAM)
 		blade.wheel(arm+Vector3.UP*0.09,0.075,0.083,GOLD,TOP)
+		blade.tile(arm+Vector3.UP*0.137,Vector3(0.109,0.026,0.016),IRON,Vector3(-PI/2,-0.71*s,0))
+		blade.tile(hinge+Vector3.UP*0.077,Vector3(0.096,0.124,0.021),GOLD,Vector3(-PI/2,s*0.41,0))
 		band(blade,hinge,Vector3(s*0.333,h,0.678),0.178,0.146,K.PEARL)
 		tip(blade,Vector3(s*0.344,h,0.631),0.107,0.405,0.135,K.WHITE,Vector3(0,-s*0.599,0))
 		tip(blade,Vector3(s*0.306,h+0.071,0.634),0.055,0.311,0.025,CREAM,Vector3(0,-s*0.609,0))
@@ -268,11 +289,12 @@ static func pose(kind: int,a: Node3D,b: Node3D,light: Node3D,t: float,hit: float
 			a.position.z = 0.02
 			a.scale.z = draw
 			b.position.z = 0.082-0.305*draw
-			b.scale.y = 1.0-0.83*maxf(hit,0)
+			b.scale.y = maxf(0.126,1.0-0.83*maxf(hit,0))
 			b.visible = hit<0.35
 		Gun.BANK:
 			a.position = Vector3(0,0.069+sin(t*5.51)*0.027,0.476-0.103*fill+0.224*hit)
 			a.rotation.y = t*2.41
+			a.rotation.x = 0.669*hit-0.176*fill
 			a.scale = Vector3.ONE*(0.79+0.2*fill-0.54*hit)
 			b.scale.x = 1.0-0.17*fill+0.24*hit
 		Gun.RAM:

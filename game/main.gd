@@ -46,11 +46,13 @@ func _ready() -> void:
 		PhysicsServer3D.set_active(false)
 		browser = JavaScriptBridge.get_interface("VoidfireWeb")
 		if browser:
+			ui.touch_mode = bool(browser.touch)
+			ui.soft = bool(browser.economy)
 			AudioServer.set_bus_mute(0,true)
 			browser_event = JavaScriptBridge.create_callback(_browser_event)
 			browser.listen(browser_event)
 	if not replay and _load_preferences():
-		ui.soft = _option("view","low",false)
+		ui.soft = _option("view","low",ui.soft)
 		ui.mute = _option("sound","muted",false)
 		ui.tremor = _option("view","shake",true)
 		ui.guidance = _option("view","guidance",true)
@@ -64,6 +66,7 @@ func _ready() -> void:
 	add_child(sound)
 	field.skate.contact.connect(sound.footstep)
 	sound.mute(ui.mute)
+	field.effects.touch_mode = ui.touch_mode
 	field.quality(ui.soft)
 	field.strength = 1.0 if ui.tremor else 0.0
 	_home()
@@ -72,8 +75,16 @@ func _ready() -> void:
 		browser.ready()
 
 func _browser_event(args: Array) -> void:
-	if args[0]=="gesture":
+	if args[0]=="suspend":
+		_focus_lost()
+		AudioServer.set_bus_mute(0,true)
+	elif args[0]=="gesture":
 		AudioServer.set_bus_mute(0,ui.mute)
+	elif args[0]=="touch":
+		ui.touch_mode = true
+		field.effects.touch_mode = true
+	elif args[0]=="cancel":
+		ui.release_stick()
 	elif args[0]=="blur":
 		_focus_lost()
 
@@ -115,10 +126,10 @@ func _save() -> void:
 	config.set_value("sound","muted",ui.mute)
 	config.set_value("view","size",field.view)
 	config.set_value("view","panorama",field.view>=Stage.FAR_VIEW-0.05)
-	if config.save(SETTINGS) != OK:
-		ui.notify("本次设置无法保存")
-	elif browser:
+	if browser:
 		browser.save(config.encode_to_text())
+	elif config.save(SETTINGS) != OK:
+		ui.notify("本次设置无法保存")
 
 func _home() -> void:
 	hit_stop = 0.0
@@ -148,6 +159,9 @@ func _begin(same := false) -> void:
 	w.screen.connect(_phase)
 	w.start_wave()
 	field.attach(w)
+	if browser and not warmed:
+		browser.enteredBattle()
+		if replay: warmed = true
 	sound.scene(w.wave,false)
 
 func _phase() -> void:
@@ -172,8 +186,9 @@ func _phase() -> void:
 			sound.cue("hurt",0.66)
 
 func _effect(key: String, a: Vector3, b: Vector3, value: float) -> void:
+	var source := w.hit_source if key=="hit" or key=="critical" else w.arsenal.burst_source
 	if not skipping:
-		field.effects.emit(key,a,b,value,w.arsenal.firing_rank,w.last_boss,w.arsenal.burst_source,w.arsenal.burst_echo)
+		field.effects.emit(key,a,b,value,w.arsenal.firing_rank,w.last_boss,source,w.arsenal.burst_echo)
 		if w.arsenal.firing_mount and w.arsenal.firing_mount.flash_key()==key:
 			field.effects.latch(w.arsenal.firing_mount)
 		field.accent(key,a,b,value,w.arsenal.firing_rank)
@@ -200,7 +215,7 @@ func _effect(key: String, a: Vector3, b: Vector3, value: float) -> void:
 		hit_stop = 0.012
 		next_impact = w.time+1.6
 	if not skipping:
-		sound.combat(key,value,w.arsenal.firing_rank,w.last_boss,a-w.player,w.arsenal.burst_source,w.arsenal.burst_echo)
+		sound.combat(key,value,w.arsenal.firing_rank,w.last_boss,a-w.player,source,w.arsenal.burst_echo)
 
 func act(key: String, n := 0) -> void:
 	if warming and key!="pause":
@@ -246,7 +261,7 @@ func act(key: String, n := 0) -> void:
 		"exit":
 			get_tree().quit()
 		"fullscreen":
-			if browser: browser.fullscreen()
+			_toggle_fullscreen()
 		"zoom":
 			field.view = Stage.DEFAULT_VIEW if field.view>=Stage.FAR_VIEW-0.05 else Stage.FAR_VIEW
 			_save()
@@ -349,14 +364,16 @@ func _notification(what: int) -> void:
 
 func _focus_lost() -> void:
 	if is_node_ready() and w and not replay and not ui.demo:
-		ui.pressed_key = ""
-		if browser:
-			ui.release_stick()
-		if ui.booth:
-			ui.booth.touch = false
-			ui.booth.inertial = 0
+		ui.release_stick()
 		if not ui.menu and not ui.pause and w.phase==World.Phase.FIGHT:
 			act("pause")
+
+func _toggle_fullscreen() -> void:
+	if browser:
+		browser.fullscreen()
+	else:
+		var full := DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if replay or not w:
@@ -369,11 +386,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var code: Key = event.keycode
 	if code==KEY_F11:
-		if browser:
-			browser.fullscreen()
-			return
-		var full := DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		_toggle_fullscreen()
 	elif code==KEY_M:
 		act("mute")
 	elif ui.menu and ui.modal():
@@ -406,7 +419,7 @@ func _direction() -> Vector3:
 		float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 	var arrows := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 	v += Vector3(arrows.x,0,arrows.y)
-	if browser:
+	if ui.touch_mode:
 		v += Vector3(ui.stick.x,0,ui.stick.y)
 	return v.limit_length()
 

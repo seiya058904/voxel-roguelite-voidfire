@@ -29,6 +29,23 @@ float octagon(vec2 p, float radius) {
 	return max(max(p.x, p.y), (p.x + p.y) * 0.707107) - radius;
 }
 
+// Cut the phases out of the enamel itself. Solid rectangular ends and a low
+// contrast rim keep this calendar distinct from rings that signal damage.
+vec3 calendar(vec2 p, float aa, float patina) {
+	vec2 q = abs(p);
+	float frame = cut_box(p,vec2(3.92,0.87),0.29);
+	float trim = band(frame+0.06,0.026,aa)+0.52*band(frame+0.16,0.016,aa);
+	float stud = band(q.x+q.y-4.06,0.067,aa)*step(3.39,q.x)*step(0.36,q.y);
+	float step_id = min(2.0,floor(q.x/1.31+0.5));
+	vec2 body = vec2(q.x-1.31*step_id,p.y);
+	float radius = 0.465-0.047*step_id;
+	float moon = 1.0-smoothstep(radius-aa,radius+aa,length(body));
+	float crescent = length(body+vec2(0.67-0.23*step_id,0.063));
+	moon *= max(1.0-step(0.5,step_id),smoothstep(radius-aa,radius+aa,crescent));
+	vec3 enamel = vec3(0.002,0.044,0.047)*(1.0-smoothstep(-aa,aa,frame));
+	return enamel+vec3(0.163,0.092,0.028)*(moon*patina+trim+stud);
+}
+
 // A crescent above three stepped cloud bands, surrounded by a broken jade seal.
 // All details are enamel in the surface. No transparent decals or collision.
 float seal(vec2 p) {
@@ -132,10 +149,11 @@ vec3 intake(vec2 q, vec3 plate, float wear) {
 void fragment() {
 	vec2 p = deck;
 	float cut = aperture(p);
+	float aa = max(max(fwidth(p.x),fwidth(p.y))*0.55,0.002);
+	if (cut < 0.0) { discard; }
 	vec2 tile = slabs(p);
 	vec2 grid = fract(tile);
 	vec2 edge = min(grid, 1.0-grid) * vec2(2.0,1.5);
-	float aa = max(max(fwidth(p.x),fwidth(p.y))*0.55,0.002);
 	float plate = plate_id(floor(tile));
 	float n = stone_noise(p*vec2(0.46,0.65)+plate*0.54);
 	float fine = stone_noise(p*vec2(8.1,10.4));
@@ -172,7 +190,10 @@ void fragment() {
 	vec3 stone = mix(vec3(0.022,0.032,0.066),vec3(0.038,0.049,0.085),cloud_bank)*patina;
 	stone *= 1.0-0.23*wet;
 	float decoration = 0.0;
-	if (cut < 0.0) { discard; }
+	vec2 phases = vec2(p.x,abs(p.y)-6.37);
+	if (abs(phases.x)<4.04 && abs(phases.y)<0.97) {
+		stone += calendar(phases,aa,patina);
+	}
 	if (abs(p.x)<21.0 && abs(p.y)<13.5) {
 		vec2 glyph = vec2(p.x,abs(p.y)-3.21);
 		decoration = gilt_cloud(glyph)*smoothstep(4.72,5.34,abs(p.y));
@@ -191,6 +212,11 @@ void fragment() {
 		stone += vec3(0.072,0.043,0.021)*seal(axis*0.89)*0.77;
 	}
 	stone *= mix(0.21,1.0,joint);
+	// Key light on the top edge, with an occluded return on the lower lip.
+	float facing = edge.x<edge.y ? grid.x : grid.y;
+	stone *= 1.0-0.27*(1.0-smoothstep(0.017,0.101,dist))*(1.0-facing);
+	sheen += joint*wet*vec3(0.028,0.071,0.106)*smoothstep(0.53,0.96,ripple)
+			*(0.2+0.8*cloud_bank)*smoothstep(3.2,16.0,abs(p.x));
 	stone += bevel * (edge.x<edge.y ? (grid.x>0.5?0.008:0.001) : (grid.y>0.5?0.014:0.002))*vec3(0.82,0.94,1.0);
 	stone *= 0.75+0.25*smoothstep(0.0,0.34,min(rim.x,rim.y));
 	vec2 intake_p = (rim-vec2(0.385))*1.688;
@@ -201,9 +227,9 @@ void fragment() {
 	float lanes = band(outline-1.02,0.073,aa) + band(outline-1.201,0.019,aa);
 	lanes *= mix(0.41,1.0,step(0.066,fract(max(rim.x,rim.y)*0.251)));
 	stone += vec3(0.187,0.089,0.026)*lanes;
-	float angle = atan(p.y,p.x+0.0001);
 	float rail = 1.0-smoothstep(0.319,0.345,cut);
 	if (cut<0.52) {
+		float angle = atan(p.y,p.x+0.0001);
 		float bolt = abs(p.x)>4.6 ? abs(mod(p.x+0.80,1.60)-0.80) : abs(fract(angle*5.09296+0.5)-0.50)*0.845;
 		float stud = length(vec2(bolt,cut-0.166));
 		vec3 trim = mix(vec3(0.061,0.032,0.017),vec3(0.198,0.092,0.031),smoothstep(0.082,0.12,cut));
