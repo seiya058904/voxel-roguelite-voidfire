@@ -29,6 +29,9 @@ static var meshes: Dictionary[int, ArrayMesh] = {}
 static var enamel: ShaderMaterial
 static var regalia: ShaderMaterial
 static var families: Dictionary[int,ShaderMaterial] = {}
+static var _bank_dt := -1.0
+static var _k_small := 0.0
+static var _k_big := 0.0
 
 static func web_family(kind: int) -> ShaderMaterial:
 	var group := 1
@@ -187,17 +190,24 @@ func pose(t: float, windup: float, flash: float, slam := false, tier := 0, guard
 		if held:
 			_held_time += dt
 		elif _seconds_per_metre>0.0 and windup==0.0 and lift<=0.0:
-			var distance := Vector2(position.x-_previous_position.x,position.z-_previous_position.z).length()
+			var dx := position.x-_previous_position.x
+			var dz := position.z-_previous_position.z
+			var d2 := dx*dx+dz*dz
+			var distance := sqrt(d2) if d2>0.0 else 0.0
 			# A stationary bestiary preview plays the authored loop. After a
 			# real step, bound the rate on obstruction, teleports and knockback.
-			_travelling = _travelling or distance>0.0001
+			_travelling = _travelling or d2>1e-8
 			if _travelling:
 				_held_time += dt-clampf(distance*_seconds_per_metre,dt*0.19,dt*1.66)
 		if not held and (heading!=_last_heading or _bank!=0.0):
 			var turn := angle_difference(_last_heading,heading)
 			var limit := 0.082 if _small else 0.043
 			var target := clampf(0.012*turn/dt,-limit,limit)*(1.0-windup)
-			var lean := lerpf(_bank,target,1.0-exp(-dt*(12.0 if _small else 7.5)))
+			if dt!=_bank_dt:
+				_bank_dt = dt
+				_k_small = 1.0-exp(-dt*12.0)
+				_k_big = 1.0-exp(-dt*7.5)
+			var lean := lerpf(_bank,target,_k_small if _small else _k_big)
 			if absf(lean)<0.001: lean = 0.0
 			if lean!=_bank:
 				_bank = lean

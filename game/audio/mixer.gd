@@ -555,7 +555,7 @@ func combat(key: String, value: float, rank := 0, boss := -1, relative := Vector
 			var note: float = NOTES[mini(5,kill_count/3-1)]
 			_layer("chime",20,note*(1.05946 if theme=="night" else 1.0))
 		return
-	if key in ["arrival","phase"]:
+	if key=="arrival" or key=="phase":
 		eclipse_tier = 0 if key=="arrival" else int(value)
 		if REGENT.COURT.has(boss):
 			_court(REGENT.COURT[boss][0],21,[1.0,1.122462,1.33484][eclipse_tier])

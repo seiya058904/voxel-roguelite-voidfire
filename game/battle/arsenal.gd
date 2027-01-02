@@ -74,10 +74,12 @@ func step(w, dt: float) -> void:
 	elements.step(w,dt)
 	devices.step(w,dt)
 	var gear: Build = w.gear
+	var pos_k := 1.0-exp(-dt*19.0)
 	for i in gear.guns.size():
 		var g := gear.guns[i]
-		g.pos = g.pos.lerp(w.anchor(i),1.0-exp(-dt*19.0))
-		g.recoil = maxf(0,g.recoil-dt*(11.0 if g.kind in [Gun.WHEEL,Gun.LASER,Gun.TWIN] else 5.4))
+		g.pos = g.pos.lerp(w.anchor(i),pos_k)
+		var fast_recoil := g.kind==Gun.WHEEL or g.kind==Gun.LASER or g.kind==Gun.TWIN
+		g.recoil = maxf(0,g.recoil-dt*(11.0 if fast_recoil else 5.4))
 		g.cooldown = maxf(0,g.cooldown)-dt
 		refresh[i] -= dt
 		var e = sights[i]
@@ -133,6 +135,8 @@ func _target(w: World, origin: Vector3, kind: int, cover := false, rank := 0) ->
 	var player: Vector3 = w.player
 	var reach_sq: float = pow(Elements.WAVE_RADIUS+0.85*rank,2)+0.00002 if kind==Gun.GONG else w.REACH*w.REACH
 	var reach := _local_reach(kind,rank)
+	var local_sq := reach*reach
+	var use_local := reach>0.0
 	origin.y = 0
 	# A guardian can finish a committed attack while locked to a phase
 	# threshold. Use this window to clear its escort. Damage resistance on
@@ -143,8 +147,7 @@ func _target(w: World, origin: Vector3, kind: int, cover := false, rank := 0) ->
 			continue
 		var d2 := player.distance_squared_to(e.p)
 		var near := origin.distance_squared_to(e.p)
-		var outside := near > reach*reach if reach>0 else d2 > reach_sq
-		if outside:
+		if (near > local_sq) if use_local else (d2 > reach_sq):
 			continue
 		var weight := -d2*0.65-near*0.35
 		match kind:

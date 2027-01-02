@@ -218,8 +218,11 @@ func _enemies(dt: float) -> void:
 		# into Euler angles for every body on every simulation tick.
 		var rise := smoothstep(0.00,0.28,e.age)
 		var body_scale := 0.91 if model._small else 1.0
-		var frame := Basis(Vector3.UP,model.heading).scaled(Vector3.ONE*maxf(0.015,body_scale*rise))
-		model.transform = Transform3D(frame,e.p+Vector3.UP*e.lift)
+		var s := maxf(0.015,body_scale*rise)
+		var c := cos(model.heading)*s
+		var sn := sin(model.heading)*s
+		var frame := Basis(Vector3(c,0.0,-sn),Vector3(0.0,s,0.0),Vector3(sn,0.0,c))
+		model.transform = Transform3D(frame,Vector3(e.p.x,e.p.y+e.lift,e.p.z))
 		if model._solar:
 			rise = smoothstep(0.0,0.63,e.age)
 			model.scale = Vector3.ONE*maxf(0.015,rise)
@@ -459,3 +462,73 @@ func _showcase(dt: float) -> void:
 	g.aim = Vector3(-0.73,0.12+0.06*sin(w.elapsed*1.71),0.73).normalized()
 	g.charge = sin(w.elapsed*3)*0.35+0.5
 	_guns()
+
+func warm_battle(omni: bool) -> void:
+	# Submit one occluded tiny instance per first-battle shader behind the
+	# loading screen so WebGL compiles both unlit and omni-lit variants
+	# before active combat begins.
+	var tiny := Transform3D(Basis.from_scale(Vector3(0.01,0.01,0.01)),w.player+Vector3(0,-2.0,0))
+	var blank := Color(0,0,0,0)
+	effects.glow.set_instance_transform(0,tiny)
+	effects.glow.set_instance_color(0,blank)
+	effects.glow.set_instance_custom_data(0,blank)
+	effects.glow.visible_instance_count = maxi(1,effects.glow.visible_instance_count)
+	effects.brush.multimesh.set_instance_transform(0,tiny)
+	effects.brush.multimesh.set_instance_color(0,blank)
+	effects.brush.multimesh.set_instance_custom_data(0,blank)
+	effects.brush.multimesh.visible_instance_count = 1
+	effects.fire.crowns.set_instance_transform(0,tiny)
+	effects.fire.crowns.set_instance_custom_data(0,blank)
+	effects.fire.crowns.visible_instance_count = 1
+	effects.fire.chips.set_instance_transform(0,tiny)
+	effects.fire.chips.set_instance_color(0,blank)
+	effects.fire.chips.set_instance_custom_data(0,Color(0,7,0,0))
+	effects.fire.chips.visible_instance_count = 1
+	effects.pickups.set_instance_transform(0,tiny)
+	effects.pickups.visible_instance_count = 1
+	inductor.multimesh.set_instance_transform(0,tiny)
+	inductor.multimesh.set_instance_color(0,blank)
+	inductor.multimesh.set_instance_custom_data(0,blank)
+	inductor.multimesh.visible_instance_count = 1
+	afterglow.multimesh.set_instance_transform(0,tiny)
+	afterglow.multimesh.set_instance_color(0,blank)
+	afterglow.multimesh.set_instance_custom_data(0,Color(0,1,0,0))
+	afterglow.multimesh.visible_instance_count = 1
+	afterglow.visible = true
+	if not warning_bank.idle.is_empty():
+		var wnode: Warning = warning_bank.idle[0]
+		if not wnode.pieces.is_empty():
+			for j in range(1,wnode.pieces.size()):
+				wnode.pieces[j].visible = false
+			var p0: MeshInstance3D = wnode.pieces[0]
+			p0.visible = true
+			p0.position = w.player+Vector3(0,-2.0,0)
+			p0.scale = Vector3(0.01,1.0,0.01)
+			p0.set_instance_shader_parameter(&"form",0)
+			p0.set_instance_shader_parameter(&"charge",0.0)
+			wnode.visible = true
+	if omni and not effects.lights.is_empty():
+		var lamp: OmniLight3D = effects.lights[0]
+		lamp.position = w.player+Vector3.UP*0.5
+		lamp.light_color = Color.WHITE
+		lamp.light_energy = 0.001
+		lamp.omni_range = 4.0
+		lamp.visible = true
+
+func end_warm_battle() -> void:
+	if not effects.lights.is_empty():
+		effects.lights[0].visible = false
+		effects.lights[0].light_energy = 0.0
+	if not warning_bank.idle.is_empty():
+		var wnode: Warning = warning_bank.idle[0]
+		wnode.visible = false
+		for p in wnode.pieces:
+			p.visible = true
+			p.scale = Vector3.ONE
+	afterglow.clear()
+	inductor.clear()
+	effects.brush.clear()
+	effects.fire.clear()
+	effects.glow.visible_instance_count = 0
+	effects.pickups.visible_instance_count = 0
+	refresh_scene = true

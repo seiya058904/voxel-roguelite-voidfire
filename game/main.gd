@@ -21,6 +21,7 @@ var rng := RandomNumberGenerator.new()
 var browser: JavaScriptObject
 var browser_event: JavaScriptObject
 var warming := false
+var warming_stage := 0
 var warmed := false
 
 func _ready() -> void:
@@ -192,7 +193,7 @@ func _effect(key: String, a: Vector3, b: Vector3, value: float) -> void:
 		if w.arsenal.firing_mount and w.arsenal.firing_mount.flash_key()==key:
 			field.effects.latch(w.arsenal.firing_mount)
 		field.accent(key,a,b,value,w.arsenal.firing_rank)
-		if key in ["arrival","phase"]:
+		if key=="arrival" or key=="phase":
 			ui.coronation = 1.09
 			ui.sun_phase = 0 if key=="arrival" else int(value)
 	if key=="hurt":
@@ -242,12 +243,19 @@ func act(key: String, n := 0) -> void:
 				# Let the browser paint the transition before the synchronous
 				# WebGL link. The first enemy and FX passes cost no game time.
 				warming = true
+				warming_stage = 0
 				browser.prepare()
 				await RenderingServer.frame_post_draw
 				await get_tree().process_frame
 				_begin()
+				warming_stage = 1
+				field.refresh_scene = true
 				await RenderingServer.frame_post_draw
-				field.effects.glow.visible_instance_count = 0
+				warming_stage = 2
+				field.refresh_scene = true
+				await RenderingServer.frame_post_draw
+				warming_stage = 0
+				field.end_warm_battle()
 				warmed = true
 				warming = false
 				browser.ready()
@@ -441,7 +449,7 @@ func advance(dt: float, direction: Vector3) -> void:
 	w.step(dt,direction)
 
 func _process(dt: float) -> void:
-	var active := not ui.pause and w.phase==World.Phase.FIGHT
+	var active := not ui.pause and not warming and w.phase==World.Phase.FIGHT
 	sound.dim = ui.pause or w.phase==World.Phase.CHOICE
 	var frame_delta := minf(dt,0.1) if active and hit_stop<=0 else 0.0
 	var hide_stage := ui.modal() if ui.menu else w.phase!=World.Phase.FIGHT
@@ -450,7 +458,7 @@ func _process(dt: float) -> void:
 		field.market.covered(hide_stage)
 	if not hide_stage:
 		field.update(frame_delta)
-		if warming and not ui.menu:
-			field.effects.glow.visible_instance_count = 1
+		if warming_stage > 0 and not ui.menu:
+			field.warm_battle(warming_stage == 2)
 	if replay:
 		replay.measure()

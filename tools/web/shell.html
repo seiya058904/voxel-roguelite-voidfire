@@ -224,7 +224,7 @@ window.VoidfireWeb = {
         window.addEventListener('blur', () => listener?.('blur'));
         document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(); else fit(); });
     },
-    enteredBattle() { setTimeout(() => window.VoidfirePrograms?.encounters('@ENCOUNTERS_URL@'), 12000); },
+    enteredBattle() { setTimeout(() => window.VoidfirePrograms?.encounters('@ENCOUNTERS_URL@'), 4000); },
     focused() { return document.hasFocus() && !document.hidden && !portrait(); },
     prepare() {
         if (terminal) return;

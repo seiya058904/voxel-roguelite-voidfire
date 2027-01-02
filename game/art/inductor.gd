@@ -28,6 +28,7 @@ func clear() -> void:
 	multimesh.visible_instance_count = 0
 
 func pulse(gun: Node3D, g: Build.Mount) -> void:
+	if count >= multimesh.instance_count: return
 	var motor = gun.carrier
 	var power: float = clampf(0.624*motor.brace,0,1)
 	var age: float = minf(1.0,motor.age/minf(0.292,motor.loadout.w))

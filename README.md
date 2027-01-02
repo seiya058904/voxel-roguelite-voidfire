@@ -2,14 +2,14 @@
 <p align="center">
   <strong>Six worlds. Fifteen waves. One panda mechanic.</strong><br>
   <a href="https://seiya058904.github.io/voxel-roguelite-voidfire/">Play in your browser</a> &nbsp; · &nbsp;
-  <a href="https://github.com/seiya058904/voxel-roguelite-voidfire/releases/download/v3.0.0/Voidfire-3.0.0-Windows-x64.zip">Download for Windows x64</a> &nbsp; · &nbsp;
+  <a href="https://github.com/seiya058904/voxel-roguelite-voidfire/releases/download/v3.0.1/Voidfire-3.0.1-Windows-x64.zip">Download for Windows x64</a> &nbsp; · &nbsp;
   <a href="docs/试玩说明.txt">中文游玩指南</a> &nbsp; · &nbsp;
-  <a href="https://github.com/seiya058904/voxel-roguelite-voidfire/releases/download/v3.0.0/SHA256.txt">SHA-256</a>
+  <a href="https://github.com/seiya058904/voxel-roguelite-voidfire/releases/download/v3.0.1/SHA256.txt">SHA-256</a>
 </p>
 
 [![The panda mechanic and the six-barrel cannon in the lantern market](docs/v3/media/moon-title.webp)](https://seiya058904.github.io/voxel-roguelite-voidfire/)
 
-**Windows and Web 3.0.0** · Single player · Simplified Chinese · Godot 4.8
+**Windows and Web 3.0.1** · Single player · Simplified Chinese · Godot 4.8
 
 Skate over a canal of clockwork fish. Pick up batteries to level up, then spend them on six orbiting gun mounts. The weapons aim and fire on their own. You steer through the gaps, decide when to fuse a pair of guns and take on the guardian of your chosen district.
 
@@ -19,7 +19,7 @@ Skate over a canal of clockwork fish. Pick up batteries to level up, then spend 
 
 ![Two fingers control movement and the camera independently in landscape](docs/v3/media/landscape.png)
 
-**[Windows x64](https://github.com/seiya058904/voxel-roguelite-voidfire/releases/tag/v3.0.0)** uses Direct3D 12. Extract the entire unsigned archive. Launch `Voidfire.exe` with `Voidfire.pck` beside it. A Chinese fallback font is included. Settings live in `%APPDATA%\Voidfire\preferences.cfg`.
+**[Windows x64](https://github.com/seiya058904/voxel-roguelite-voidfire/releases/tag/v3.0.1)** uses Direct3D 12. Extract the entire unsigned archive. Launch `Voidfire.exe` with `Voidfire.pck` beside it. A Chinese fallback font is included. Settings live in `%APPDATA%\Voidfire\preferences.cfg`.
 
 > **Graphics advisory**
 >
@@ -86,8 +86,8 @@ $env:GODOT_BIN = 'C:\Godot\Godot_v4.8-stable_win64_console.exe'
 ./tools/build_web.ps1 -ReuseWindowsBake
 ```
 
-The build precomputes 34 weapon assemblies, 46 enemy meshes, six district scenes and 128 lossless portraits. Source runs use procedural geometry. The Windows archive lands at `build/Voidfire-3.0.0-Windows-x64.zip`. For subsequent builds use fresh directories with `-OutputDir` and pass the corresponding ZIP to the tests with `-Archive`.
+The build precomputes 34 weapon assemblies, 46 enemy meshes, six district scenes and 128 lossless WebP portraits. Source runs use procedural geometry. The Windows archive lands at `build/Voidfire-3.0.1-Windows-x64.zip`. For subsequent builds use fresh directories with `-OutputDir` and pass the corresponding ZIP to the tests with `-Archive`.
 
-[CI](.github/workflows/windows.yml) verifies combat, presentation, input, campaigns and the extracted executable before exporting the Web build. See the [Web build notes](docs/Web.md), [deployed revision](https://seiya058904.github.io/voxel-roguelite-voidfire/revision.json), [3.0 release notes](docs/v3/RELEASE.md), [measurements](docs/v3/Performance.md) and [acceptance report](docs/v3/Acceptance.md). The [2.1 release](docs/v21/RELEASE.md), [2.0 archive](docs/v2/RELEASE.md) and [earlier art credits](docs/v2/美术与研究.md) remain available.
+[CI](.github/workflows/windows.yml) verifies combat, presentation, input, campaigns and the extracted executable before exporting the Web build. See the [Web build notes](docs/Web.md), [deployed revision](https://seiya058904.github.io/voxel-roguelite-voidfire/revision.json), [3.0.1 release notes](docs/v3/RELEASE.md), [measurements](docs/v3/Performance.md) and [acceptance report](docs/v3/Acceptance.md). The [2.1 release](docs/v21/RELEASE.md), [2.0 archive](docs/v2/RELEASE.md) and [earlier art credits](docs/v2/美术与研究.md) remain available.
 
 © 2026 seiya058904. [All rights reserved](LICENSE). The official Windows release is available for personal, non-commercial play. The public source is available for inspection. Godot and third-party material retain their own licenses, including the [bundled font](tools/web/OFL.txt).

@@ -1,6 +1,6 @@
 体素肉鸽：虚空火力
 Voxel Roguelite: Voidfire
-月相回响  ·  3.0.0  ·  Windows x64
+月相回响  ·  3.0.1  ·  Windows x64
 
 完整解压后双击 Voidfire.exe，请把 Voidfire.pck 留在同一目录。需要支持 Direct3D 12 的显卡驱动。游戏已附中文备用字体。
 Windows 默认使用 Direct3D 12。本机 RX 7900 XT（驱动 31.0.24033.1003）在 Direct3D 12 和 Vulkan 下都曾出现图形超时，可能导致游戏退出和桌面中断。启动前请保存其他工作。若出现设备丢失、超时或桌面中断，请立即停止游玩。

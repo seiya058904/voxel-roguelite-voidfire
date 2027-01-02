@@ -1,6 +1,6 @@
 # Replays do not read or update the user's preferences.
 param(
-    [string] $Executable = (Join-Path $PSScriptRoot '..\build\3.0.0\Voidfire.exe'),
+    [string] $Executable = (Join-Path $PSScriptRoot '..\build\3.0.1\Voidfire.exe'),
     [switch] $Pressure,
     [switch] $Headless,
     [ValidateRange(0,419)][int] $Crowd = 0,

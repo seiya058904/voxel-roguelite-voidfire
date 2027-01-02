@@ -243,12 +243,20 @@ class Zone:
 		if form==Form.RING:
 			var d := at.distance_to(a)
 			return maxf(d-radius,inner-d)-margin
-		var closest := a if a.is_equal_approx(b) else Geometry3D.get_closest_point_to_segment(at,a,b)
-		return at.distance_to(closest) - radius - margin
+		var abx := b.x-a.x
+		var abz := b.z-a.z
+		var ab2 := abx*abx+abz*abz
+		var dx := at.x-a.x
+		var dz := at.z-a.z
+		if ab2>1e-10:
+			var t := clampf((dx*abx+dz*abz)/ab2,0.0,1.0)
+			dx -= abx*t
+			dz -= abz*t
+		return sqrt(dx*dx+dz*dz) - radius - margin
 
 
 static func is_boss(kind: int) -> bool:
-	return kind == FINAL or Regents.PHASES.has(kind)
+	return kind == FINAL or kind >= Kind.FOUNDRY
 
 
 static func title(kind: int,tier: int) -> String:
@@ -256,7 +264,7 @@ static func title(kind: int,tier: int) -> String:
 
 
 static func is_elite(kind: int) -> bool:
-	return kind in ELITES or is_boss(kind)
+	return kind >= Kind.BARGE or kind == Kind.LION or (kind >= Kind.FOX and kind <= FINAL)
 
 
 static func tell(e) -> String:
@@ -674,6 +682,8 @@ static func _movement(w: World,e: World.Enemy,dist: float) -> Vector3:
 
 const NO_WINDUP := [0,4,Kind.SKEWER,Kind.ROLL,Kind.FERRET]
 const CONTACT := [0,1,3,4,6,7,8,9,10,11,12,Kind.SKEWER,Kind.ROLL,Kind.SCARAB,Kind.FERRET]
+const _NO_WINDUP_MASK: int = (1<<0)|(1<<4)|(1<<Kind.SKEWER)|(1<<Kind.ROLL)|(1<<Kind.FERRET)
+const _CONTACT_MASK: int = (1<<0)|(1<<1)|(1<<3)|(1<<4)|(1<<6)|(1<<7)|(1<<8)|(1<<9)|(1<<10)|(1<<11)|(1<<12)|(1<<Kind.SKEWER)|(1<<Kind.ROLL)|(1<<Kind.SCARAB)|(1<<Kind.FERRET)
 
 static func _walk(w: World,e: World.Enemy,dt: float) -> void:
 	if e.kind>=Kind.TOP:
@@ -686,7 +696,7 @@ static func _walk(w: World,e: World.Enemy,dt: float) -> void:
 		delta *= 0.54
 	e.p = (e.p+(delta+e.impulse)*dt).clamp(-w.LIMIT,w.LIMIT)
 	e.impulse = e.impulse.move_toward(Vector3.ZERO,14.0*dt)
-	if e.cd<=0 and e.kind not in NO_WINDUP:
+	if e.cd<=0 and (_NO_WINDUP_MASK & (1<<e.kind))==0:
 		var attack := _pattern(w,e)
 		if attack != Art.IDLE:
 			_windup(w,e,attack)
@@ -694,7 +704,7 @@ static func _walk(w: World,e: World.Enemy,dt: float) -> void:
 	var reach: float = RADIUS[e.kind]+w.PLAYER_R
 	# Passing under the crow while its wings fold is a viable escape.
 	# Every source of damage from this boss must have a committed tell.
-	if (e.kind in CONTACT
+	if ((_CONTACT_MASK & (1<<e.kind))!=0
 			and (e.kind!=Kind.ROLL or e.age>=0.28) and e.p.distance_squared_to(w.player) < reach*reach):
 		w._hurt(2 if is_elite(e.kind) else 1,e.p,e.kind)
 
@@ -712,7 +722,7 @@ static func ai(w: World,e: World.Enemy,dt: float) -> void:
 			e.dir = e.p.direction_to(w.player)
 			return
 		if damage_cap(e) <= 0.001:
-			if e.tier == 2 or e.cycle == 0 or e.state in [w.Act.WIND,w.Act.SEQUENCE]:
+			if e.tier == 2 or e.cycle == 0 or e.state==w.Act.WIND or e.state==w.Act.SEQUENCE:
 				e.guard = maxf(e.guard,0.21)
 			else:
 				e.tier += 1

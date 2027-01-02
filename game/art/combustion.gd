@@ -51,6 +51,7 @@ func end() -> void:
 	chips.visible_instance_count = impacts
 
 func crown(at: Vector3, face: Basis, size: float, phase: float, form: int, echo: bool) -> void:
+	if count >= crowns.instance_count: return
 	var frame := Transform3D(face.scaled_local(Vector3.ONE*size),at)
 	var spin := sin(at.x*61.42+at.z*14.72)
 	crowns.set_instance_transform(count,frame)
@@ -58,11 +59,13 @@ func crown(at: Vector3, face: Basis, size: float, phase: float, form: int, echo:
 	count += 1
 
 func crack(at: Vector3, plane: Basis, size: float, phase: float) -> void:
+	if cracks >= seals.instance_count: return
 	seals.set_instance_transform(cracks,Transform3D(plane.scaled_local(Vector3.ONE*size),at))
 	seals.set_instance_custom_data(cracks,Color(phase,6,0,0))
 	cracks += 1
 
 func splinters(at: Vector3, plane: Basis, size: float, phase: float, family: int, tint: Color) -> void:
+	if impacts >= chips.instance_count: return
 	# One pulse submits one eight-chip cluster, including on critical hits.
 	chips.set_instance_transform(impacts,Transform3D(plane.scaled_local(Vector3.ONE*size),at))
 	chips.set_instance_custom_data(impacts,Color(phase,7,family,0))

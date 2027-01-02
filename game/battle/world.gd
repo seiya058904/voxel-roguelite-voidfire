@@ -440,7 +440,9 @@ func _separate() -> void:
 		if Encounter.is_elite(e.kind):
 			chief = e
 			continue
-		var slot := (int((e.p.z+24)/CELL_SIZE)+2)*GRID_WIDTH + int((e.p.x+34)/CELL_SIZE)+2
+		var gx := clampi(int((e.p.x+34)/CELL_SIZE)+2,1,GRID_WIDTH-2)
+		var gz := clampi(int((e.p.z+24)/CELL_SIZE)+2,1,28)
+		var slot := gz*GRID_WIDTH + gx
 		# Traverse the same 3x3 neighbours in insertion order without allocating
 		# a three-element array for each enemy on each physics tick.
 		for row in range(slot-GRID_WIDTH,slot+GRID_WIDTH+1,GRID_WIDTH):
@@ -481,6 +483,7 @@ func orb_next(o: Orb,origin: Vector3,at: Vector3,dt: float,recalled: bool) -> Ve
 	return origin.move_toward(o.home if recalled else o.turn,travel.length())
 
 func _hostiles(dt: float) -> void:
+	var hit_rad := PLAYER_R+Encounter.SHOT_RADIUS
 	for i in range(orbs.size()-1,-1,-1):
 		var o := orbs[i]
 		if not o.hostile:
@@ -495,7 +498,7 @@ func _hostiles(dt: float) -> void:
 			# A parry can kill the guardian. The victory beat starts now,
 			# before another projectile in the same step can damage the pilot.
 			if final_clock>=0: return
-		elif at.distance_to(player) <= PLAYER_R+Encounter.SHOT_RADIUS:
+		elif at.distance_to(player) <= hit_rad:
 			_hurt(2 if o.big else 1,o.p,o.source)
 			orbs.remove_at(i)
 			if gear.hp<=0: return
@@ -511,12 +514,18 @@ func _hostiles(dt: float) -> void:
 
 func _pickups(dt: float) -> void:
 	var reach := gear.pickup_radius()
+	var reach_sq := reach*reach
+	var px := player.x
+	var pz := player.z
 	for i in range(cells.size()-1,-1,-1):
 		var c := cells[i]
 		c.age += dt
-		var distance := c.p.distance_to(player)
-		if distance>=reach and c.age<=4.2:
+		var dx := c.p.x-px
+		var dz := c.p.z-pz
+		var d2 := dx*dx+dz*dz
+		if d2>=reach_sq and c.age<=4.2:
 			continue
+		var distance := sqrt(d2)
 		# Tether stragglers faster on the long return from the other end of
 		# the arena. Capture on the crossing tick, even while running away.
 		var travel := dt*clampf(18.0+distance*1.45,19.2,42.0)

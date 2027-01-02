@@ -1,8 +1,8 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
 
-// One transparent batch. X selects the profile, Y is the simulation phase.
-// An explicit phase keeps motion frozen whenever the game pauses.
+// Core additive profiles (0..12). Tech (13..25) and district (26..43) profiles
+// live in sibling additive batches so wave 1 never pays for late-run shaders.
 uniform vec2 apron = vec2(34.0,23.0);
 uniform vec3 hero_focus;
 varying flat vec4 profile;
@@ -21,45 +21,12 @@ float grain(vec2 p) {
 	return fract((q.x + q.y) * q.z);
 }
 
-#include "energy.gdshaderinc"
-#include "device.gdshaderinc"
-#include "link.gdshaderinc"
-#include "coast.gdshaderinc"
-#include "parade.gdshaderinc"
-#include "ceremony.gdshaderinc"
-#include "timetable.gdshaderinc"
-#include "eclipse.gdshaderinc"
-
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float d2 = dot(p, p);
 	vec3 light = COLOR.rgb;
 	float t = profile.y;
-	if (profile.x>25.5) {
-		if (abs(deck.x)>apron.x || abs(deck.y)>apron.y) discard;
-		if (profile.x>40.5) {
-			light = dogstar(p,profile.x,t,profile.w,light);
-		} else if (profile.x>36.5) {
-			light = timetable(p,profile.x,t,profile.w,light);
-		} else if (profile.x>32.5) {
-			light = ceremony(p,profile.x,t,profile.w,light);
-		} else if (profile.x>27.5) {
-			light = parade_glow(p,profile.x,t,profile.w,light);
-		} else if (profile.x<26.5) {
-			light = toll(p,t,profile.w,light);
-		} else {
-			light = ticket(p,t,light);
-		}
-	} else if (profile.x>22.5) {
-		if (profile.x<24.5 && (abs(deck.x)>apron.x || abs(deck.y)>apron.y)) {
-			discard;
-		}
-		light = attachment(UV,profile.x,t,light,deck);
-	} else if (profile.x>17.5) {
-		light = instrument(UV,profile.x,t,light);
-	} else if (profile.x>12.5) {
-		light = energy_field(UV,profile.x,t,light);
-	} else if (profile.x < 0.5) {
+	if (profile.x < 0.5) {
 		// Subtle halo behind opaque sparks, jets and pickups.
 		light *= exp(-5.2 * d2);
 	} else if (profile.x < 1.5) {

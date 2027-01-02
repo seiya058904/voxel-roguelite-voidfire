@@ -29,6 +29,8 @@ var font: Font
 var number: Font
 var gleam := GradientTexture2D.new()
 var clock := 0.0
+var _widths: Dictionary = {}
+static var _moons: Dictionary = {}
 
 func _picture(group: int,id: int) -> Texture2D:
 	var key := group*256+id
@@ -76,9 +78,20 @@ func _theme() -> void:
 	gleam.fill_from = Vector2(0.5,0.5)
 	gleam.fill_to = Vector2(1,0.5)
 
+func _string_width(f: Font, s: String, px: int, numeric: bool) -> float:
+	var key := (px*2+int(numeric))*1000003 ^ hash(s)
+	var cached: Variant = _widths.get(key)
+	if cached != null and cached[0] == s and cached[1] == px and cached[2] == numeric:
+		return cached[3]
+	var w := f.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+	if _widths.size() > 512:
+		_widths.clear()
+	_widths[key] = [s,px,numeric,w]
+	return w
+
 func _text(s: String, center: Vector2, px: int, color: Color = LIGHT, numeric := false, left := false, edge := 0) -> void:
 	var f := number if numeric else font
-	var width := f.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+	var width := _string_width(f,s,px,numeric)
 	var at := center + Vector2(0 if left else -width/2, (f.get_ascent(px)-f.get_descent(px))/2)
 	at = at.round()
 	if edge:
@@ -88,7 +101,7 @@ func _text(s: String, center: Vector2, px: int, color: Color = LIGHT, numeric :=
 # Shop offers and notes contain both full-width Han glyphs and narrow
 # digits. Keep a fixed column width in both the system and the Web font.
 func _fit_text(s: String, center: Vector2, width: float, px: int, color := LIGHT, edge := 0) -> void:
-	var measured := font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+	var measured := _string_width(font,s,px,false)
 	if measured>width:
 		px = floori(px*(width-2)/measured)
 	_text(s,center,px,color,false,false,edge)
@@ -388,13 +401,24 @@ func _leaf(r: Rect2,lit: bool,picked: bool,hue: Color) -> void:
 		_edging(r,tone)
 
 func _coin_moon(at: Vector2,radius: float,color: Color,phase := 0.0) -> void:
+	var qphase := roundi(phase*1000.0)
+	var unit: PackedVector2Array = _moons.get(qphase,PackedVector2Array())
+	if unit.is_empty():
+		var dir := -1.0 if phase>0.0 else 1.0
+		var inner := dir*(absf(phase)*2.0-1.0)
+		unit.resize(48)
+		for i in 25:
+			var a := PI*(float(i)/24.0-0.5)
+			unit[i] = Vector2(cos(a)*dir,sin(a))
+		for i in range(1,24):
+			var a := PI*(0.5-float(i)/24.0)
+			unit[24+i] = Vector2(cos(a)*inner,sin(a))
+		if _moons.size() < 64:
+			_moons[qphase] = unit
 	var p := PackedVector2Array()
-	for i in 25:
-		var a := PI*(float(i)/24-0.5)
-		p.append(at+Vector2(cos(a) * (-1 if phase>0 else 1),sin(a))*radius)
-	for i in range(1,24):
-		var a := PI*(0.5-float(i)/24)
-		p.append(at+Vector2(cos(a)*(-1 if phase>0 else 1)*(absf(phase)*2-1),sin(a))*radius)
+	p.resize(48)
+	for i in 48:
+		p[i] = at+unit[i]*radius
 	draw_colored_polygon(p,color)
 
 func _fan_emblem(p: Vector2,tint: Color,s := 1.0) -> void:

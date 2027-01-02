@@ -58,7 +58,7 @@ $hooks = [ordered]@{
     'GLctx.compileShader(GL.shaders[shader])' = 'VoidfirePrograms.compile(GLctx,GL.shaders[shader])'
     'GLctx.getShaderParameter(GL.shaders[shader],pname)' = 'VoidfirePrograms.shaderParam(GLctx,GL.shaders[shader],pname)'
     'GLctx.attachShader(GL.programs[program],GL.shaders[shader])' = 'VoidfirePrograms.attach(GL.programs[program],GL.shaders[shader]);GLctx.attachShader(GL.programs[program],GL.shaders[shader])'
-    'GLctx.transformFeedbackVaryings(program,vars,bufferMode)' = 'VoidfirePrograms.skip(GLctx,program);GLctx.transformFeedbackVaryings(program,vars,bufferMode)'
+    'GLctx.transformFeedbackVaryings(program,vars,bufferMode)' = 'VoidfirePrograms.tf(GLctx,program,vars,bufferMode);GLctx.transformFeedbackVaryings(program,vars,bufferMode)'
     'GLctx.linkProgram(program);' = 'program=VoidfirePrograms.link(GLctx,program,GL.programs);'
 }
 foreach ($entry in $hooks.GetEnumerator()) {
@@ -77,8 +77,13 @@ function Copy-VoidfirePrograms([string]$Source,[string]$Suffix) {
         $gz = [IO.Compression.GZipStream]::new($fs, [IO.Compression.CompressionMode]::Decompress)
         $sr = [IO.StreamReader]::new($gz, [Text.Encoding]::UTF8)
         $parsed = $sr.ReadToEnd() | ConvertFrom-Json
-        if ($parsed.Count -ne 3 -or $parsed[0].Count -le 0 -or $parsed[0].Count -ge 16000 -or $parsed[1].Count -le 0 -or $parsed[1].Count -gt 640 -or $parsed[2].Count -le 0 -or $parsed[2].Count -gt 320) {
+        if ($parsed.Count -ne 3 -or $parsed[0].Count -le 0 -or $parsed[0].Count -ge 20000 -or $parsed[1].Count -le 0 -or $parsed[1].Count -gt 800 -or $parsed[2].Count -le 0 -or $parsed[2].Count -gt 400) {
             throw "Invalid shader catalogue schema in $Source"
+        }
+        foreach ($entry in $parsed[2]) {
+            if ($entry.Count -ne 2 -and $entry.Count -ne 4) {
+                throw "Invalid program entry in $Source"
+            }
         }
     } finally {
         $fs.Dispose()

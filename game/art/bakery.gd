@@ -4,8 +4,8 @@ static var packaged := not OS.has_feature("editor") or FileAccess.file_exists("r
 
 const PORTRAITS := ["gun","mod","foe"]
 
-# A single Zstd frame per image avoids dispatching hundreds of tiny
-# compressed blocks when opening a 12-item page.
+# Lossless WebP cuts baked portrait storage by ~32% while preserving
+# bit-exact RGBA8 pixels on decode (verified by tools/v21/bake.gd).
 @export_storage var size := Vector2i.ZERO
 @export_storage var format := Image.FORMAT_RGBA8
 @export_storage var raw_size := 0
@@ -14,11 +14,14 @@ const PORTRAITS := ["gun","mod","foe"]
 func encode(image: Image) -> void:
 	size = image.get_size()
 	format = image.get_format()
-	var rgba := image.get_data()
-	raw_size = rgba.size()
-	data = rgba.compress(FileAccess.COMPRESSION_ZSTD)
+	raw_size = 0
+	data = image.save_webp_to_buffer(false)
 
 func decode() -> Image:
+	if raw_size == 0:
+		var img := Image.new()
+		img.load_webp_from_buffer(data)
+		return img
 	return Image.create_from_data(size.x,size.y,false,format,data.decompress(raw_size,FileAccess.COMPRESSION_ZSTD))
 
 static func portrait(group: int,id: int) -> Texture2D:

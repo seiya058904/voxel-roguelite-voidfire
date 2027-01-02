@@ -1,21 +1,30 @@
 // Optional WebGL 2 parallel shader pre-compilation for Voidfire's first battle.
-// Always applies the canvas DISABLE_LIGHT_AREA specialization on every path.
-// Only pre-links exact transformed vertex/fragment pairs on the real WebGL 2
-// context when KHR_parallel_shader_compile is available. Never fakes compile or
-// link status; any missing catalogue, unsupported extension, transform-feedback
-// program, source mismatch, or context loss falls back to Godot's normal path.
+// Always normalizes scene shaders (DISABLE_LIGHT_AREA and canonical unshaded
+// light flags) on every browser path, including without a catalogue.
+// Pre-links exact transformed vertex/fragment pairs (including transform
+// feedback programs) on the real WebGL 2 context when KHR_parallel_shader_compile
+// is available. Never fakes compile or link status; any missing catalogue,
+// unsupported extension, source mismatch, or context loss falls back cleanly.
 const VoidfirePrograms = (() => {
   const sources = new WeakMap();
   const isVertex = new WeakMap();
   const deferred = new WeakSet();
   const pairs = new WeakMap();
-  // Nested Map<vsText, Map<fsText, WebGLProgram[]>> avoids giant string concats
-  // while keeping exact byte-for-byte vertex + fragment source equality.
+  const tfInfo = new WeakMap();
+  // Nested Map<vsText, Map<fsKey, WebGLProgram[]>> avoids giant string concats
+  // while keeping exact byte-for-byte vertex + fragment (+ TF) equality.
   const ready = new Map();
   const preVert = new Map();
   const preFrag = new Map();
   const vertUses = new Map();
   const fragUses = new Map();
+  const UNSHADED_FLAGS = [
+    '#define DISABLE_LIGHT_DIRECTIONAL\n',
+    '#define DISABLE_LIGHT_OMNI\n',
+    '#define DISABLE_LIGHT_SPOT\n',
+    '#define DISABLE_LIGHTMAP\n',
+    '#define DISABLE_REFLECTION_PROBE\n',
+  ];
   const stats = {
     active: false,
     submitted: 0,
@@ -26,28 +35,39 @@ const VoidfirePrograms = (() => {
   };
   let catalogue = null;
   let closed = false;
-  let combat = null;
-  // The first 248 entries cover all three first-wave loadouts.
-  const starters = 248;
   let context = null;
+  let listening = false;
+  let retireTimer = null;
+  let encountersStarted = false;
 
   function normalize(source) {
-    if (
-      typeof source === 'string' &&
-      source.includes('uniform uint area_light_indices[') &&
-      !source.includes('#define DISABLE_LIGHT_AREA\n')
-    ) {
-      return source.replace('#version 300 es\n', '#version 300 es\n#define DISABLE_LIGHT_AREA\n');
+    if (typeof source !== 'string' || !source.includes('uniform uint area_light_indices[')) {
+      return source;
     }
-    return source;
+    let out = source;
+    let inject = '';
+    if (!out.includes('#define DISABLE_LIGHT_AREA\n')) {
+      inject += '#define DISABLE_LIGHT_AREA\n';
+    }
+    if (out.includes('#define MODE_UNSHADED\n')) {
+      for (const flag of UNSHADED_FLAGS) {
+        if (out.includes(flag)) out = out.replace(flag, '');
+        inject += flag;
+      }
+    }
+    return inject ? out.replace('#version 300 es\n', '#version 300 es\n' + inject) : out;
+  }
+
+  function tfKey(varyings, mode) {
+    return mode + ':' + Array.from(varyings).join(',');
   }
 
   function validCatalogue(data) {
     if (!Array.isArray(data) || data.length !== 3) return false;
     const [lines, shaders, entries] = data;
-    if (!Array.isArray(lines) || lines.length === 0 || lines.length >= 16000) return false;
-    if (!Array.isArray(shaders) || shaders.length === 0 || shaders.length > 640) return false;
-    if (!Array.isArray(entries) || entries.length === 0 || entries.length > 320) return false;
+    if (!Array.isArray(lines) || lines.length === 0 || lines.length >= 20000) return false;
+    if (!Array.isArray(shaders) || shaders.length === 0 || shaders.length > 800) return false;
+    if (!Array.isArray(entries) || entries.length === 0 || entries.length > 400) return false;
     for (const item of shaders) {
       if (!Array.isArray(item) || item.length !== 2) return false;
       const [stage, seq] = item;
@@ -57,13 +77,23 @@ const VoidfirePrograms = (() => {
       }
     }
     for (const entry of entries) {
-      if (!Array.isArray(entry) || entry.length !== 2) return false;
+      if (!Array.isArray(entry) || (entry.length !== 2 && entry.length !== 4)) return false;
       const [vsIdx, fsIdx] = entry;
       if (
         !Number.isInteger(vsIdx) || vsIdx < 0 || vsIdx >= shaders.length || shaders[vsIdx][0] !== 0 ||
         !Number.isInteger(fsIdx) || fsIdx < 0 || fsIdx >= shaders.length || shaders[fsIdx][0] !== 1
       ) {
         return false;
+      }
+      if (entry.length === 4) {
+        const [, , varyings, mode] = entry;
+        if (
+          !Array.isArray(varyings) || varyings.length === 0 ||
+          !varyings.every(v => typeof v === 'string' && v.length > 0) ||
+          (mode !== 35980 && mode !== 35981)
+        ) {
+          return false;
+        }
       }
     }
     return true;
@@ -97,13 +127,18 @@ const VoidfirePrograms = (() => {
   }
 
   function reset() {
+    if (retireTimer) {
+      clearTimeout(retireTimer);
+      retireTimer = null;
+    }
     ready.clear();
     preVert.clear();
     preFrag.clear();
     vertUses.clear();
     fragUses.clear();
     context = null;
-    combat = null;
+    listening = false;
+    encountersStarted = false;
     stats.active = false;
   }
 
@@ -114,7 +149,7 @@ const VoidfirePrograms = (() => {
   }
 
   // Mirror the pinned 4.8 WebGL 2 attributes on the *same* canvas.
-  // Submit while the pack, filesystem and Wasm are still being prepared.
+  // Submit the full first-battle catalogue while pack, filesystem and Wasm prepare.
   function prime(canvas) {
     closed = true;
     if (!catalogue) return;
@@ -127,14 +162,8 @@ const VoidfirePrograms = (() => {
   }
 
   function afterTitle() {
-    if (!combat || !context || context.isContextLost()) return;
-    // Spread the optional tail over real frames. A single large submission
-    // can block the next status query when Enter follows the title promptly.
-    const [lines, shaders, entries] = combat;
-    catalogue = [lines, shaders, entries.splice(0, 1)];
-    if (!entries.length) combat = null;
-    submit(context);
-    if (combat) requestAnimationFrame(afterTitle);
+    // All first-battle programs are now queued during prime() so quick entry
+    // never misses Wave-1 shaders or stalls active combat with tail submissions.
   }
 
   function submit(gl) {
@@ -142,11 +171,11 @@ const VoidfirePrograms = (() => {
     const [lines, shaders, entries] = catalogue;
     catalogue = null;
     if (!gl || gl.isContextLost() || !gl.getExtension('KHR_parallel_shader_compile')) return;
-    // The catalogue is ordered by first use. Leave the tail for the title
-    // frame so the compiler can finish the menu before the heavy battle set.
-    // Exact source matching remains authoritative on other browsers.
-    if (!context && entries.length > starters) combat = [lines, shaders, entries.splice(starters)];
-    const required = new Set(entries.flat());
+    const required = new Set();
+    for (const entry of entries) {
+      required.add(entry[0]);
+      required.add(entry[1]);
+    }
     context = gl;
     stats.active = true;
     const texts = new Array(shaders.length);
@@ -175,10 +204,14 @@ const VoidfirePrograms = (() => {
         const fsIdx = entry[1];
         const vsText = texts[vsIdx];
         const fsText = texts[fsIdx];
+        const fsKey = entry.length === 4 ? fsText + '\0' + tfKey(entry[2], entry[3]) : fsText;
         program = gl.createProgram();
         if (!program) break;
         gl.attachShader(program, objs[vsIdx]);
         gl.attachShader(program, objs[fsIdx]);
+        if (entry.length === 4) {
+          gl.transformFeedbackVaryings(program, entry[2], entry[3]);
+        }
         gl.linkProgram(program);
 
         let byFs = ready.get(vsText);
@@ -186,10 +219,10 @@ const VoidfirePrograms = (() => {
           byFs = new Map();
           ready.set(vsText, byFs);
         }
-        let bucket = byFs.get(fsText);
+        let bucket = byFs.get(fsKey);
         if (!bucket) {
           bucket = [];
-          byFs.set(fsText, bucket);
+          byFs.set(fsKey, bucket);
         }
         bucket.push(program);
         program = null;
@@ -211,7 +244,8 @@ const VoidfirePrograms = (() => {
       return;
     }
     gl.flush();
-    if (gl.canvas) {
+    if (!listening && gl.canvas) {
+      listening = true;
       gl.canvas.addEventListener('webglcontextlost', reset, { once: true });
     }
   }
@@ -234,23 +268,28 @@ const VoidfirePrograms = (() => {
     reset();
   }
 
-  // Discard unused starter programs first. Later encounters are a separate
-  // download, so a slow connection never delays the title or battle entry.
+  // Load later-encounter programs while retaining still-unused prelinked
+  // programs so later waves never miss a variant that was already compiled.
+  // When no encounter URL is supplied, retire unused starter programs now.
   async function encounters(url) {
     const gl = context;
-    retire();
-    if (!gl || gl.isContextLost() || !url) return;
+    if (!url) {
+      retire();
+      return;
+    }
+    if (!gl || gl.isContextLost() || encountersStarted) return;
+    encountersStarted = true;
     const data = await download(url);
-    if (!data || gl.isContextLost()) return;
+    if (!data || gl.isContextLost() || context !== gl) return;
     const [lines, shaders, entries] = data;
     function step() {
-      if (gl.isContextLost() || !entries.length) return;
-      catalogue = [lines, shaders, entries.splice(0, 1)];
+      if (gl.isContextLost() || context !== gl || !entries.length) return;
+      catalogue = [lines, shaders, entries.splice(0, 2)];
       submit(gl);
-      if (context && entries.length) setTimeout(() => requestAnimationFrame(step), 65);
+      if (context === gl && entries.length) setTimeout(() => requestAnimationFrame(step), 50);
     }
     requestAnimationFrame(step);
-    setTimeout(() => { entries.length = 0; retire(); }, 600000);
+    retireTimer = setTimeout(() => { entries.length = 0; retire(); }, 600000);
   }
 
   function createShader(gl, type) {
@@ -318,9 +357,19 @@ const VoidfirePrograms = (() => {
     }
   }
 
+  function tf(gl, program, vars, bufferMode) {
+    if (gl === context && !gl.isContextLost() && ready.size && vars && vars.length) {
+      tfInfo.set(program, tfKey(vars, bufferMode));
+      return;
+    }
+    flushDeferred(gl, pairs.get(program));
+    pairs.delete(program);
+  }
+
   function skip(gl, program) {
     flushDeferred(gl, pairs.get(program));
     pairs.delete(program);
+    tfInfo.delete(program);
   }
 
   function releaseShader(gl, text, vert) {
@@ -341,17 +390,20 @@ const VoidfirePrograms = (() => {
 
   function link(gl, program, handles) {
     const pair = pairs.get(program);
+    const tfTag = tfInfo.get(program) || '';
     pairs.delete(program);
+    tfInfo.delete(program);
     if (gl === context && !gl.isContextLost() && pair && pair.length === 2) {
       const vs = pair[0].vert ? pair[0] : pair[1].vert ? pair[1] : null;
       const fs = !pair[0].vert ? pair[0] : !pair[1].vert ? pair[1] : null;
       if (vs && fs && vs.text && fs.text) {
+        const fsKey = tfTag ? fs.text + '\0' + tfTag : fs.text;
         const byFs = ready.get(vs.text);
-        const bucket = byFs ? byFs.get(fs.text) : null;
+        const bucket = byFs ? byFs.get(fsKey) : null;
         if (bucket && bucket.length) {
           const compiled = bucket.pop();
           if (!bucket.length) {
-            byFs.delete(fs.text);
+            byFs.delete(fsKey);
             if (!byFs.size) ready.delete(vs.text);
           }
           sources.delete(vs.shader);
@@ -387,6 +439,7 @@ const VoidfirePrograms = (() => {
     compile,
     shaderParam,
     attach,
+    tf,
     skip,
     link,
     normalize,

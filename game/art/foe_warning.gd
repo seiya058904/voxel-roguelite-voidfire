@@ -6,6 +6,7 @@ const Encounter := preload("res://battle/encounter.gd")
 static var course_strip: PlaneMesh
 var parts: Array[MeshInstance3D] = []
 var pieces: Array[MeshInstance3D] = []
+var _last_charge := -1.0
 
 # Keep inactive assemblies attached, with visibility disabled at the root.
 # One ordinary marker and a volley share a single plane and shader.
@@ -39,11 +40,13 @@ static func sync(parent: Node3D,markers: Dictionary,e: World.Enemy,plane: PlaneM
 	if e.state!=World.Act.WIND and not moving and not delayed:
 		retire(markers,e,bank)
 		return
-	if not markers.has(e):
-		var node = bank.idle.pop_back() if bank and not bank.idle.is_empty() else new()
+	var node = markers.get(e)
+	if not node:
+		node = bank.idle.pop_back() if bank and not bank.idle.is_empty() else new()
 		if not node.get_parent():
 			parent.add_child(node)
 		node.parts.clear()
+		node._last_charge = -1.0
 		for z: Encounter.Zone in e.zones:
 			node._add_zone(z,plane)
 		for j in range(node.parts.size(),node.pieces.size()):
@@ -57,16 +60,16 @@ static func sync(parent: Node3D,markers: Dictionary,e: World.Enemy,plane: PlaneM
 			var progress := Encounter.Wardens.progress(e,e.p)
 			for i in e.zones.size():
 				var route: Encounter.Zone = e.zones[i]
-				_track(markers[e].parts[i],route.a.lerp(route.b,progress),route.b)
+				_track(node.parts[i],route.a.lerp(route.b,progress),route.b)
 		else:
 			var path: Encounter.Zone = e.zones[e.segment]
-			if e.segment>0: markers[e].parts[e.segment-1].visible = false
-			_track(markers[e].parts[e.segment],e.p,path.b)
+			if e.segment>0: node.parts[e.segment-1].visible = false
+			_track(node.parts[e.segment],e.p,path.b)
 	if Encounter.Regents.delayed(e.kind):
 		var time := e.delay+e.beat if delayed else e.delay*e.wind
 		for i in e.zones.size():
 			var z: Encounter.Zone = e.zones[i]
-			var part: MeshInstance3D = markers[e].parts[i]
+			var part: MeshInstance3D = node.parts[i]
 			part.visible = not z.spent
 			if z.spent: continue
 			part.set_instance_shader_parameter(&"charge",minf(1.0,time/(e.delay+z.offset)))
@@ -75,8 +78,11 @@ static func sync(parent: Node3D,markers: Dictionary,e: World.Enemy,plane: PlaneM
 			elif z.form==Encounter.Form.COURSE:
 				part.set_instance_shader_parameter(&"passed",clampf(z.cursor-z.orbit.pad,0.0,1.0))
 		return
-	for part: MeshInstance3D in markers[e].parts:
-		part.set_instance_shader_parameter(&"charge",1.0 if moving else e.wind)
+	var ch := 1.0 if moving else e.wind
+	if ch != node._last_charge:
+		node._last_charge = ch
+		for part: MeshInstance3D in node.parts:
+			part.set_instance_shader_parameter(&"charge",ch)
 
 
 static func _track(lane: MeshInstance3D,from: Vector3,to: Vector3) -> void:

@@ -43,6 +43,13 @@ const JADE_BLADE := Color(0.03,0.89,0.52,0.51)
 const BRASS := Color(0.97,0.45,0.043,0.19)
 const INK := Color(0.004,0.018,0.038,0.0)
 const GROUND := Basis(Vector3.RIGHT,Vector3.FORWARD,Vector3.UP)
+const PLATE_INK := Basis(Vector3(0.2757716,0.0,-0.2757716),Vector3(0.0,0.049,0.0),Vector3(0.2757716,0.0,0.2757716))
+const PLATE_RED := Basis(Vector3(0.1838478,0.0,-0.1838478),Vector3(0.0,0.049,0.0),Vector3(0.1838478,0.0,0.1838478))
+const ORB_POOL_BASIS := Basis(Vector3(1.18,0.0,0.0),Vector3(0.0,0.0,-1.4632),Vector3(0.0,1.0,0.0))
+const ORB_HALO_COL := Color(RED,0.81)
+const ORB_HALO_CUST := Color(0.0,0.0,1.0,0.0)
+const ORB_POOL_COL := Color(RED,0.62)
+const ORB_POOL_CUST := Color(3.0,0.0,1.0,0.0)
 enum Profile { HALO, FLASH, RAIL, LIGHT_POOL, BLAST, WHIRL, MUZZLE, CAPACITOR, CRYSTAL, CRESCENT, SLUG, PRESS, EDGE, FIRE, WAVE, LOTUS, SHIELD, SUN, GATE, DIAL, MINE, RETICLE, SILK, ASH, SUNDIAL, STITCH, TOLL, TICKET, WEB, LUNAR, AURORA, CROSSING, LACQUER,
 	GONG, PETAL, SLUICE, FORGE, FLOE, FROZEN, SHUTTER, TIMECARD, PAW, ECLIPSE, NEBULA }
 const TONE := {"laser":LASER, "frost":FROST, "arc":VIOLET, "chain":VIOLET,
@@ -83,6 +90,11 @@ class Pulse:
 	var ink: Color
 	var mount: World.Build.Mount
 	var trigger: int
+	var group: int
+
+const MAX_LIGHTS_TECH := 384
+const MAX_LIGHTS_DISTRICT := 256
+static var _dispatch: Dictionary = {}
 
 const VIOLET := Color(0.46,0.066,1,0.76)
 const FROST := Color(0.015,0.64,1.0,0.66)
@@ -125,18 +137,33 @@ var m_count := 0
 var s_count := 0
 var pickups := MultiMesh.new()
 var glow := MultiMesh.new()
+var glow_tech := MultiMesh.new()
+var glow_district := MultiMesh.new()
+var glow_tech_node: MultiMeshInstance3D
+var glow_district_node: MultiMeshInstance3D
 var face := Basis.IDENTITY
 var lights: Array[OmniLight3D] = []
 var lamp_id := 0
 var count := 0
 var glints := 0
+var glints_core := 0
+var glints_tech := 0
+var glints_district := 0
 var clock := 0.0
 var dust := 0.0
 var streak := 0
 var last_break := -1.0
 var soft := ShaderMaterial.new()
+var soft_tech := ShaderMaterial.new()
+var soft_district := ShaderMaterial.new()
 
 func _init() -> void:
+	if _dispatch.is_empty():
+		var groups := [Regents.LIFE,Wardens.LIFE,Coast.LIFE,FoeFx.LIFE,Link.LIFE,Boost.LIFE,Device.LIFE,Energy.LIFE,Kinetic.LIFE]
+		for gi in groups.size():
+			for k in groups[gi]:
+				if not _dispatch.has(k):
+					_dispatch[k] = gi+1
 	# A probe may replace the effects node before it enters the tree.
 	add_child(brush)
 	add_child(fire)
@@ -159,6 +186,16 @@ func _ready() -> void:
 	soft.render_priority = -10
 	soft.set_shader_parameter("apron", World.ARENA*0.5)
 	_pool(glow, QuadMesh.new(), soft, MAX_LIGHTS)
+	soft_tech.shader = preload("res://art/discharge_tech.gdshader")
+	soft_tech.render_priority = -10
+	soft_tech.set_shader_parameter("apron", World.ARENA*0.5)
+	glow_tech_node = _pool(glow_tech, QuadMesh.new(), soft_tech, MAX_LIGHTS_TECH)
+	glow_tech_node.visible = false
+	soft_district.shader = preload("res://art/discharge_district.gdshader")
+	soft_district.render_priority = -10
+	soft_district.set_shader_parameter("apron", World.ARENA*0.5)
+	glow_district_node = _pool(glow_district, QuadMesh.new(), soft_district, MAX_LIGHTS_DISTRICT)
+	glow_district_node.visible = false
 	for i in 7:
 		var light := OmniLight3D.new()
 		light.light_energy = 0
@@ -167,11 +204,11 @@ func _ready() -> void:
 		add_child(light)
 		lights.append(light)
 
-func _pool(pool: MultiMesh, mesh: Mesh, material: Material, capacity: int) -> void:
+func _pool(pool: MultiMesh, mesh: Mesh, material: Material, capacity: int) -> MultiMeshInstance3D:
 	var node := MultiMeshInstance3D.new()
 	pool.transform_format = MultiMesh.TRANSFORM_3D
-	pool.use_colors = pool==batch or pool==glow
-	pool.use_custom_data = pool==glow or pool==arrivals
+	pool.use_colors = pool==batch or pool==glow or pool==glow_tech or pool==glow_district
+	pool.use_custom_data = pool==glow or pool==glow_tech or pool==glow_district or pool==arrivals
 	pool.mesh = mesh
 	pool.instance_count = capacity
 	pool.visible_instance_count = 0
@@ -180,6 +217,7 @@ func _pool(pool: MultiMesh, mesh: Mesh, material: Material, capacity: int) -> vo
 	node.multimesh = pool
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
+	return node
 
 # The same twelve bevel-free boxes as _ring, with radius stored separately
 # from the constant width and height. One transform per arrival instead of 12.
@@ -266,11 +304,18 @@ func reset() -> void:
 	cutters.visible_instance_count = 0
 	pickups.visible_instance_count = 0
 	glow.visible_instance_count = 0
+	glow_tech.visible_instance_count = 0
+	glow_district.visible_instance_count = 0
+	if glow_tech_node: glow_tech_node.visible = false
+	if glow_district_node: glow_district_node.visible = false
 	count = 0
 	m_count = 0
 	s_count = 0
 	discs = 0
 	glints = 0
+	glints_core = 0
+	glints_tech = 0
+	glints_district = 0
 	shake = 0
 	clock = 0.0
 	dust = 0.0
@@ -311,6 +356,7 @@ func _pulse(key: String, a: Vector3, b: Vector3, life: float, power: float, rank
 		_recycle(pulses.pop_front())
 	var q: Pulse = spare_pulses.pop_back() if not spare_pulses.is_empty() else Pulse.new()
 	q.kind = key
+	q.group = _dispatch.get(key,0)
 	q.trigger = 0
 	q.a = a
 	q.b = b
@@ -373,37 +419,23 @@ func _sparks(p: Vector3, bias: Vector3, n: int, speed: float, c: Color) -> void:
 
 func emit(key: String, a: Vector3, b: Vector3, power: float, rank := 0, boss := -1,
 		source := -1, echo := false) -> void:
-	if Regents.LIFE.has(key):
-		Regents.emit(self,key,a,b,power)
+	var grp: int = _dispatch.get(key,0)
+	if grp != 0:
+		match grp:
+			1: Regents.emit(self,key,a,b,power)
+			2: Wardens.emit(self,key,a,b,power)
+			3: Coast.emit(self,key,a,b,power)
+			4: FoeFx.emit(self,key,a,b,power)
+			5: Link.emit(self,key,a,b,power)
+			6: Boost.emit(self,key,a,b,power)
+			7: Device.emit(self,key,a,b,power,rank)
+			8: Energy.emit(self,key,a,b,power,rank)
+			9: Kinetic.emit(self,key,a,b,power,rank)
 		return
 	if key=="phase" and World.Encounter.is_boss(boss):
 		_pulse("unseal",a+Vector3.UP*World.HIT_Y[boss],b,0.284,power)
-	if key in ["arrival","phase"] and Regents.COURT.has(boss):
+	if (key=="arrival" or key=="phase") and Regents.COURT.has(boss):
 		Regents.emit(self,Regents.COURT[boss][0],a,b,0.0 if key=="arrival" else power)
-		return
-	if Wardens.LIFE.has(key):
-		Wardens.emit(self,key,a,b,power)
-		return
-	if Coast.LIFE.has(key):
-		Coast.emit(self,key,a,b,power)
-		return
-	if FoeFx.LIFE.has(key):
-		FoeFx.emit(self,key,a,b,power)
-		return
-	if Link.LIFE.has(key):
-		Link.emit(self,key,a,b,power)
-		return
-	if Boost.LIFE.has(key):
-		Boost.emit(self,key,a,b,power)
-		return
-	if Device.LIFE.has(key):
-		Device.emit(self,key,a,b,power,rank)
-		return
-	if Energy.LIFE.has(key):
-		Energy.emit(self,key,a,b,power,rank)
-		return
-	if Kinetic.LIFE.has(key):
-		Kinetic.emit(self,key,a,b,power,rank)
 		return
 	match key:
 		"round","rail","salvo":
@@ -518,21 +550,55 @@ func _light(p: Vector3, axes: Basis, size: Vector2, color: Color, energy: float,
 	# Leave transparent bleed around the pressure front at its full radius.
 	if shape==Profile.BLAST: size *= 1.17
 	var plane := axes.scaled_local(Vector3(size.x,size.y,1))
-	glow.set_instance_transform(glints,Transform3D(plane,p))
-	glow.set_instance_color(glints,Color(color,energy))
-	glow.set_instance_custom_data(glints,Color(float(shape),phase,float(color==RED),inner))
+	var xf := Transform3D(plane,p)
+	var col := Color(color,energy)
+	var custom := Color(float(shape),phase,float(color==RED),inner)
+	if shape <= Profile.EDGE:
+		glow.set_instance_transform(glints_core,xf)
+		glow.set_instance_color(glints_core,col)
+		glow.set_instance_custom_data(glints_core,custom)
+		glints_core += 1
+	elif shape <= Profile.STITCH:
+		if glints_tech >= MAX_LIGHTS_TECH:
+			return
+		glow_tech.set_instance_transform(glints_tech,xf)
+		glow_tech.set_instance_color(glints_tech,col)
+		glow_tech.set_instance_custom_data(glints_tech,custom)
+		glints_tech += 1
+	else:
+		if glints_district >= MAX_LIGHTS_DISTRICT:
+			return
+		glow_district.set_instance_transform(glints_district,xf)
+		glow_district.set_instance_color(glints_district,col)
+		glow_district.set_instance_custom_data(glints_district,custom)
+		glints_district += 1
 	glints += 1
 
 func _pool_light(p: Vector3, size: float, c: Color, energy: float) -> void:
 	var floor_at := Vector3(p.x,0.018,p.z)
 	_light(floor_at,GROUND,Vector2(size,size*1.24),c,energy,Profile.LIGHT_POOL)
 
+static func _align_z_scaled(dir: Vector3, width: float, span: float) -> Basis:
+	var x: Vector3
+	if absf(dir.x) < 0.9:
+		x = Vector3(0.0,dir.z,-dir.y).normalized()
+	else:
+		x = Vector3(-dir.z,0.0,dir.x).normalized()
+	var y := dir.cross(x)
+	return Basis(x*width,y*width,dir*span)
+
 func _line(p: Vector3, target: Vector3, width: float, color: Color) -> void:
-	var d := target-p
-	if d.length_squared()<0.00001:
+	if count == MAX_CUBES:
 		return
-	var rot := Basis(Quaternion(Vector3.BACK,d.normalized()))
-	_cube(p.lerp(target,0.5),Vector3(width,width,d.length()),color,rot)
+	var d := target-p
+	var d2 := d.length_squared()
+	if d2<0.00001:
+		return
+	var span := sqrt(d2)
+	var dir := d/span
+	batch.set_instance_transform(count,Transform3D(_align_z_scaled(dir,width,span),(p+target)*0.5))
+	batch.set_instance_color(count,color)
+	count += 1
 
 func _ring(p: Vector3, radius: float, color: Color, thick: float, pieces: int) -> void:
 	if not ring_frames.has(pieces):
@@ -845,8 +911,9 @@ func _special(q: Pulse, t: float) -> void:
 				var r := 0.46+0.06*q.power
 				var spin := clock*(26.0+q.power*2.0)
 				var rolling := Basis(Vector3.UP,spin)*Basis(Vector3.RIGHT,0.118*sin(spin*0.26))
-				cutters.set_instance_transform(discs,Transform3D(rolling.scaled(Vector3.ONE*(r/0.55)),q.b))
-				discs += 1
+				if discs < MAX_PULSES:
+					cutters.set_instance_transform(discs,Transform3D(rolling.scaled(Vector3.ONE*(r/0.55)),q.b))
+					discs += 1
 				if q.power>=2:
 					for i in 5:
 						var rot := Basis(Vector3.UP,spin+TAU*i/5)
@@ -916,6 +983,18 @@ func _special(q: Pulse, t: float) -> void:
 
 func _draw_pulse(q: Pulse) -> void:
 	var t := 1.0-q.life/q.full
+	if q.group != 0:
+		match q.group:
+			1: Regents.draw(self,q,t)
+			2: Wardens.draw(self,q,t)
+			3: Coast.draw(self,q,t)
+			4: FoeFx.draw(self,q,t)
+			5: Link.draw(self,q,t)
+			6: Boost.draw(self,q,t)
+			7: Device.draw(self,q,t)
+			8: Energy.draw(self,q,t)
+			9: Kinetic.draw(self,q,t)
+		return
 	match q.kind:
 		"unseal":
 			Regents.ward(self,q.a,t)
@@ -940,26 +1019,7 @@ func _draw_pulse(q: Pulse) -> void:
 		"pickup":
 			_pool_light(q.a,1.65+0.91*t,JADE,q.power*(1.0-t))
 		_:
-			if Regents.LIFE.has(q.kind):
-				Regents.draw(self,q,t)
-			elif Wardens.LIFE.has(q.kind):
-				Wardens.draw(self,q,t)
-			elif Coast.LIFE.has(q.kind):
-				Coast.draw(self,q,t)
-			elif FoeFx.LIFE.has(q.kind):
-				FoeFx.draw(self,q,t)
-			elif Link.LIFE.has(q.kind):
-				Link.draw(self,q,t)
-			elif Boost.LIFE.has(q.kind):
-				Boost.draw(self,q,t)
-			elif Device.LIFE.has(q.kind):
-				Device.draw(self,q,t)
-			elif Energy.LIFE.has(q.kind):
-				Energy.draw(self,q,t)
-			elif Kinetic.LIFE.has(q.kind):
-				Kinetic.draw(self,q,t)
-			else:
-				_special(q,t)
+			_special(q,t)
 
 func _cells(w: World) -> void:
 	var limit := mini(w.cells.size(),MAX_CELLS)
@@ -980,11 +1040,19 @@ func _projectile(o: World.Orb) -> void:
 	var d := o.v.normalized()
 	if o.hostile:
 		var size := 0.358 if o.big else 0.32
-		if o.p.distance_squared_to(hero)<64.0:
-			var contact := Vector3(o.p.x,0.075,o.p.z)
-			var plate := Basis(Vector3.UP,PI/4)
-			_cube(contact,Vector3(0.39,0.049,0.39),INK,plate)
-			_cube(contact+Vector3.UP*0.035,Vector3(0.26,0.049,0.26),RED,plate)
+		var ox := o.p.x
+		var oy := o.p.y
+		var oz := o.p.z
+		var hdx := ox-hero.x
+		var hdy := oy-hero.y
+		var hdz := oz-hero.z
+		if hdx*hdx+hdy*hdy+hdz*hdz<64.0 and count+2<=MAX_CUBES:
+			batch.set_instance_transform(count,Transform3D(PLATE_INK,Vector3(ox,0.075,oz)))
+			batch.set_instance_color(count,INK)
+			count += 1
+			batch.set_instance_transform(count,Transform3D(PLATE_RED,Vector3(ox,0.11,oz)))
+			batch.set_instance_color(count,RED)
+			count += 1
 		if o.source>=World.Encounter.Kind.FOUNDRY:
 			Regents.shot(self,o,d)
 		elif o.source>=World.Encounter.Kind.BARGE:
@@ -1011,9 +1079,23 @@ func _projectile(o: World.Orb) -> void:
 		else:
 			_cube(head,Vector3.ONE*size,RED)
 			_cube(head+face.z*0.182,Vector3.ONE*size*0.53,WHITE)
-		_line(o.p-d*0.64,o.p,0.134,RED)
-		_light(o.p,face,Vector2.ONE*1.68,RED,0.81,Profile.HALO)
-		_pool_light(o.p,1.18,RED,0.62)
+		if count<MAX_CUBES:
+			batch.set_instance_transform(count,Transform3D(_align_z_scaled(d,0.134,0.64),o.p-d*0.32))
+			batch.set_instance_color(count,RED)
+			count += 1
+		if glints+2<=MAX_LIGHTS:
+			glow.set_instance_transform(glints_core,Transform3D(face.scaled_local(Vector3(1.68,1.68,1.0)),o.p))
+			glow.set_instance_color(glints_core,ORB_HALO_COL)
+			glow.set_instance_custom_data(glints_core,ORB_HALO_CUST)
+			glints_core += 1
+			glow.set_instance_transform(glints_core,Transform3D(ORB_POOL_BASIS,Vector3(ox,0.018,oz)))
+			glow.set_instance_color(glints_core,ORB_POOL_COL)
+			glow.set_instance_custom_data(glints_core,ORB_POOL_CUST)
+			glints_core += 1
+			glints += 2
+		else:
+			_light(o.p,face,Vector2.ONE*1.68,RED,0.81,Profile.HALO)
+			_pool_light(o.p,1.18,RED,0.62)
 	else:
 		var rocket := o.visible_position()
 		Gunfire.rocket(self,rocket,d,o.time)
@@ -1065,13 +1147,13 @@ func _particles(w: World, dt: float) -> void:
 		var fade := sqrt(remaining/p.full)
 		var frame: Transform3D
 		if p.streak:
-			var source := at-v*(0.042*fade)
-			var line := at-source
-			if line.length_squared()<0.00001: continue
-			var span := line.length()
+			if count>=MAX_CUBES: continue
+			var line := v*(0.042*fade)
+			var line2 := line.length_squared()
+			if line2<0.00001: continue
+			var span := sqrt(line2)
 			var width := p.size.x*fade
-			var turn := Basis(Quaternion(Vector3.BACK,line.normalized()))
-			frame = Transform3D(turn.scaled_local(Vector3(width,width,span)),source.lerp(at,0.5))
+			frame = Transform3D(_align_z_scaled(line/span,width,span),at-line*0.5)
 		elif p.vapor:
 			var age := 1.0-remaining/p.full
 			var width := p.size.x*(0.637+0.662*age)
@@ -1107,7 +1189,8 @@ func draw_frame(w: World, dt: float, marker := Vector3.INF) -> void:
 	hero = w.player if marker==Vector3.INF else marker
 	brush.begin(face,hero)
 	fire.begin(hero)
-	soft.set_shader_parameter(&"hero_focus",hero+Vector3.UP*0.91)
+	var focus_pt := hero+Vector3.UP*0.91
+	soft.set_shader_parameter(&"hero_focus",focus_pt)
 	clock += dt
 	count = 0
 	dart_count = 0
@@ -1115,6 +1198,9 @@ func draw_frame(w: World, dt: float, marker := Vector3.INF) -> void:
 	s_count = 0
 	discs = 0
 	glints = 0
+	glints_core = 0
+	glints_tech = 0
+	glints_district = 0
 	shake = move_toward(shake,0,dt*0.74)
 	for lamp in lights:
 		if lamp.visible:
@@ -1183,4 +1269,14 @@ func draw_frame(w: World, dt: float, marker := Vector3.INF) -> void:
 	shells.visible_instance_count = s_count
 	cutters.visible_instance_count = discs
 	batch.visible_instance_count = count
-	glow.visible_instance_count = glints
+	glow.visible_instance_count = glints_core
+	glow_tech.visible_instance_count = glints_tech
+	if glints_tech > 0:
+		if glow_tech_node and not glow_tech_node.visible:
+			glow_tech_node.visible = true
+		soft_tech.set_shader_parameter(&"hero_focus",focus_pt)
+	glow_district.visible_instance_count = glints_district
+	if glints_district > 0:
+		if glow_district_node and not glow_district_node.visible:
+			glow_district_node.visible = true
+		soft_district.set_shader_parameter(&"hero_focus",focus_pt)
